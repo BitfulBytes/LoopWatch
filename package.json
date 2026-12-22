@@ -1,0 +1,26 @@
+{
+  "name": "loopwatch",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.5.0",
+  "engines": {
+    "bun": ">=1.5.0"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --filter '*' dev",
+    "check": "bun run lint && bun run typecheck && bun run test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "bun run --filter '*' typecheck",
+    "test": "bun run --filter '*' test"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  }
+}

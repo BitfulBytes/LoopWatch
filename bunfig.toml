@@ -1,0 +1,3 @@
+[run]
+# Run package binaries (vite, vitest, tsc, biome) with Bun, even if their shebang says node.
+bun = true

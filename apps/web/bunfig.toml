@@ -1,0 +1,7 @@
+# Bun reads bunfig.toml from the folder it runs in, so this replaces the root one for web scripts.
+
+[run]
+bun = true
+
+[test]
+environment = "happy-dom"
