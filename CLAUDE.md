@@ -4,9 +4,11 @@ See `README.md` for commands and layout.
 
 - Use Bun for everything: `bun add`, `bun run`, `bunx`. No npm, pnpm or Node-only tooling.
 - Run `bun run check` before committing.
-- Needs Bun 1.5 or later: on older versions the DOM tests fail with `document is not defined`.
-- Tests use `bun:test`. A test file that needs a DOM starts with `// @vitest-environment happy-dom`
-  (Bun reads that comment; Vitest is not used) and calls Testing Library's `cleanup` in `afterEach`.
+- Needs Bun 1.5 or later.
+- Tests use `bun:test`. Run them with `bun run test` from the root, or `bun test` inside a workspace.
+  Plain `bun test` at the root skips the per-workspace config, so web tests fail there.
+- Only `apps/web` tests get a DOM (`apps/web/bunfig.toml`). Call Testing Library's `cleanup` in
+  `afterEach`.
 - Import local files with their `.ts` / `.tsx` extension.
 - Workspaces share code through package names (`@loopwatch/shared`), not relative paths.
 - The server must only listen on loopback.
