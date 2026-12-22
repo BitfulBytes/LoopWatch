@@ -1,0 +1,14 @@
+{
+  "name": "@loopwatch/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --watch --no-clear-screen src/main.ts",
+    "start": "bun src/main.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@loopwatch/shared": "workspace:*",
+    "hono": "^5.0.5"
+  }
+}
