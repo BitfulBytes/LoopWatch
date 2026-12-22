@@ -23,9 +23,8 @@ Then open <http://127.0.0.1:5173>. The page calls the server's health endpoint
 bun run check
 ```
 
-`check` runs lint and formatting (Biome), typechecking and tests (Vitest). CI runs the same command.
-`bun run format` fixes formatting and safe lint issues. Run tests with `bun run test`, not
-`bun test`, which starts Bun's own test runner instead of Vitest.
+`check` runs lint and formatting (Biome), typechecking and tests (`bun test`). CI runs the same command.
+`bun run format` fixes formatting and safe lint issues.
 
 ## Ports
 

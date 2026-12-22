@@ -1,6 +1,6 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { defineConfig } from "vite";
 
 const serverPort = process.env.LOOPWATCH_PORT ?? "4600";
 
@@ -12,5 +12,4 @@ export default defineConfig({
     strictPort: true,
     proxy: { "/api": `http://127.0.0.1:${serverPort}` },
   },
-  test: { environment: "happy-dom" },
 });

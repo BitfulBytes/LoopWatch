@@ -1,5 +1,5 @@
+import { expect, it } from "bun:test";
 import { HEALTH_PATH } from "@loopwatch/shared";
-import { expect, it } from "vitest";
 import { serve } from "./serve.ts";
 
 it("listens on loopback only", async () => {
