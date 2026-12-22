@@ -1,0 +1,130 @@
+[
+  {
+    "downSeconds": 3,
+    "run": 1,
+    "hookEvents": 8,
+    "promptArrived": true,
+    "eventsFromOutageThatArrived": 45,
+    "firstSequence": 0
+  },
+  {
+    "downSeconds": 3,
+    "run": 2,
+    "hookEvents": 8,
+    "promptArrived": true,
+    "eventsFromOutageThatArrived": 45,
+    "firstSequence": 0
+  },
+  {
+    "downSeconds": 8,
+    "run": 1,
+    "hookEvents": 8,
+    "promptArrived": true,
+    "eventsFromOutageThatArrived": 45,
+    "firstSequence": 0
+  },
+  {
+    "downSeconds": 8,
+    "run": 2,
+    "hookEvents": 8,
+    "promptArrived": true,
+    "eventsFromOutageThatArrived": 45,
+    "firstSequence": 0
+  },
+  {
+    "downSeconds": 12,
+    "run": 1,
+    "hookEvents": 8,
+    "promptArrived": true,
+    "eventsFromOutageThatArrived": 45,
+    "firstSequence": 0
+  },
+  {
+    "downSeconds": 12,
+    "run": 2,
+    "hookEvents": 8,
+    "promptArrived": true,
+    "eventsFromOutageThatArrived": 45,
+    "firstSequence": 0
+  },
+  {
+    "downSeconds": 14,
+    "run": 1,
+    "hookEvents": 8,
+    "promptArrived": false,
+    "eventsFromOutageThatArrived": 0,
+    "firstSequence": 45
+  },
+  {
+    "downSeconds": 14,
+    "run": 2,
+    "hookEvents": 8,
+    "promptArrived": false,
+    "eventsFromOutageThatArrived": 0,
+    "firstSequence": 45
+  },
+  {
+    "downSeconds": 16,
+    "run": 1,
+    "hookEvents": 8,
+    "promptArrived": false,
+    "eventsFromOutageThatArrived": 0,
+    "firstSequence": 45
+  },
+  {
+    "downSeconds": 16,
+    "run": 2,
+    "hookEvents": 8,
+    "promptArrived": false,
+    "eventsFromOutageThatArrived": 0,
+    "firstSequence": 45
+  },
+  {
+    "downSeconds": 20,
+    "run": 1,
+    "hookEvents": 8,
+    "promptArrived": false,
+    "eventsFromOutageThatArrived": 0,
+    "firstSequence": 45
+  },
+  {
+    "downSeconds": 20,
+    "run": 2,
+    "hookEvents": 8,
+    "promptArrived": false,
+    "eventsFromOutageThatArrived": 0,
+    "firstSequence": 45
+  },
+  {
+    "downSeconds": 30,
+    "run": 1,
+    "hookEvents": 8,
+    "promptArrived": false,
+    "eventsFromOutageThatArrived": 0,
+    "firstSequence": 45
+  },
+  {
+    "downSeconds": 30,
+    "run": 2,
+    "hookEvents": 8,
+    "promptArrived": false,
+    "eventsFromOutageThatArrived": 0,
+    "firstSequence": 45
+  },
+  {
+    "downSeconds": 40,
+    "run": 1,
+    "hookEvents": 8,
+    "promptArrived": false,
+    "eventsFromOutageThatArrived": 0,
+    "firstSequence": 45
+  },
+  {
+    "downSeconds": 40,
+    "run": 2,
+    "hookEvents": 8,
+    "promptArrived": false,
+    "eventsFromOutageThatArrived": 0,
+    "firstSequence": 45
+  }
+]
