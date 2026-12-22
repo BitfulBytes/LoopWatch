@@ -93,15 +93,9 @@
     "Stop",
     "SessionEnd:other"
   ],
-  "async-slow-1": [
-    "SessionEnd:other"
-  ],
-  "async-slow-2": [
-    "SessionEnd:other"
-  ],
-  "async-slow-3": [
-    "SessionEnd:other"
-  ],
+  "async-slow-1": ["SessionEnd:other"],
+  "async-slow-2": ["SessionEnd:other"],
+  "async-slow-3": ["SessionEnd:other"],
   "basic-1": [
     "SessionStart:startup",
     "UserPromptSubmit",
@@ -407,18 +401,8 @@
     "Interrupt:stop",
     "SessionEnd:prompt_input_exit"
   ],
-  "i-kill-text-1": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "MessageDisplay",
-    "MessageDisplay"
-  ],
-  "i-kill-text-2": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "MessageDisplay",
-    "MessageDisplay"
-  ],
+  "i-kill-text-1": ["SessionStart:startup", "UserPromptSubmit", "MessageDisplay", "MessageDisplay"],
+  "i-kill-text-2": ["SessionStart:startup", "UserPromptSubmit", "MessageDisplay", "MessageDisplay"],
   "i-mid-turn-1": [
     "SessionStart:startup",
     "UserPromptSubmit",
@@ -853,24 +837,10 @@
     "Stop",
     "SessionEnd:other"
   ],
-  "text-SIGKILL-1": [
-    "SessionStart:startup",
-    "UserPromptSubmit"
-  ],
-  "text-SIGKILL-2": [
-    "SessionStart:startup",
-    "UserPromptSubmit"
-  ],
-  "text-SIGTERM-1": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "SessionEnd:other"
-  ],
-  "text-SIGTERM-2": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "SessionEnd:other"
-  ],
+  "text-SIGKILL-1": ["SessionStart:startup", "UserPromptSubmit"],
+  "text-SIGKILL-2": ["SessionStart:startup", "UserPromptSubmit"],
+  "text-SIGTERM-1": ["SessionStart:startup", "UserPromptSubmit", "SessionEnd:other"],
+  "text-SIGTERM-2": ["SessionStart:startup", "UserPromptSubmit", "SessionEnd:other"],
   "thinking-1": [
     "SessionStart:startup",
     "UserPromptSubmit",
@@ -913,73 +883,16 @@
     "Stop",
     "SessionEnd:other"
   ],
-  "tool-SIGHUP-1": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse",
-    "SessionEnd:other"
-  ],
-  "tool-SIGHUP-2": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse",
-    "SessionEnd:other"
-  ],
-  "tool-SIGHUP-3": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse",
-    "SessionEnd:other"
-  ],
-  "tool-SIGINT-1": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse",
-    "SessionEnd:other"
-  ],
-  "tool-SIGINT-2": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse",
-    "SessionEnd:other"
-  ],
-  "tool-SIGINT-3": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse",
-    "SessionEnd:other"
-  ],
-  "tool-SIGKILL-1": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse"
-  ],
-  "tool-SIGKILL-2": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse"
-  ],
-  "tool-SIGKILL-3": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse"
-  ],
-  "tool-SIGTERM-1": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse",
-    "SessionEnd:other"
-  ],
-  "tool-SIGTERM-2": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse",
-    "SessionEnd:other"
-  ],
-  "tool-SIGTERM-3": [
-    "SessionStart:startup",
-    "UserPromptSubmit",
-    "PreToolUse",
-    "SessionEnd:other"
-  ]
+  "tool-SIGHUP-1": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse", "SessionEnd:other"],
+  "tool-SIGHUP-2": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse", "SessionEnd:other"],
+  "tool-SIGHUP-3": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse", "SessionEnd:other"],
+  "tool-SIGINT-1": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse", "SessionEnd:other"],
+  "tool-SIGINT-2": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse", "SessionEnd:other"],
+  "tool-SIGINT-3": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse", "SessionEnd:other"],
+  "tool-SIGKILL-1": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse"],
+  "tool-SIGKILL-2": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse"],
+  "tool-SIGKILL-3": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse"],
+  "tool-SIGTERM-1": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse", "SessionEnd:other"],
+  "tool-SIGTERM-2": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse", "SessionEnd:other"],
+  "tool-SIGTERM-3": ["SessionStart:startup", "UserPromptSubmit", "PreToolUse", "SessionEnd:other"]
 }

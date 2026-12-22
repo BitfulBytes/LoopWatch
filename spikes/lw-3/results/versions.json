@@ -17,12 +17,7 @@
     "subagentTexts": 2,
     "decisions": 0,
     "cost": false,
-    "recordTypes": [
-      "queue-operation",
-      "user",
-      "assistant",
-      "last-prompt"
-    ]
+    "recordTypes": ["queue-operation", "user", "assistant", "last-prompt"]
   },
   {
     "version": "2.1.141",
@@ -53,13 +48,7 @@
     "subagentTexts": 2,
     "decisions": 0,
     "cost": false,
-    "recordTypes": [
-      "queue-operation",
-      "user",
-      "attachment",
-      "assistant",
-      "last-prompt"
-    ]
+    "recordTypes": ["queue-operation", "user", "attachment", "assistant", "last-prompt"]
   },
   {
     "version": "2.1.207",
@@ -91,13 +80,7 @@
     "subagentTexts": 2,
     "decisions": 0,
     "cost": false,
-    "recordTypes": [
-      "queue-operation",
-      "user",
-      "attachment",
-      "assistant",
-      "last-prompt"
-    ]
+    "recordTypes": ["queue-operation", "user", "attachment", "assistant", "last-prompt"]
   },
   {
     "version": "2.1.252",
