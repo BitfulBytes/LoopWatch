@@ -217,13 +217,21 @@ To apply once this is approved:
   a "no result" state and an optional "denied". A subagent's parent can be unknown until later.
 - **LW-5** (spool): one file per event with rename, not an append. Copy persisted tool output.
   Register the events above, synchronously.
+- **LW-8** (fixtures): add a refused call, an inferred interruption, a resumed session and a
+  late subagent link.
 - **LW-10** (session and prompt mapping): use the session rules above; separate task
-  notifications from typed prompts.
+  notifications from typed prompts; derive the repository from `cwd`.
 - **LW-11** (install): write to `.claude/settings.local.json`, merge with existing hooks, and make
   sure the file is not committed.
+- **LW-14** (session status): a session is never finally finished, and is unknown without a
+  `SessionEnd`; decide how duration counts the gaps between runs.
 - **LW-16** (tool calls): match on `tool_use_id`; close calls from `PostToolBatch` or `Interrupt`.
 - **LW-18** (assistant messages): feasible from `MessageDisplay`; join chunks by `message_id` and
   `index`. Subagents give final messages only.
 - **LW-24** (commands): parse the exit code from `error`; success has no exit code field.
 - **LW-25** (subagent links): link through `tool_response.agentId`; allow it to arrive late.
 - **LW-26** (forwarder): deduplicate on the spool ID.
+- **LW-30** (capture gaps): some gaps cannot be detected, so do not imply completeness.
+- **LW-32** (interrupted rule): cover both stated and inferred interruption.
+- **LW-40** (analysis job): a session can end again after a resume, with new content, and a
+  killed session never ends.
