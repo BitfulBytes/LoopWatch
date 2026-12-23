@@ -35,6 +35,15 @@ Both listen on loopback only. To run a second copy (for example from another wor
 LOOPWATCH_PORT=4601 LOOPWATCH_WEB_PORT=5174 bun run dev
 ```
 
+## Try the transcript reader
+
+```bash
+bun run --cwd packages/claude-code-adapter follow
+```
+
+This follows your own Claude Code sessions and prints one line per record: its type, size, position
+and how long it took to arrive. It never prints what was said, and it only reads. Stop it with Ctrl+C.
+
 ## Layout
 
 | Path                           | Contents                                       |
