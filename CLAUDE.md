@@ -13,5 +13,9 @@ See `README.md` for commands and layout.
 - Workspaces share code through package names (`@loopwatch/shared`), not relative paths.
 - The server must only listen on loopback.
 - This repo is public. Never commit captured session content, secrets or personal paths.
-- Write pull request descriptions with the `pr` skill. `docs/pr-gate.md` explains the one-way and
-  two-way door labels.
+- `apps` and `packages` are the product. `tools` is for running this repository, so the product must not
+  import from it.
+- Fill in `.github/pull_request_template.md` for every pull request, also when creating one through the
+  API. Remove its comments.
+- `tools/pr-gate` runs by itself in GitHub Actions and labels pull requests as one-way or two-way doors.
+  Do not run it or set its labels by hand. Its README explains the rules.

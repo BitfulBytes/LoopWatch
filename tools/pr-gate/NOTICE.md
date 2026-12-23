@@ -1,10 +1,10 @@
 # Third-party notices
 
-- `pr` is adapted from [`pr`](https://github.com/mattpocock/skills/blob/main/skills/engineering/pr/SKILL.md),
+- `.github/pull_request_template.md` is adapted from [`pr`](https://github.com/mattpocock/skills/blob/main/skills/engineering/pr/SKILL.md),
   copyright (c) 2026 Matt Pocock, which credits
   [`show-me`](https://github.com/humanlayer/skills/blob/main/plugins/show-me/skills/show-me/SKILL.md),
   copyright (c) 2026 HumanLayer.
-- `review-pr` takes its scope check from
+- `.claude/skills/review-pr` takes its scope check from
   [`code-review`](https://github.com/mattpocock/skills/blob/main/skills/engineering/code-review/SKILL.md),
   copyright (c) 2026 Matt Pocock, and its approach to rating risk from
   [`merge-risk`](https://github.com/connorch/skills/blob/main/skills/merge-risk/SKILL.md),

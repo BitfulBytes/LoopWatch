@@ -1,0 +1,37 @@
+<!-- What changes and why, in one or two sentences. This repository is public: leave out session
+content, secrets, personal paths and anything private from the ticket. -->
+
+**Ticket:** <!-- LW-number with a link, or "none" -->
+
+## Summary
+
+<!-- The smallest view that makes the key point clear: pseudocode, a call tree, a file tree, a diff
+sketch or a Mermaid diagram. Remove this section if the sentence above is enough. -->
+
+## Scope
+
+<!-- What the ticket asks for, in your own words, one bullet per requirement. Mark anything left out.
+The automatic reviewer cannot open Linear, so it checks the code against this list. -->
+
+## Evidence
+
+<!-- Proof that it works: a screenshot for visual changes, otherwise the test or command output. -->
+
+- **Before:**
+- **After:**
+- **Not tested:**
+
+## Merge danger
+
+<!-- Two-way: reverting puts everything back. One-way: it does not. When unsure, or when there are
+decisions below, write one-way. See "What counts as one-way" in tools/pr-gate/README.md. -->
+
+**Door:** one-way or two-way
+
+**Why:**
+
+**Blast radius:** <!-- who or what is affected if this is wrong -->
+
+## Decisions for you
+
+<!-- Each with your recommendation. Remove this section if there are none. -->

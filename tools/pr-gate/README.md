@@ -1,5 +1,8 @@
 # PR gate
 
+Repository tooling, not part of LoopWatch. [`pr-gate.yml`](../../.github/workflows/pr-gate.yml) runs it in
+GitHub Actions. Nobody needs to run it by hand.
+
 Every pull request to `main` gets a label:
 
 - **`two-way-door`**: reverting it puts everything back. It can merge without a person.
@@ -7,27 +10,29 @@ Every pull request to `main` gets a label:
 
 ## How the label is chosen
 
-A fresh Claude reviews the diff ([`review-pr`](../.claude/skills/review-pr/SKILL.md)). It looks for bugs,
+A fresh Claude reviews the diff ([`review-pr`](../../.claude/skills/review-pr/SKILL.md)). It looks for bugs,
 checks the change against the description and rates the door. A script then decides. A pull request is
 two-way only if all of these hold:
 
-- No changed file matches the fixed rules in [`rules.ts`](../packages/pr-gate/src/rules.ts).
+- No changed file matches the fixed rules in [`rules.ts`](src/rules.ts).
 - The author did not mark it as one-way.
 - The review finished and rated it two-way.
 
 So Claude can make the result stricter but cannot overrule the file rules. Pull requests from forks are
 not reviewed and always count as one-way.
 
-These always count as one-way:
-
-- stored data formats, the event schema and migrations
-- deleting data, or writing to Claude Code's files
-- privacy, secrets, or the server listening beyond this machine
-- dependencies, CI, agent instructions and the gate itself
-- decision records, and any pull request that asks for a decision
-
 The workflow, the rules and the reviewer's instructions are read from `main`, so a pull request cannot
 loosen its own review.
+
+## What counts as one-way
+
+- It changes a stored data format, the event schema or a migration.
+- It deletes data, or writes to or deletes Claude Code's own files.
+- It affects privacy or secrets, or lets the server listen beyond this machine.
+- It adds or changes a dependency, CI, agent instructions or this gate.
+- It records a project decision, or the pull request asks for one.
+
+`rules.ts` catches the ones that show in a file's path. The reviewer and the author judge the rest.
 
 ## Trial mode
 

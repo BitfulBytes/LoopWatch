@@ -39,11 +39,11 @@
     "packages/claude-code-adapter": {
       "name": "@loopwatch/claude-code-adapter",
     },
-    "packages/pr-gate": {
-      "name": "@loopwatch/pr-gate",
-    },
     "packages/shared": {
       "name": "@loopwatch/shared",
+    },
+    "tools/pr-gate": {
+      "name": "@loopwatch/pr-gate",
     },
   },
   "packages": {
@@ -87,7 +87,7 @@
 
     "@loopwatch/claude-code-adapter": ["@loopwatch/claude-code-adapter@workspace:packages/claude-code-adapter"],
 
-    "@loopwatch/pr-gate": ["@loopwatch/pr-gate@workspace:packages/pr-gate"],
+    "@loopwatch/pr-gate": ["@loopwatch/pr-gate@workspace:tools/pr-gate"],
 
     "@loopwatch/server": ["@loopwatch/server@workspace:apps/server"],
 

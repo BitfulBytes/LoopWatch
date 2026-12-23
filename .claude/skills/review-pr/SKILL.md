@@ -7,6 +7,10 @@ disable-model-invocation: true
 
 Review the commit range `$ARGUMENTS` and return a verdict. Nobody is watching, so do not ask questions.
 
+You are one step of `.github/workflows/pr-gate.yml`. After you finish, the workflow passes your verdict to
+the scripts in `tools/pr-gate`. They apply the fixed file rules, make the final decision and post the label
+and comment. Do not run those scripts, and do not comment, label or merge yourself.
+
 You did not write this change. The current folder is `main`. `pr-head/` holds the pull request's files,
 for reading. `pr-description.json` holds its title and description.
 
@@ -31,14 +35,8 @@ Compare the diff with the description, mainly its Scope section, and with the do
 
 Ask: if this exact commit merges and turns out to be wrong, does reverting it put everything back?
 
-It is `one-way` if any of these is true:
-
-- It changes a stored data format, the event schema or a migration.
-- It deletes data, or writes to or deletes Claude Code's own files.
-- It affects privacy or secrets, or lets the server listen beyond this machine.
-- It adds or changes a dependency, CI or the review rules.
-- The description asks the person to decide something, or the code settles something it should have
-  asked about.
+It is `one-way` if anything under "What counts as one-way" in `tools/pr-gate/README.md` applies, or if the
+code settles something it should have asked about. Read the copy on `main`, not the one in `pr-head/`.
 
 Size and bugs do not make a change one-way. Answer `unsure` when you cannot tell. Do not guess `two-way`.
 

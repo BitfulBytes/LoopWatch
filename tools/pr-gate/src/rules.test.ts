@@ -8,7 +8,7 @@ describe("matchRules", () => {
     "CLAUDE.md",
     "apps/web/CLAUDE.md",
     "apps/web/bunfig.toml",
-    "packages/pr-gate/src/rules.ts",
+    "tools/pr-gate/src/rules.ts",
     "package.json",
     "bun.lock",
     ".gitignore",

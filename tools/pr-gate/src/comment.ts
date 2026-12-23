@@ -34,6 +34,9 @@ export function renderComment(decision: Decision, sha: string, merging: boolean)
     }
     if (problems.length > 20) lines.push(`- and ${problems.length - 20} more`);
   }
-  lines.push("", `_Reviewed commit ${sha.slice(0, 7)}. How this works: \`docs/pr-gate.md\`._`);
+  lines.push(
+    "",
+    `_Reviewed commit ${sha.slice(0, 7)}. How this works: \`tools/pr-gate/README.md\`._`,
+  );
   return lines.join("\n");
 }

@@ -27,6 +27,7 @@ describe("decide", () => {
     ["a file rule matches", { paths: ["apps/web/src/App.tsx", "bun.lock"] }],
     ["the file list is incomplete", { paths: null }],
     ["the author says so", { body: "## Merge danger\n\n**Door:** One-way" }],
+    ["the template was not filled in", { body: "**Door:** one-way or two-way" }],
     ["the reviewer says so", { verdict: { ...twoWay, door: "one-way" as const } }],
     ["the reviewer is unsure", { verdict: { ...twoWay, door: "unsure" as const } }],
     ["there is no review", { verdict: null }],

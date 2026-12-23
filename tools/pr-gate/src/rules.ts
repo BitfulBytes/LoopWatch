@@ -15,7 +15,7 @@ export const ONE_WAY_RULES: Rule[] = [
       "**/CLAUDE.md",
       "**/AGENTS.md",
       "**/REVIEW.md",
-      "packages/pr-gate/**",
+      "tools/pr-gate/**",
       "package.json",
       "biome.json",
       "**/bunfig.toml",
