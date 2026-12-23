@@ -1,0 +1,121 @@
+# Event schema v1
+
+**Status:** proposed (LW-4), December 2026.
+
+Events are defined and validated in `packages/shared/src/event.ts`, based on the
+[capture decision](capture.md). They are stored in SQLite as below. In `events`, the text on the right
+is the event field that the column holds.
+
+```mermaid
+erDiagram
+  transcripts ||--o{ raw_lines : "contains"
+  raw_lines ||--o| full_outputs : "was cut, full text in"
+  raw_lines |o--o{ events : "maps to"
+  events |o--o{ events : "is parent of"
+
+  transcripts {
+    TEXT file PK "one per agent or subagent"
+    INTEGER next_offset "where to continue reading"
+    TEXT launched_by_call_id "subagents only, from .meta.json"
+  }
+  raw_lines {
+    TEXT file PK, FK
+    INTEGER byte_offset PK "where the line starts"
+    TEXT received_at
+    TEXT content "the line, unchanged"
+  }
+  full_outputs {
+    TEXT file PK, FK
+    INTEGER byte_offset PK, FK "the line with the cut output"
+    TEXT content "from tool-results/"
+  }
+  events {
+    INTEGER position PK "arrival order, set by SQLite"
+    TEXT id UK "id"
+    INTEGER schema_version "schemaVersion"
+    TEXT session_id "sessionId"
+    TEXT repository_path "repository.path"
+    TEXT repository_branch "repository.branch, nullable"
+    TEXT source_name "source.name"
+    TEXT source_version "source.version, nullable"
+    TEXT subagent_id "subagent.id, nullable"
+    TEXT launched_by_call_id "subagent.launchedByCallId, nullable"
+    INTEGER sequence "sequence"
+    TEXT occurred_at "occurredAt, nullable"
+    TEXT received_at "receivedAt"
+    TEXT type "type"
+    TEXT actor "actor"
+    INTEGER inferred "inferred, 0 or 1"
+    INTEGER copied_by_fork "copiedByFork, 0 or 1"
+    TEXT call_id "callId, nullable"
+    TEXT parent_event_id "parentEventId, nullable"
+    TEXT raw_file FK "raw.file, nullable"
+    INTEGER raw_offset FK "raw.offset, nullable"
+    TEXT payload "payload, as JSON"
+  }
+```
+
+## Decisions
+
+### 1. Session end and task success are separate, and neither is stored
+
+Transcripts record neither, so there is no `session.ended` type and no outcome column.
+
+- **Status** (active or idle) comes from the latest `occurred_at`.
+- **Outcome** belongs to the session summary and report. It is `unknown` without a reliable signal.
+- Interruptions (`session.interrupted`) and failed model requests (`error` in the `assistant.message`
+  payload) are stored.
+
+### 2. Subagents and parallel calls are linked by `call_id`
+
+- Every event of one tool call has the same `call_id`, so parallel results can arrive in any order.
+- Every event from a subagent has its `subagent_id`, and a `launched_by_call_id` that matches the
+  `call_id` that launched it. Nested subagents form a chain.
+
+### 3. The tool call is the parent of the command
+
+One transcript line can give several events. `parent_event_id` links the more specific event to the
+general one:
+
+- `tool.call.*` → `command.*` → `test.*`
+- `tool.call.completed` → `file.changed`
+
+**To count activity once, count only rows where `parent_event_id` is null.**
+
+### 4. Test events always have `inferred = 1`
+
+Claude Code records a command, not a test run. LoopWatch recognises tests from the command text, which
+can be wrong. `test.completed` means only that the command reported no failure.
+
+### 5. `id` is built from the source, and `position` from arrival
+
+- `id` is `<session>:<record>:<type>`, so reading a line twice cannot store an event twice. The record
+  is its `uuid`, or `<main or subagent ID>@<byte offset>` without one. Further events of the same type
+  from one record end in `.1`, `.2` and so on.
+- `position` is never reused. Clients resume from the last one they saw, so late events are not missed.
+- The timeline sorts by `occurred_at`, then `sequence`, which gives the order within one transcript.
+
+### 6. `payload` is one JSON column
+
+Its shape depends on `type` and is validated before storing, so a new type needs no migration. Fields
+used to find, link or order events have their own columns.
+
+### 7. Events can always be rebuilt from stored data
+
+After a mapper fix, events are deleted and created again from the other three tables.
+
+- Claude Code keeps long output, and the call that launched a subagent, in separate files that may later
+  be deleted. Both are copied when first read, to `full_outputs` and `transcripts.launched_by_call_id`.
+- Rebuilt events get a new `position`. The server tells open pages that the session was rebuilt, and
+  they reload it.
+
+## Left out because nothing can fill it
+
+- **`approval.required` events:** a pending approval is often not written until it is answered.
+- **Exit code of a successful command:** only failures state one.
+- **Deleted files:** changes made by shell commands are not visible.
+
+## Still to check
+
+`decidedBy` on approval events allows `user`, `policy` or null when unknown. No real approval record was
+sampled, so check these values against real records before any real sessions are stored.
