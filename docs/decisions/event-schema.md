@@ -9,18 +9,25 @@ is the event field that the column holds.
 ```mermaid
 erDiagram
   transcripts ||--o{ raw_lines : "contains"
+  raw_lines ||--o| full_outputs : "was cut, full text in"
   raw_lines |o--o{ events : "maps to"
   events |o--o{ events : "is parent of"
 
   transcripts {
     TEXT file PK "one per agent or subagent"
     INTEGER next_offset "where to continue reading"
+    TEXT launched_by_call_id "subagents only, from .meta.json"
   }
   raw_lines {
     TEXT file PK, FK
     INTEGER byte_offset PK "where the line starts"
     TEXT received_at
     TEXT content "the line, unchanged"
+  }
+  full_outputs {
+    TEXT file PK, FK
+    INTEGER byte_offset PK, FK "the line with the cut output"
+    TEXT content "from tool-results/"
   }
   events {
     INTEGER position PK "arrival order, set by SQLite"
@@ -93,16 +100,22 @@ can be wrong. `test.completed` means only that the command reported no failure.
 Its shape depends on `type` and is validated before storing, so a new type needs no migration. Fields
 used to find, link or order events have their own columns.
 
+### 7. Events can always be rebuilt from stored data
+
+After a mapper fix, events are deleted and created again from the other three tables.
+
+- Claude Code keeps long output, and the call that launched a subagent, in separate files that may later
+  be deleted. Both are copied when first read, to `full_outputs` and `transcripts.launched_by_call_id`.
+- Rebuilt events get a new `position`. The server tells open pages that the session was rebuilt, and
+  they reload it.
+
 ## Left out because nothing can fill it
 
 - **`approval.required` events:** a pending approval is often not written until it is answered.
 - **Exit code of a successful command:** only failures state one.
 - **Deleted files:** changes made by shell commands are not visible.
 
-## Still open
+## To check in LW-16
 
-- **LW-7:** mapping a line again gives its events new positions, so an open page must reload the session.
-- **LW-7:** full output from `tool-results/` is kept only in `payload`. Mapping again loses it if Claude
-  Code has deleted the file, unless it is carried over.
-- **LW-16:** confirm who can decide an approval. No real approval record was sampled for this schema,
-  so `decidedBy` allows `user`, `policy` or null.
+`decidedBy` on approval events allows `user`, `policy` or null when unknown. No real approval record was
+sampled, so check these values against real records before any real sessions are stored.
