@@ -4,6 +4,7 @@
   "type": "module",
   "exports": "./src/index.ts",
   "scripts": {
+    "follow": "bun src/follow-cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   }
