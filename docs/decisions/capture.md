@@ -1,0 +1,107 @@
+# Capture Claude Code sessions from their transcripts
+
+**Status:** proposed (LW-3), December 2026.
+**Tested on:** Linux, mostly Claude Code 2.1.355 and 2.1.357, in about 200 short sessions.
+
+## Decision
+
+LoopWatch follows the transcript files that Claude Code already writes. Version one has no hooks, no
+OpenTelemetry and no spool of our own.
+
+```mermaid
+flowchart LR
+  CC[Claude Code] -->|appends records| T[(Transcript files)]
+  T -->|follow from last offset| R[Reader and mapper]
+  R -->|raw record + event| DB[(SQLite)]
+  DB --> UI[Live timeline and reports]
+```
+
+The transcript is the most complete source, and it is already on disk when LoopWatch is not running.
+That makes it the spool. Nothing is installed in the watched repository, and nothing runs inside the
+session.
+
+## Options compared
+
+|                                | Transcripts                 | Hooks              | OpenTelemetry                 |
+| ------------------------------ | --------------------------- | ------------------ | ----------------------------- |
+| Prompts, tool input and output | Yes                         | Yes                | Opt-in                        |
+| Tokens and cost                | Yes                         | No                 | Yes                           |
+| Who approved or refused a call | Yes                         | No                 | Yes                           |
+| Everything a subagent said     | Yes                         | Last message only  | Opt-in                        |
+| Branch and source timestamps   | Yes                         | No                 | Timestamps only               |
+| Tool call shown live           | About 0.1 s after it starts | Immediately        | Batched, every 5 s by default |
+| "Waiting for approval" live    | Not reliably                | Yes                | No, reported afterwards       |
+| Text while it is being written | No, when complete           | Yes                | No                            |
+| Explicit session end           | No                          | Yes, unless killed | No                            |
+| LoopWatch not running          | Nothing lost                | Needs a spool      | Lost after about 12 s         |
+| Sessions from before LoopWatch | Yes                         | No                 | No                            |
+| Setup                          | None                        | Per repository     | Per user, not per repository  |
+| Format                         | Internal, can change        | Documented         | Documented, traces are beta   |
+
+**Why not hooks as well?** They add four things: a live "waiting for approval" state, text as it is
+written, an explicit session end, and a marker when a prompt is interrupted before any reply. None is
+needed to explain a run. In return we would need an installer, a script that blocks the session, a
+spool, and a merge of two sources that share no message ID. Hooks can be added later as a live signal
+without changing the stored data.
+
+**Why not OpenTelemetry?** The [Agent SDK page](https://code.claude.com/docs/en/agent-sdk/observability)
+describes the same telemetry as the CLI. It needs a running receiver and cannot be enabled by a
+repository. `OTEL_LOG_RAW_API_BODIES=file:<dir>` does write to disk without a receiver, but it holds
+raw model requests, not tool decisions or session events. What it adds is per-request detail, such as
+time to first token and retries, which we do not need now.
+
+## What the reader must handle
+
+- **Files.** `~/.claude/projects/<folder>/<session>.jsonl`, plus `<session>/subagents/*.jsonl` and
+  `<session>/tool-results/`. `CLAUDE_CONFIG_DIR` moves the root.
+- **Scope.** Only ingest repositories the user has chosen. Match on the `cwd` field, because the
+  folder name is a lossy form of the path.
+- **Following.** Files only ever grew (890 of 890 snapshots), so keep a byte offset per file and read
+  complete lines only. On start, scan for anything missed, then watch.
+- **Identity.** Use the record `uuid`. A fork copies its parent's records with the same `uuid`s. Some
+  record types have none, so use session and byte offset for those.
+- **Tokens.** One model message can span several records that repeat its usage. Count each
+  `message.id` once. Totals then matched Claude Code's own in 79 of 79 runs.
+- **Large output.** `Bash` output is cut at 30,000 characters. The full text is in `tool-results/`.
+- **Waiting time.** In interactive sessions, `call-started` marks when an approved call began (within
+  17 ms, 17 of 17). The gap since the request is time spent waiting for the user.
+- **Subagents.** The `.meta.json` beside each subagent file names the call that launched it.
+- **Unknown records.** Keep the raw line, map it to `unmapped`, and carry on. Store the raw line for
+  every record, so history can be mapped again after a parser fix.
+
+## What we give up
+
+- **A pending approval may be invisible.** In 9 of 17 runs the call was not written until the user
+  answered. The timeline should say "no activity observed", never "stuck".
+- **Assistant text appears when complete.** Text cut off by a killed process is lost.
+- **Session end is inferred.** Sessions can be resumed, so "ended" was never final. Treat a session as
+  idle after a quiet period, and allow a report to be requested at any time.
+- **Early interruptions have no marker.** Pressing Esc before any reply leaves a prompt with no answer
+  (6 of 6). Infer it and label it as inferred. Later interruptions are marked.
+- **Not available from any source we tried:** files changed by shell commands, and reliable thinking
+  text.
+
+## Main risk
+
+Anthropic calls the transcript format internal and says any release may change it. One reader
+handled eight releases, from 2.1.87 to 2.1.357, although approval and cost records only exist from
+2.1.303. We limit the risk by storing raw lines, keeping all format knowledge in
+`packages/claude-code-adapter`, and testing the reader against new releases.
+
+Claude Code also deletes transcripts after 30 days by default, and users can turn them off. Without
+them there is nothing to capture, and LoopWatch should say so.
+
+**Revisit this decision if** a release breaks the reader in a way we cannot fix quickly, or if live
+"waiting for approval" becomes important. In both cases, look at hooks first.
+
+## Prior art
+
+[Spool](https://github.com/paperboytm/spool) (MIT) also reads local transcripts rather than
+installing capture hooks. Ideas worth borrowing: scan on start and then watch, ignore duplicate
+`uuid`s on insert, and re-read files when the parser version changes. We differ in two ways: it waits
+for a file to settle and re-reads all of it, while we need live updates, and it skips subagent files.
+
+## Not tested
+
+macOS and Windows, the desktop app, cloud sessions, long sessions, and automatic compaction. LW-39
+should cover the user's own machine.
