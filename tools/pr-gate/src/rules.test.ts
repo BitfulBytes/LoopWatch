@@ -9,6 +9,7 @@ describe("matchRules", () => {
     "apps/web/CLAUDE.md",
     "apps/web/bunfig.toml",
     "tools/pr-gate/src/rules.ts",
+    "tools/pr-gate/verdict.schema.json",
     "package.json",
     "bun.lock",
     ".gitignore",
@@ -23,6 +24,8 @@ describe("matchRules", () => {
 
   it.each([
     "README.md",
+    "tools/pr-gate/README.md",
+    ".github/pull_request_template.md",
     "apps/web/src/App.tsx",
     "apps/web/package.json",
     "packages/claude-code-adapter/src/read-lines.ts",

@@ -8,14 +8,17 @@ interface Rule {
 /** Files that are always a one-way door, whatever the reviewer says. Globs match the whole path. */
 export const ONE_WAY_RULES: Rule[] = [
   {
-    reason: "Changes the review rules, CI or agent instructions",
+    // Includes everything the reviewer follows as instructions, and what CI checks before a merge.
+    reason: "Changes how pull requests are reviewed, classified or checked",
     paths: [
-      ".github/**",
+      ".github/workflows/**",
+      ".github/actions/**",
       ".claude/**",
       "**/CLAUDE.md",
       "**/AGENTS.md",
       "**/REVIEW.md",
-      "tools/pr-gate/**",
+      "tools/pr-gate/src/**",
+      "tools/pr-gate/*.json",
       "package.json",
       "biome.json",
       "**/bunfig.toml",

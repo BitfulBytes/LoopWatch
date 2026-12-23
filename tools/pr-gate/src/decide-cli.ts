@@ -26,9 +26,7 @@ async function requireApprovalStep(): Promise<void> {
     "/environments/one-way-door",
   );
   if (!rules.some((rule) => rule.type === "required_reviewers")) {
-    throw new Error(
-      "The one-way-door environment has no required reviewer. See tools/pr-gate/README.md.",
-    );
+    throw new Error("The one-way-door environment needs a required reviewer.");
   }
 }
 

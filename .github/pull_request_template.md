@@ -24,7 +24,7 @@ The automatic reviewer cannot open Linear, so it checks the code against this li
 ## Merge danger
 
 <!-- Two-way: reverting puts everything back. One-way: it does not. When unsure, or when there are
-decisions below, write one-way. See "What counts as one-way" in tools/pr-gate/README.md. -->
+decisions below, write one-way. See "What counts as one-way" in .claude/skills/review-pr/SKILL.md. -->
 
 **Door:** one-way or two-way
 
