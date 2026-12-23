@@ -1,6 +1,6 @@
 # Capture Claude Code sessions from their transcripts
 
-**Status:** proposed (LW-3), December 2026.
+**Status:** accepted (LW-3), December 2026.
 **Tested on:** Linux, mostly Claude Code 2.1.355 and 2.1.357, in about 200 short sessions.
 
 ## Decision
@@ -58,16 +58,19 @@ time to first token and retries, which we do not need now.
   folder name is a lossy form of the path.
 - **Following.** Files only ever grew (890 of 890 snapshots), so keep a byte offset per file and read
   complete lines only. On start, scan for anything missed, then watch.
-- **Identity.** Use the record `uuid`. A fork copies its parent's records with the same `uuid`s. Some
-  record types have none, so use session and byte offset for those.
+- **Identity.** Use the session ID plus the record `uuid`. Some record types have no `uuid`, so use
+  the byte offset for those.
+- **Forks.** A forked session repeats its parent's records with the same `uuid`s under its own session
+  ID. Count those once when comparing sessions, or a fork looks like a recurring problem.
 - **Tokens.** One model message can span several records that repeat its usage. Count each
   `message.id` once. Totals then matched Claude Code's own in 79 of 79 runs.
 - **Large output.** `Bash` output is cut at 30,000 characters. The full text is in `tool-results/`.
 - **Waiting time.** In interactive sessions, `call-started` marks when an approved call began (within
   17 ms, 17 of 17). The gap since the request is time spent waiting for the user.
 - **Subagents.** The `.meta.json` beside each subagent file names the call that launched it.
-- **Unknown records.** Keep the raw line, map it to `unmapped`, and carry on. Store the raw line for
-  every record, so history can be mapped again after a parser fix.
+- **Unknown records.** Store the raw line for every record, so history can be mapped again after a
+  parser fix. Most lines are Claude Code's own bookkeeping: list those types and skip them. Only a type
+  we do not recognise becomes `unmapped`.
 
 ## What we give up
 
