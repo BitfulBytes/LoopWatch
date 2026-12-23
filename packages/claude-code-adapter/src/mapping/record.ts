@@ -1,0 +1,57 @@
+import { basename, dirname } from "node:path";
+import type { TranscriptLine } from "../read-lines.ts";
+
+/** What is stored for each transcript line, which is all that mapping may use. */
+export type StoredLine = Pick<TranscriptLine, "file" | "offset" | "text" | "receivedAt">;
+
+export type JsonObject = Record<string, unknown>;
+
+/** One parsed transcript line. */
+export interface TranscriptRecord {
+  data: JsonObject;
+  type: string | null;
+  uuid: string | null;
+  /** The record this one follows. Rewinding or cancelling makes two records follow the same one. */
+  parentUuid: string | null;
+  subagentId: string | null;
+  /** A fork repeats this record from the session it came from. */
+  copiedByFork: boolean;
+  /** The session the most recent copied record came from, when known. */
+  forkParentId: string | null;
+}
+
+/**
+ * Session and subagent of a transcript, from `<session>.jsonl` or
+ * `<session>/subagents/agent-<id>.jsonl`. Lines that cannot be parsed belong to a session too.
+ */
+export function identifyTranscript(file: string): { sessionId: string; subagentId: string | null } {
+  const name = basename(file, ".jsonl");
+  const folder = dirname(file);
+  if (basename(folder) !== "subagents") return { sessionId: name, subagentId: null };
+  return { sessionId: basename(dirname(folder)), subagentId: name.replace(/^agent-/, "") };
+}
+
+export function asObject(value: unknown): JsonObject | null {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as JsonObject)
+    : null;
+}
+
+export function asString(value: unknown): string | null {
+  return typeof value === "string" && value !== "" ? value : null;
+}
+
+/** The text blocks of a message, which is stored as plain text or as a list of blocks. */
+export function textBlocks(content: unknown): string[] {
+  if (typeof content === "string") return [content];
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((item) => {
+    const block = asObject(item);
+    return block?.type === "text" && typeof block.text === "string" ? [block.text] : [];
+  });
+}
+
+/** Content of a `user` or `assistant` record. */
+export function messageContent(record: TranscriptRecord): unknown {
+  return asObject(record.data.message)?.content;
+}

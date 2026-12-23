@@ -1,0 +1,66 @@
+import type { CreateEventMapper } from "./event-mapper.ts";
+import { isInterruptionMarker } from "./interruption-marker.ts";
+import { asObject, messageContent, type TranscriptRecord, textBlocks } from "./record.ts";
+
+/** Blocks that Claude Code or an editor puts beside what the user wrote. */
+const ADDED_BLOCK = /^\s*<(system-reminder|ide_opened_file|ide_selection)>/;
+
+/**
+ * Whole messages that are not prompts. A command that Claude Code handles itself, such as `/clear`,
+ * starts with its name. One that is sent to the model starts with `<command-message>`.
+ */
+const NOT_A_PROMPT =
+  /^\s*<(task-notification|command-name|local-command-(caveat|stdout|stderr)|bash-(stdout|stderr))>/;
+
+/** What the user submitted, or null when the record is not a prompt. */
+export function promptText(record: TranscriptRecord): string | null {
+  // A subagent's prompt is written by the agent that launched it, and is in that tool call.
+  if (record.subagentId !== null) return null;
+
+  if (record.type === "attachment") return queuedPromptText(record);
+  if (record.type !== "user" || !isFromUser(record.data)) return null;
+  if (record.data.isMeta === true || record.data.isCompactSummary === true) return null;
+  if (isInterruptionMarker(record)) return null;
+  return userText(messageContent(record));
+}
+
+/** A prompt sent while the agent was working is an attachment, not a message. */
+function queuedPromptText(record: TranscriptRecord): string | null {
+  const attachment = asObject(record.data.attachment);
+  if (attachment?.type !== "queued_command" || attachment.isMeta === true) return null;
+  if (attachment.commandMode !== undefined && attachment.commandMode !== "prompt") return null;
+  return isFromUser(attachment) ? userText(attachment.prompt) : null;
+}
+
+function isFromUser(data: { origin?: unknown }): boolean {
+  const kind = asObject(data.origin)?.kind;
+  return kind === undefined || kind === "human";
+}
+
+function userText(content: unknown): string | null {
+  const isMessage =
+    typeof content === "string" ||
+    (Array.isArray(content) && content.some((block) => asObject(block)?.type !== "tool_result"));
+  if (!isMessage) return null;
+
+  const text = textBlocks(content)
+    .filter((block) => !ADDED_BLOCK.test(block))
+    .join("\n");
+  return NOT_A_PROMPT.test(text) ? null : asTyped(text);
+}
+
+/** Commands are stored as tags. This gives back `/name arguments` or `!shell command`. */
+function asTyped(text: string): string {
+  const shell = /^<bash-input>([\s\S]*)<\/bash-input>\s*$/.exec(text);
+  if (shell) return `!${shell[1]}`;
+  if (!text.startsWith("<command-message>")) return text;
+  const name = /<command-name>(.*?)<\/command-name>/.exec(text)?.[1];
+  if (!name) return text;
+  const args = /<command-args>([\s\S]*)<\/command-args>/.exec(text)?.[1];
+  return args ? `${name} ${args}` : name;
+}
+
+export const createPromptMapper: CreateEventMapper = () => (record) => {
+  const text = promptText(record);
+  return text === null ? [] : [{ type: "prompt.submitted", actor: "user", payload: { text } }];
+};

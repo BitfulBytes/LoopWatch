@@ -1,0 +1,337 @@
+import { describe, expect, it } from "bun:test";
+import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
+import { createTranscriptMapper } from "./map-transcript.ts";
+import type { JsonObject } from "./record.ts";
+import {
+  attachment,
+  costState,
+  FILE,
+  prompt,
+  reply,
+  SESSION,
+  storedLines,
+  userMessage,
+} from "./sample-lines.ts";
+
+/** Maps a whole transcript and checks every event against the schema. */
+function map(records: (JsonObject | string)[], file = FILE): AgentEvent[] {
+  const mapLine = createTranscriptMapper(file, {
+    repositoryPath: "/work/demo",
+    launchedByCallId: file === FILE ? null : "call-1",
+  });
+  const events = storedLines(records, file).flatMap(mapLine);
+  for (const event of events) expect(agentEventSchema.parse(event)).toEqual(event);
+  return events;
+}
+
+/** One word per event: its type, and whether it was inferred or copied. */
+function outline(events: AgentEvent[]): string[] {
+  return events.map(
+    ({ type, inferred, copiedByFork }) =>
+      `${type}${inferred ? " (inferred)" : ""}${copiedByFork ? " (copied)" : ""}`,
+  );
+}
+
+function prompts(events: AgentEvent[]): string[] {
+  return events.flatMap((event) => (event.type === "prompt.submitted" ? [event.payload.text] : []));
+}
+
+const conversation = [prompt("p1", null, "Fix the clock"), reply("r1", "p1", "Done.")];
+
+describe("events", () => {
+  it("fills in where an event came from", () => {
+    const [started, submitted] = map(conversation);
+    expect(started).toMatchObject({ type: "session.started", sequence: 0 });
+    expect(submitted).toEqual({
+      id: `${SESSION}:p1:prompt.submitted`,
+      schemaVersion: 1,
+      sessionId: SESSION,
+      repository: { path: "/work/demo", branch: "main" },
+      source: { name: "claude-code", version: "2.1.357" },
+      subagent: null,
+      sequence: 1,
+      occurredAt: "2026-01-02T03:04:05.678Z",
+      receivedAt: "2026-01-02T03:04:05.700Z",
+      actor: "user",
+      inferred: false,
+      copiedByFork: false,
+      raw: { file: FILE, offset: 0 },
+      callId: null,
+      parentEventId: null,
+      type: "prompt.submitted",
+      payload: { text: "Fix the clock" },
+    });
+  });
+
+  it("are the same when the lines are mapped again, with unique IDs and rising sequence", () => {
+    const records = [
+      ...conversation,
+      { type: "from-the-future" },
+      { type: "from-the-future" },
+      prompt("p2", "r1", "Cancelled"),
+      costState,
+      prompt("p3", "r1", "And the alarm"),
+    ];
+    const events = map(records);
+    expect(map(records)).toEqual(events);
+    expect(new Set(events.map((event) => event.id)).size).toBe(events.length);
+    const sequence = events.map((event) => event.sequence);
+    expect(sequence).toEqual([...new Set(sequence)].sort((a, b) => a - b));
+  });
+
+  it("have no branch when none is checked out", () => {
+    const [event] = map([prompt("p1", null, "Hello", { gitBranch: "HEAD" })]);
+    expect(event?.repository.branch).toBeNull();
+  });
+});
+
+describe("sessions", () => {
+  it("start once", () => {
+    expect(outline(map([...conversation, prompt("p2", "r1", "Thanks")]))).toEqual([
+      "session.started",
+      "prompt.submitted",
+      "prompt.submitted",
+    ]);
+  });
+
+  it("are resumed when there is activity after Claude Code left", () => {
+    const events = map([...conversation, costState, costState, prompt("p2", "r1", "One more")]);
+    expect(outline(events).slice(2)).toEqual(["session.resumed (inferred)", "prompt.submitted"]);
+  });
+
+  it("do not get an end that nobody recorded", () => {
+    expect(outline(map([...conversation, costState]))).toEqual([
+      "session.started",
+      "prompt.submitted",
+    ]);
+  });
+});
+
+describe("forks", () => {
+  const forked = [
+    "prompt.submitted (copied)",
+    "session.interrupted (copied)",
+    "session.forked",
+    "prompt.submitted",
+  ];
+  const marker = [{ type: "text", text: "[Request interrupted by user]" }];
+
+  it("made with /branch mark what they repeat", () => {
+    const forkedFrom = { sessionId: "session-0" };
+    const events = map([
+      prompt("p1", null, "Fix the clock", { forkedFrom }),
+      reply("r1", "p1", "Working on", { forkedFrom }),
+      userMessage("i1", "r1", marker, { forkedFrom }),
+      prompt("p2", "i1", "Try another way"),
+      reply("r2", "p2", "Done."),
+    ]);
+    expect(outline(events)).toEqual(forked);
+    expect(events[2]?.payload).toEqual({ parentSessionId: "session-0" });
+  });
+
+  it("made with --fork-session mark what they repeat", () => {
+    const promptId = "prompt-p2";
+    const events = map([
+      prompt("p1", null, "Fix the clock", { promptId }),
+      reply("r1", "p1", "Working on", { requestSessionId: "session-0" }),
+      userMessage("i1", "r1", marker, { promptId }),
+      prompt("p2", "i1", "Try another way"),
+      reply("r2", "p2", "Done."),
+    ]);
+    expect(outline(events)).toEqual(forked);
+    expect(events[2]?.payload).toEqual({ parentSessionId: "session-0" });
+  });
+
+  it("of a fork name the closest parent", () => {
+    const promptId = "prompt-p3";
+    const events = map([
+      prompt("p1", null, "One", { promptId }),
+      reply("r1", "p1", "1", { requestSessionId: "session-a" }),
+      prompt("p2", "r1", "Two", { promptId }),
+      reply("r2", "p2", "2", { requestSessionId: "session-b" }),
+      prompt("p3", "r2", "Three"),
+    ]);
+    expect(events.find((event) => event.type === "session.forked")?.payload).toEqual({
+      parentSessionId: "session-b",
+    });
+  });
+
+  it("have no parent when nothing names it", () => {
+    const events = map([
+      prompt("p1", null, "One", { promptId: "prompt-p2" }),
+      prompt("p2", "p1", "Two"),
+    ]);
+    expect(events[1]).toMatchObject({
+      type: "session.forked",
+      payload: { parentSessionId: null },
+    });
+  });
+});
+
+describe("interruptions", () => {
+  it.each(["[Request interrupted by user]", "[Request interrupted by user for tool use]"])(
+    "come from the marker %s",
+    (text) => {
+      const events = map([...conversation, userMessage("i1", "r1", [{ type: "text", text }])]);
+      expect(outline(events).slice(2)).toEqual(["session.interrupted"]);
+    },
+  );
+
+  it("are inferred when the next prompt does not follow the last one", () => {
+    const events = map([
+      ...conversation,
+      prompt("p2", "r1", "Cancelled"),
+      attachment("a1", "p2", { type: "date" }),
+      prompt("p3", "r1", "Instead"),
+    ]);
+    expect(outline(events).slice(2)).toEqual([
+      "prompt.submitted",
+      "session.interrupted (inferred)",
+      "prompt.submitted",
+    ]);
+    expect(events[3]?.occurredAt).toBeNull();
+  });
+
+  it("are inferred for the very first prompt", () => {
+    const events = map([prompt("p1", null, "Cancelled"), prompt("p2", null, "Instead")]);
+    expect(outline(events)).toContain("session.interrupted (inferred)");
+  });
+
+  it("are inferred when a resumed session fills in an empty reply", () => {
+    const message = {
+      model: "<synthetic>",
+      content: [{ type: "text", text: "No response requested." }],
+    };
+    const events = map([
+      prompt("p1", null, "Cancelled"),
+      costState,
+      reply("r1", "p1", "", { message }),
+      prompt("p2", "r1", "Instead"),
+    ]);
+    expect(outline(events).slice(2)).toEqual([
+      "session.interrupted (inferred)",
+      "session.resumed (inferred)",
+      "prompt.submitted",
+    ]);
+  });
+
+  it.each<[string, JsonObject[]]>([
+    ["the user goes back to an answered prompt", [...conversation, prompt("p2", null, "Again")]],
+    ["two prompts are sent together", [prompt("p1", null, "One"), prompt("p2", "p1", "Two")]],
+    [
+      "the conversation is compacted before the reply",
+      [
+        prompt("p1", null, "Go on"),
+        { type: "system", uuid: "c1", parentUuid: null, logicalParentUuid: "p1" },
+        userMessage("s1", "c1", "Summary", { isCompactSummary: true }),
+        reply("r1", "s1", "Done."),
+        prompt("p2", "r1", "Thanks"),
+      ],
+    ],
+    ["the last prompt has no reply yet", [prompt("p1", null, "Hello")]],
+  ])("are not inferred when %s", (_, records) => {
+    expect(outline(map(records)).join()).not.toContain("interrupted");
+  });
+});
+
+describe("prompts", () => {
+  it("keep the full text", () => {
+    const text = `  ${"long line\n".repeat(5000)}<b>end</b> `;
+    expect(prompts(map([prompt("p1", null, text)]))).toEqual([text]);
+  });
+
+  it("join the user's text blocks, without images or what an editor added", () => {
+    const content = [
+      { type: "text", text: "<ide_opened_file>notes.md</ide_opened_file>" },
+      { type: "text", text: "What is this?" },
+      { type: "image", source: {} },
+      { type: "text", text: "And this?" },
+    ];
+    expect(prompts(map([prompt("p1", null, content)]))).toEqual(["What is this?\nAnd this?"]);
+  });
+
+  it("show commands as they were typed", () => {
+    const command = (args: string) =>
+      `<command-message>tidy</command-message>\n<command-name>/tidy</command-name>${args}`;
+    const events = map([
+      prompt("p1", null, command("\n<command-args>the shed</command-args>")),
+      prompt("p2", "p1", command("")),
+      userMessage("p3", "p2", "<bash-input>ls</bash-input>"),
+    ]);
+    expect(prompts(events)).toEqual(["/tidy the shed", "/tidy", "!ls"]);
+  });
+
+  it("include one sent while the agent was working", () => {
+    const queued = { type: "queued_command", commandMode: "prompt", origin: { kind: "human" } };
+    const events = map([
+      ...conversation,
+      attachment("a1", "r1", { ...queued, prompt: "Also this" }),
+      attachment("a2", "a1", { ...queued, prompt: [{ type: "text", text: "And that" }] }),
+    ]);
+    expect(prompts(events).slice(1)).toEqual(["Also this", "And that"]);
+  });
+
+  it.each<[string, JsonObject]>([
+    [
+      "a background task notification",
+      userMessage("x", "r1", "Task finished", { origin: { kind: "task-notification" } }),
+    ],
+    [
+      "a notification without an origin",
+      userMessage("x", "r1", "<task-notification>\n<task-id>1</task-id></task-notification>"),
+    ],
+    [
+      "a notification that arrived while the agent was working",
+      attachment("x", "r1", {
+        type: "queued_command",
+        commandMode: "task-notification",
+        prompt: "Task finished",
+      }),
+    ],
+    ["the text a command expands to", userMessage("x", "r1", "Tidy up.", { isMeta: true })],
+    ["a summary after compacting", userMessage("x", "r1", "So far…", { isCompactSummary: true })],
+    ["a command that is not sent", userMessage("x", "r1", "<command-name>/clear</command-name>")],
+    ["command output", userMessage("x", "r1", "<local-command-stdout>ok</local-command-stdout>")],
+    ["shell output", userMessage("x", "r1", "<bash-stdout>ok</bash-stdout><bash-stderr>")],
+    ["a tool result", userMessage("x", "r1", [{ type: "tool_result", content: "ok" }])],
+    ["an attachment", attachment("x", "r1", { type: "date" })],
+  ])("leave out %s", (_, record) => {
+    expect(outline(map([...conversation, record]))).toEqual(outline(map(conversation)));
+  });
+});
+
+describe("subagents", () => {
+  const file = `/transcripts/-work-demo/${SESSION}/subagents/agent-a1.jsonl`;
+
+  it("have no session or prompt events, but can be interrupted", () => {
+    const text = "[Request interrupted by user]";
+    const events = map([...conversation, userMessage("i1", "r1", [{ type: "text", text }])], file);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      type: "session.interrupted",
+      sessionId: SESSION,
+      subagent: { id: "a1", launchedByCallId: "call-1" },
+    });
+  });
+});
+
+describe("other lines", () => {
+  it("give no event for known bookkeeping", () => {
+    expect(map([{ type: "mode", mode: "normal" }, { type: "file-history-snapshot" }])).toEqual([]);
+  });
+
+  it("become unmapped when the type is not known", () => {
+    const events = map([{ type: "from-the-future" }, { note: "no type" }]);
+    expect(events.map((event) => event.payload)).toEqual([
+      { recordType: "from-the-future" },
+      { recordType: null },
+    ]);
+    expect(events[0]?.id).toBe(`${SESSION}:main@0:unmapped`);
+  });
+
+  it.each(["{ half", "[]", "null", ""])("give a warning for %j and mapping goes on", (text) => {
+    const events = map([text, ...conversation]);
+    expect(events[0]?.payload).toMatchObject({ code: "unreadable-line" });
+    expect(outline(events).slice(1)).toEqual(["session.started", "prompt.submitted"]);
+  });
+});
