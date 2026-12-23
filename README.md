@@ -53,3 +53,4 @@ and how long it took to arrive. It never prints what was said, and it only reads
 | `packages/shared`              | Types and validation shared between workspaces |
 | `packages/claude-code-adapter` | Claude Code capture and event mapping          |
 | `docs/decisions`               | Technical decisions                            |
+| `tools/pr-gate`                | Pull request checks, not part of the app       |

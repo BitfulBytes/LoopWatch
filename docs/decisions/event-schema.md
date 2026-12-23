@@ -1,6 +1,6 @@
 # Event schema v1
 
-**Status:** proposed (LW-4), December 2026.
+**Status:** accepted (LW-4), December 2026.
 
 Events are defined and validated in `packages/shared/src/event.ts`, based on the
 [capture decision](capture.md). They are stored in SQLite as below. In `events`, the text on the right
