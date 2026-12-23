@@ -42,9 +42,16 @@ loosen its own review.
 
 This is the default. The gate adds a label and a comment, and nothing merges.
 
-It needs one secret. Run `claude setup-token` on your machine, then save the token under **Settings >
-Secrets and variables > Actions** as a repository secret named `CLAUDE_CODE_OAUTH_TOKEN`. Reviews count
-against that Claude subscription. Without the secret, every pull request is labelled one-way.
+It needs two things in the repository settings:
+
+1. **Actions > Policies**: GitHub blocks `pull_request_target` workflows in public repositories by default.
+   Create an active policy that targets only `.github/workflows/pr-gate.yml`, tick **Restrict events** and
+   choose `pull_request_target`. A policy that covers every workflow would block CI.
+2. **Secrets and variables > Actions**: run `claude setup-token` on your machine and save the token as a
+   repository secret named `CLAUDE_CODE_OAUTH_TOKEN`. Reviews count against that Claude subscription.
+
+Without the policy, the workflow fails to start and nothing is labelled. Without the secret, every pull
+request is labelled one-way.
 
 ## Turning on merging
 
