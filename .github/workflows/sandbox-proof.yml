@@ -1,4 +1,4 @@
-# TEMPORARY: checks which lines of the sandbox setup are needed. Removed before merging.
+# TEMPORARY: compares the reviewer with and without the sandbox setup. Removed before merging.
 name: Sandbox proof
 
 on:
@@ -7,18 +7,75 @@ on:
 
 permissions: {}
 
+env:
+  PR_NUMBER: "6"
+
 jobs:
-  probe:
+  review:
+    name: ${{ matrix.fix }} the fix
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: read
+    strategy:
+      fail-fast: false
+      matrix:
+        fix: [with]
     steps:
-      - run: |
-          probe() { bwrap --ro-bind / / --proc /proc --dev /dev --unshare-user --unshare-pid true 2>&1 && echo "PROOF $1: starts" || echo "PROOF $1: does not start"; }
-          echo "PROOF $(. /etc/os-release; echo "$PRETTY_NAME"), bwrap: $(command -v bwrap || echo missing), socat: $(command -v socat || echo missing)"
-          sysctl kernel.apparmor_restrict_unprivileged_userns
-          probe "runner as it comes"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Put the pull request's files in pr-head, for reading only
+        id: prepare
+        run: |
+          git fetch origin "refs/pull/$PR_NUMBER/head"
+          head=$(git rev-parse FETCH_HEAD)
+          git worktree add --detach pr-head "$head"
+          gh pr view "$PR_NUMBER" --json title,body > pr-description.json
+          echo "schema=$(jq -c . tools/pr-gate/verdict.schema.json)" >> "$GITHUB_OUTPUT"
+          echo "range=$(git merge-base HEAD "$head")...$head" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB below runs Claude's commands in a sandbox. The action only installs
+      # what that needs when allowed_non_write_users is set. If this fails, the pull request is one-way.
+      - name: Set up the sandbox for Claude's commands
+        run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends bubblewrap socat
-          probe "after installing the packages"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          probe "after the sysctl line"
+          bwrap --ro-bind / / --proc /proc --dev /dev --unshare-user --unshare-pid true
+      - uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        id: claude
+        env:
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: "1"
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: "/review-pr ${{ steps.prepare.outputs.range }}"
+          claude_args: |
+            --max-turns 80
+            --add-dir pr-head
+            --allowedTools "Skill,Agent,Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git merge-base:*),Bash(git rev-parse:*)"
+            --disallowedTools "Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**)"
+            --json-schema '${{ steps.prepare.outputs.schema }}'
+      - name: Show what the reviewer's commands returned
+        if: always()
+        env:
+          LOG: ${{ steps.claude.outputs.execution_file }}
+          VERDICT: ${{ steps.claude.outputs.structured_output }}
+        run: |
+          echo "PROOF bwrap: $(command -v bwrap || echo missing)"
+          jq -r '
+            [.[] | .message?.content? | arrays | .[]] as $c
+            | ($c | map(select(.type == "tool_result")) | INDEX(.tool_use_id)) as $r
+            | $c[] | select(.type == "tool_use")
+            | if .name == "Bash" then
+                "PROOF " + (if $r[.id].is_error == true then "FAILED" else "ok" end) + " | "
+                + (.input.command | gsub("\n"; " ") | .[0:160]) + " | "
+                + ($r[.id].content | if type == "array" then map(.text? // "") | join(" ") else tostring end
+                  | gsub("\n"; " ") | .[0:220])
+              else "PROOF tool " + .name + " " + (.input.skill? // "") end' "$LOG"
+          echo "PROOF verdict: $VERDICT"
