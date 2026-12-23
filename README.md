@@ -35,6 +35,22 @@ Both listen on loopback only. To run a second copy (for example from another wor
 LOOPWATCH_PORT=4601 LOOPWATCH_WEB_PORT=5174 bun run dev
 ```
 
+## Choose repositories
+
+LoopWatch only stores sessions from repositories you have chosen:
+
+```bash
+bun run repos add ~/code/my-project
+bun run repos list
+bun run repos remove ~/code/my-project
+```
+
+Subfolders and Git worktrees are included. A submodule or another clone inside the folder is a
+repository of its own, so add it separately. Removing a repository keeps what is already stored.
+
+The list is in `~/.loopwatch`, or in `LOOPWATCH_DATA_DIR` when that is set. Nothing is written to your
+repositories. Storing sessions is not built yet.
+
 ## Try the transcript reader
 
 ```bash
