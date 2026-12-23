@@ -1,0 +1,361 @@
+import {
+  type AgentEvent,
+  type AgentEventOf,
+  type AgentEventType,
+  EVENT_SCHEMA_VERSION,
+  eventId,
+  type RecordKey,
+} from "@loopwatch/shared";
+
+interface SessionOptions {
+  /** Also the prefix of every record, call and response ID, so none repeats in another fixture. */
+  id: string;
+  repository: { path: string; branch: string | null };
+  /** An ISO 8601 timestamp in UTC with milliseconds. */
+  startedAt: string;
+  sourceVersion?: string | null;
+}
+
+/** A tool call that has been requested. Pass it to `complete`, `fail`, `approve` or `subagent`. */
+export interface Call {
+  id: string;
+  startedAt: number;
+  approvalWaitMs: number | null;
+  /** Set for shell commands, whose results also give command and test events. */
+  command: { isTest: boolean } | null;
+}
+
+type Failure = AgentEventOf<"tool.call.failed">["payload"]["reason"];
+type Actor = AgentEvent["actor"];
+
+/** How long LoopWatch takes to notice a new line. */
+const READ_DELAY_MS = 100;
+
+const standalone = { callId: null, parentEventId: null };
+
+/**
+ * Writes the events of one invented session in the order they happen. Time only passes when `wait`
+ * is called. Each step produces the events that one transcript line would, so their IDs and parent
+ * links follow the event schema.
+ */
+export function recordSession(options: SessionOptions) {
+  const { id: sessionId, repository, sourceVersion = "2.1.357" } = options;
+  const events: AgentEvent[] = [];
+  let now = Date.parse(options.startedAt);
+  let recordCount = 0;
+  let callCount = 0;
+  let responseCount = 0;
+
+  /** The main agent and each subagent have their own transcript, so their own sequence. */
+  function transcript(subagent: AgentEvent["subagent"]) {
+    let sequence = 0;
+    /** The model response that new calls belong to. A result or prompt closes it. */
+    let response: AgentEventOf<"tool.call.started">["payload"]["modelResponse"] = null;
+
+    /** Starts a transcript line. Call the result once for each event the line gives. */
+    function line(key?: RecordKey) {
+      recordCount++;
+      const record = key ?? { uuid: `${sessionId}-record-${recordCount}` };
+      return <T extends AgentEventType>(type: T, actor: Actor) => ({
+        id: eventId(sessionId, record, type),
+        schemaVersion: EVENT_SCHEMA_VERSION as typeof EVENT_SCHEMA_VERSION,
+        sessionId,
+        repository,
+        source: { name: "claude-code", version: sourceVersion },
+        subagent,
+        sequence: sequence++,
+        occurredAt: new Date(now).toISOString(),
+        receivedAt: new Date(now + READ_DELAY_MS).toISOString(),
+        actor,
+        inferred: false,
+        copiedByFork: false,
+        raw: null,
+        type,
+      });
+    }
+
+    function currentResponse() {
+      if (response) return response;
+      responseCount++;
+      response = {
+        id: `${sessionId}-response-${responseCount}`,
+        model: "example-model",
+        usage: {
+          inputTokens: 12,
+          outputTokens: 80 + responseCount * 15,
+          cacheReadTokens: 9000 + responseCount * 600,
+          cacheCreationTokens: 600,
+        },
+      };
+      return response;
+    }
+
+    function start(tool: string, input: AgentEventOf<"tool.call.started">["payload"]["input"]) {
+      callCount++;
+      const call: Call = {
+        id: `${sessionId}-call-${callCount}`,
+        startedAt: now,
+        approvalWaitMs: null,
+        command: null,
+      };
+      const event = line();
+      const started: AgentEvent = {
+        ...event("tool.call.started", "assistant"),
+        callId: call.id,
+        parentEventId: null,
+        payload: { tool, input, modelResponse: currentResponse() },
+      };
+      events.push(started);
+      return { call, event, started };
+    }
+
+    const timing = (call: Call) => ({
+      durationMs: now - call.startedAt - (call.approvalWaitMs ?? 0),
+      approvalWaitMs: call.approvalWaitMs,
+    });
+
+    const agent = {
+      /** Text from the agent. Calls that follow it directly belong to the same response. */
+      say(text: string) {
+        response = null;
+        events.push({
+          ...line()("assistant.message", "assistant"),
+          ...standalone,
+          payload: { text, modelResponse: currentResponse(), error: null },
+        });
+      },
+
+      /** Requests a tool call. Calls with no result between them are parallel. */
+      call(tool: string, input: AgentEventOf<"tool.call.started">["payload"]["input"]): Call {
+        return start(tool, input).call;
+      },
+
+      /** Requests a shell command, which is recognised as a test run when it is `bun test`. */
+      run(command: string): Call {
+        const { call, event, started } = start("Bash", { command });
+        const isTest = command.startsWith("bun test");
+        call.command = { isTest };
+        const commandStarted: AgentEvent = {
+          ...event("command.started", "assistant"),
+          callId: call.id,
+          parentEventId: started.id,
+          payload: { command, cwd: repository.path },
+        };
+        events.push(commandStarted);
+        if (isTest) {
+          events.push({
+            ...event("test.started", "assistant"),
+            callId: call.id,
+            parentEventId: commandStarted.id,
+            inferred: true,
+            payload: {},
+          });
+        }
+        return call;
+      },
+
+      /** The user allows a call that was waiting for them. */
+      approve(call: Call) {
+        call.approvalWaitMs = now - call.startedAt;
+        events.push({
+          ...line()("approval.granted", "user"),
+          callId: call.id,
+          parentEventId: null,
+          payload: { decidedBy: "user" },
+        });
+      },
+
+      complete(call: Call, output: string, change?: AgentEventOf<"file.changed">["payload"]) {
+        response = null;
+        const event = line();
+        const completed: AgentEvent = {
+          ...event("tool.call.completed", "tool"),
+          callId: call.id,
+          parentEventId: null,
+          payload: { output, ...timing(call) },
+        };
+        events.push(completed);
+        if (change) {
+          events.push({
+            ...event("file.changed", "tool"),
+            callId: call.id,
+            parentEventId: completed.id,
+            payload: change,
+          });
+        }
+        if (!call.command) return;
+        const commandCompleted: AgentEvent = {
+          ...event("command.completed", "tool"),
+          callId: call.id,
+          parentEventId: completed.id,
+          payload: { output, durationMs: timing(call).durationMs },
+        };
+        events.push(commandCompleted);
+        if (call.command.isTest) {
+          events.push({
+            ...event("test.completed", "tool"),
+            callId: call.id,
+            parentEventId: commandCompleted.id,
+            inferred: true,
+            payload: {},
+          });
+        }
+      },
+
+      fail(call: Call, output: string, reason: Failure = "error") {
+        response = null;
+        const event = line();
+        const failed: AgentEvent = {
+          ...event("tool.call.failed", "tool"),
+          callId: call.id,
+          parentEventId: null,
+          payload: { reason, output, ...timing(call) },
+        };
+        events.push(failed);
+        if (!call.command) return;
+        // Claude Code has no field for the exit code. It starts the output with it instead.
+        const exitCode = /^Exit code (\d+)/.exec(output)?.[1];
+        const commandFailed: AgentEvent = {
+          ...event("command.failed", "tool"),
+          callId: call.id,
+          parentEventId: failed.id,
+          payload: {
+            reason,
+            output,
+            exitCode: exitCode === undefined ? null : Number(exitCode),
+            durationMs: timing(call).durationMs,
+          },
+        };
+        events.push(commandFailed);
+        if (call.command.isTest) {
+          events.push({
+            ...event("test.failed", "tool"),
+            callId: call.id,
+            parentEventId: commandFailed.id,
+            inferred: true,
+            payload: {},
+          });
+        }
+      },
+
+      /** Changes one line of a file, as a call that takes a moment. */
+      edit(path: string, line: number, before: string, after: string) {
+        const file = `${repository.path}/${path}`;
+        const call = agent.call("Edit", { file_path: file, old_string: before, new_string: after });
+        wait(0.2);
+        agent.complete(call, `The file ${file} has been updated.`, {
+          path: file,
+          operation: "modified",
+          diff: `@@ -${line} +${line} @@\n-${before}\n+${after}`,
+        });
+      },
+    };
+
+    return {
+      line,
+      agent,
+      closeResponse() {
+        response = null;
+      },
+    };
+  }
+
+  const main = transcript(null);
+
+  function wait(seconds: number) {
+    now += Math.round(seconds * 1000);
+  }
+
+  return {
+    ...main.agent,
+    events,
+    wait,
+
+    start() {
+      events.push({
+        ...main.line()("session.started", "system"),
+        ...standalone,
+        payload: {},
+      });
+    },
+
+    prompt(text: string) {
+      main.closeResponse();
+      events.push({
+        ...main.line()("prompt.submitted", "user"),
+        ...standalone,
+        payload: { text },
+      });
+    },
+
+    /** The user stops the agent, and Claude Code leaves its marker. */
+    interrupt() {
+      main.closeResponse();
+      events.push({
+        ...main.line()("session.interrupted", "user"),
+        ...standalone,
+        payload: {},
+      });
+    },
+
+    /** A prompt stopped before any reply. There is no marker, so LoopWatch infers it. */
+    promptWithoutReply(text: string) {
+      main.closeResponse();
+      const event = main.line();
+      events.push(
+        { ...event("prompt.submitted", "user"), ...standalone, payload: { text } },
+        {
+          ...event("session.interrupted", "user"),
+          ...standalone,
+          // Nothing says when the user stopped it.
+          occurredAt: null,
+          inferred: true,
+          payload: {},
+        },
+      );
+    },
+
+    /** An agent with its own transcript. Its launching call is null when that is not known. */
+    subagent(id: string, launchedBy: Call | null) {
+      const subagent = { id: `${sessionId}-${id}`, launchedByCallId: launchedBy?.id ?? null };
+      return transcript(subagent).agent;
+    },
+
+    /** A line that is not valid JSON, so nothing in it is known, not even its time. */
+    unreadableLine(offset: number) {
+      events.push({
+        ...main.line({ offset, subagentId: null })("collector.warning", "collector"),
+        ...standalone,
+        occurredAt: null,
+        payload: { code: "unreadable-line", message: "The line is not valid JSON" },
+      });
+    },
+
+    warn(code: "mapping-failed" | "missing-output", message: string) {
+      events.push({
+        ...main.line()("collector.warning", "collector"),
+        ...standalone,
+        payload: { code, message },
+      });
+    },
+
+    unmapped(recordType: string) {
+      events.push({
+        ...main.line()("unmapped", "collector"),
+        ...standalone,
+        payload: { recordType },
+      });
+    },
+
+    /** The result of a call whose request was lost, so neither tool nor duration is known. */
+    resultWithoutCall(output: string) {
+      callCount++;
+      events.push({
+        ...main.line()("tool.call.completed", "tool"),
+        callId: `${sessionId}-call-${callCount}`,
+        parentEventId: null,
+        payload: { output, durationMs: null, approvalWaitMs: null },
+      });
+    },
+  };
+}

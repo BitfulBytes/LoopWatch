@@ -1,0 +1,26 @@
+import type { AgentEvent } from "@loopwatch/shared";
+import { cleanRun } from "./sessions/clean-run.ts";
+import { interruptedSession } from "./sessions/interrupted-session.ts";
+import { legitimateRetry } from "./sessions/legitimate-retry.ts";
+import { longPause } from "./sessions/long-pause.ts";
+import { parallelCalls } from "./sessions/parallel-calls.ts";
+import { partialCapture } from "./sessions/partial-capture.ts";
+import { repeatedFailingCommand } from "./sessions/repeated-failing-command.ts";
+import { repeatedToolCall } from "./sessions/repeated-tool-call.ts";
+
+/**
+ * Invented sessions, by session ID. Events are in the order LoopWatch received them. What each one
+ * shows is described in its file.
+ */
+export const fixtures = {
+  "clean-run": cleanRun,
+  "repeated-failing-command": repeatedFailingCommand,
+  "repeated-tool-call": repeatedToolCall,
+  "long-pause": longPause,
+  "interrupted-session": interruptedSession,
+  "partial-capture": partialCapture,
+  "legitimate-retry": legitimateRetry,
+  "parallel-calls": parallelCalls,
+} satisfies Record<string, readonly AgentEvent[]>;
+
+export type FixtureName = keyof typeof fixtures;

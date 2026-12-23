@@ -1,0 +1,13 @@
+{
+  "name": "@loopwatch/fixtures",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@loopwatch/shared": "workspace:*"
+  }
+}
