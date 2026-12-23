@@ -13,3 +13,5 @@ See `README.md` for commands and layout.
 - Workspaces share code through package names (`@loopwatch/shared`), not relative paths.
 - The server must only listen on loopback.
 - This repo is public. Never commit captured session content, secrets or personal paths.
+- Write pull request descriptions with the `pr` skill. `docs/pr-gate.md` explains the one-way and
+  two-way door labels.

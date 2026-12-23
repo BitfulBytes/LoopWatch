@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["door", "reason", "blastRadius", "problems"],
+  "properties": {
+    "door": { "enum": ["one-way", "two-way", "unsure"] },
+    "reason": { "type": "string" },
+    "blastRadius": { "type": "string" },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["kind", "location", "description"],
+        "properties": {
+          "kind": { "enum": ["bug", "scope"] },
+          "location": { "type": "string" },
+          "description": { "type": "string" }
+        }
+      }
+    }
+  }
+}

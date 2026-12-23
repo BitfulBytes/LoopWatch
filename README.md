@@ -43,4 +43,5 @@ LOOPWATCH_PORT=4601 LOOPWATCH_WEB_PORT=5174 bun run dev
 | `apps/web`                     | Web UI (React, Vite, Tailwind)                 |
 | `packages/shared`              | Types and validation shared between workspaces |
 | `packages/claude-code-adapter` | Claude Code capture and event mapping          |
+| `packages/pr-gate`             | Labels pull requests, see `docs/pr-gate.md`    |
 | `docs/decisions`               | Technical decisions                            |
