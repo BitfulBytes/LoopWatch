@@ -1,10 +1,167 @@
-import { expect, it } from "bun:test";
-import { HEALTH_PATH } from "@loopwatch/shared";
+import { describe, expect, it } from "bun:test";
+import { testClient } from "hono/testing";
 import { createApp } from "./app.ts";
+import { MemoryEventStore } from "./memory-event-store.ts";
+import { samplePrompt } from "./sample-event.ts";
+
+function setup(...events: Parameters<MemoryEventStore["append"]>[0]) {
+  const store = new MemoryEventStore();
+  store.append(events);
+  const app = createApp(store);
+  return { store, app, api: testClient(app).api };
+}
 
 it("reports health", async () => {
-  const response = await createApp().request(HEALTH_PATH);
+  const response = await setup().api.health.$get();
 
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ status: "ok" });
+});
+
+describe("ingesting events", () => {
+  it("stores new events and ignores repeats", async () => {
+    const { api } = setup(samplePrompt("a", 1));
+    const response = await api.events.$post({
+      json: { events: [samplePrompt("a", 1), samplePrompt("a", 2), samplePrompt("a", 2)] },
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ stored: 1, duplicates: 2 });
+  });
+
+  it("stores nothing when one event is invalid", async () => {
+    const { api, store } = setup();
+    const response = await api.events.$post({
+      json: { events: [samplePrompt("a", 1), samplePrompt("a", 2, { sequence: -1 })] },
+    });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: expect.stringContaining("sequence") });
+    expect(store.hasSession("a")).toBe(false);
+  });
+});
+
+it("lists sessions by repository, newest first", async () => {
+  const other = { repository: { path: "/repos/fernlog", branch: null } };
+  const { api } = setup(
+    samplePrompt("undated", 1, { occurredAt: null }),
+    samplePrompt("old", 1),
+    samplePrompt("new", 5),
+    samplePrompt("newest", 9, other),
+  );
+  const { repositories } = await (await api.sessions.$get()).json();
+
+  expect(repositories.map(({ path, sessions }) => [path, sessions.map(({ id }) => id)])).toEqual([
+    ["/repos/fernlog", ["newest"]],
+    ["/repos/tidepool", ["new", "old", "undated"]],
+  ]);
+});
+
+describe("reading a session's events", () => {
+  const read = (api: ReturnType<typeof setup>["api"], sessionId: string, after?: string) =>
+    api.sessions[":sessionId"].events.$get({ param: { sessionId }, query: { after } });
+
+  it("returns the events after the cursor, each with its position", async () => {
+    const { api } = setup(samplePrompt("a", 1), samplePrompt("b", 1), samplePrompt("a", 2));
+
+    expect(await (await read(api, "a")).json()).toEqual({
+      events: [
+        { position: 1, event: samplePrompt("a", 1) },
+        { position: 3, event: samplePrompt("a", 2) },
+      ],
+      hasMore: false,
+    });
+    expect(await (await read(api, "a", "1")).json()).toEqual({
+      events: [{ position: 3, event: samplePrompt("a", 2) }],
+      hasMore: false,
+    });
+  });
+
+  it("says when there are more", async () => {
+    const { api } = setup(...Array.from({ length: 501 }, (_, n) => samplePrompt("a", n)));
+
+    const first = await read(api, "a");
+    if (first.status !== 200) throw new Error("Expected a page");
+    const page = await first.json();
+    expect(page.events).toHaveLength(500);
+    expect(page.hasMore).toBe(true);
+
+    expect(await (await read(api, "a", "500")).json()).toMatchObject({
+      events: [{ position: 501 }],
+      hasMore: false,
+    });
+  });
+
+  it("rejects an unknown session and an invalid cursor", async () => {
+    const { api } = setup(samplePrompt("a", 1));
+
+    expect((await read(api, "nope")).status).toBe(404);
+    expect((await read(api, "a", "-1")).status).toBe(400);
+  });
+});
+
+describe("streaming a session", () => {
+  /** Opens a stream, and reads one server-sent event at a time. */
+  async function open(app: ReturnType<typeof createApp>, query = "", lastEventId?: string) {
+    const response = await app.request(`/api/sessions/a/stream${query}`, {
+      headers: lastEventId === undefined ? {} : { "Last-Event-ID": lastEventId },
+    });
+    expect(response.headers.get("Content-Type")).toBe("text/event-stream");
+    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+    const decoder = new TextDecoder();
+    let text = "";
+    return {
+      close: () => reader.cancel(),
+      async next() {
+        while (!text.includes("\n\n")) {
+          const { done, value } = await reader.read();
+          if (done) return null;
+          text += decoder.decode(value, { stream: true });
+        }
+        const end = text.indexOf("\n\n");
+        const lines = text.slice(0, end).split("\n");
+        text = text.slice(end + 2);
+        const field = (name: string) =>
+          lines.find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2);
+        return { id: field("id"), data: JSON.parse(field("data") ?? "null") };
+      },
+    };
+  }
+
+  it("sends stored events, then new ones as they arrive", async () => {
+    const { app, store } = setup(samplePrompt("a", 1), samplePrompt("a", 2));
+    const stream = await open(app, "?after=1");
+
+    expect(await stream.next()).toEqual({
+      id: "2",
+      data: { type: "event", position: 2, event: samplePrompt("a", 2) },
+    });
+    const next = stream.next();
+    store.append([samplePrompt("b", 1), samplePrompt("a", 3)]);
+    expect(await next).toMatchObject({ id: "4", data: { type: "event", position: 4 } });
+    await stream.close();
+  });
+
+  it("prefers Last-Event-ID over the cursor in the URL", async () => {
+    const { app } = setup(samplePrompt("a", 1), samplePrompt("a", 2), samplePrompt("a", 3));
+    const stream = await open(app, "?after=1", "2");
+
+    expect(await stream.next()).toMatchObject({ id: "3" });
+    await stream.close();
+  });
+
+  it("says when the session was rebuilt, then closes", async () => {
+    const { app, store } = setup(samplePrompt("a", 1));
+    const stream = await open(app, "?after=1");
+    const next = stream.next();
+    store.rebuildSession("a", [samplePrompt("a", 1)]);
+
+    expect(await next).toEqual({ id: undefined, data: { type: "rebuilt" } });
+    expect(await stream.next()).toBeNull();
+    expect(store.readEvents("a", 0, 10)).toMatchObject([{ position: 2 }]);
+  });
+
+  it("rejects an unknown session", async () => {
+    expect((await setup().app.request("/api/sessions/a/stream")).status).toBe(404);
+  });
 });
