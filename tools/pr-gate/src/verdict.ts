@@ -4,7 +4,10 @@ export interface Problem {
   description: string;
 }
 
-/** What the reviewer returns. `verdict.schema.json` describes the same shape to Claude. */
+/**
+ * What the reviewer returns. Claude Code enforces `verdict.schema.json` while the review runs and makes
+ * the reviewer try again on a mismatch. The check here is a second line of defence.
+ */
 export interface Verdict {
   door: "one-way" | "two-way" | "unsure";
   reason: string;
@@ -12,19 +15,23 @@ export interface Verdict {
   problems: Problem[];
 }
 
-const DOORS = ["one-way", "two-way", "unsure"];
-const KINDS = ["bug", "scope"];
+export const DOORS = ["one-way", "two-way", "unsure"];
+export const KINDS = ["bug", "scope"];
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function isText(value: unknown): value is string {
+  return typeof value === "string" && value !== "";
 }
 
 function isProblem(value: unknown): value is Problem {
   return (
     isRecord(value) &&
     KINDS.includes(value.kind as string) &&
-    typeof value.location === "string" &&
-    typeof value.description === "string"
+    isText(value.location) &&
+    isText(value.description)
   );
 }
 
@@ -39,8 +46,8 @@ export function parseVerdict(text: string | undefined): Verdict | null {
   if (
     !isRecord(value) ||
     !DOORS.includes(value.door as string) ||
-    typeof value.reason !== "string" ||
-    typeof value.blastRadius !== "string" ||
+    !isText(value.reason) ||
+    !isText(value.blastRadius) ||
     !Array.isArray(value.problems) ||
     !value.problems.every(isProblem)
   ) {

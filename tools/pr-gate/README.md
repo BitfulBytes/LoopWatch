@@ -21,6 +21,10 @@ two-way only if all of these hold:
 So Claude can make the result stricter but cannot overrule the file rules. Pull requests from forks are
 not reviewed and always count as one-way.
 
+The review has to return a verdict that matches [`verdict.schema.json`](verdict.schema.json). Claude Code
+checks it and makes the reviewer try again on a mismatch. If there is still no valid verdict, the review
+job fails and the pull request counts as one-way.
+
 The workflow, the rules and the reviewer's instructions are read from `main`, so a pull request cannot
 loosen its own review.
 
