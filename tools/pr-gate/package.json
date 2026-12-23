@@ -1,5 +1,5 @@
 {
-  "name": "@loopwatch/pr-gate",
+  "name": "@loopwatch-tools/pr-gate",
   "private": true,
   "type": "module",
   "scripts": {

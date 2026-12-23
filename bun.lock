@@ -46,7 +46,7 @@
       },
     },
     "tools/pr-gate": {
-      "name": "@loopwatch/pr-gate",
+      "name": "@loopwatch-tools/pr-gate",
     },
   },
   "packages": {
@@ -88,9 +88,9 @@
 
     "@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@loopwatch/claude-code-adapter": ["@loopwatch/claude-code-adapter@workspace:packages/claude-code-adapter"],
+    "@loopwatch-tools/pr-gate": ["@loopwatch-tools/pr-gate@workspace:tools/pr-gate"],
 
-    "@loopwatch/pr-gate": ["@loopwatch/pr-gate@workspace:tools/pr-gate"],
+    "@loopwatch/claude-code-adapter": ["@loopwatch/claude-code-adapter@workspace:packages/claude-code-adapter"],
 
     "@loopwatch/server": ["@loopwatch/server@workspace:apps/server"],
 
