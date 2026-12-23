@@ -3,7 +3,7 @@
 **Status:** proposed (LW-4), December 2026.
 
 Events are defined and validated in `packages/shared/src/event.ts`, based on the
-[capture decision](capture.md). LW-7 stores them in SQLite as below. In `events`, the text on the right
+[capture decision](capture.md). They are stored in SQLite as below. In `events`, the text on the right
 is the event field that the column holds.
 
 ```mermaid
@@ -115,7 +115,7 @@ After a mapper fix, events are deleted and created again from the other three ta
 - **Exit code of a successful command:** only failures state one.
 - **Deleted files:** changes made by shell commands are not visible.
 
-## To check in LW-16
+## Still to check
 
 `decidedBy` on approval events allows `user`, `policy` or null when unknown. No real approval record was
 sampled, so check these values against real records before any real sessions are stored.
