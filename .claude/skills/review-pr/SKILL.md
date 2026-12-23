@@ -35,8 +35,15 @@ Compare the diff with the description, mainly its Scope section, and with the do
 
 Ask: if this exact commit merges and turns out to be wrong, does reverting it put everything back?
 
-It is `one-way` if anything under "What counts as one-way" in `tools/pr-gate/README.md` applies, or if the
-code settles something it should have asked about. Read the copy on `main`, not the one in `pr-head/`.
+### What counts as one-way
+
+- It changes a stored data format, the event schema or a migration.
+- It deletes data, or writes to or deletes Claude Code's own files.
+- It affects privacy or secrets, or lets the server listen beyond this machine.
+- It adds or changes a dependency.
+- It changes what CI checks, or how pull requests are reviewed or classified. Documentation about the gate
+  does not count.
+- It records a project decision, asks for one, or settles something it should have asked about.
 
 Size and bugs do not make a change one-way. Answer `unsure` when you cannot tell. Do not guess `two-way`.
 
