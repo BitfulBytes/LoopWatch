@@ -10,6 +10,7 @@ describe("matchRules", () => {
     "apps/web/bunfig.toml",
     "tools/pr-gate/src/rules.ts",
     "tools/pr-gate/verdict.schema.json",
+    ".github/CODEOWNERS",
     "package.json",
     "bun.lock",
     ".gitignore",
@@ -25,6 +26,7 @@ describe("matchRules", () => {
   it.each([
     "README.md",
     "tools/pr-gate/README.md",
+    "tools/pr-gate/NOTICE.md",
     ".github/pull_request_template.md",
     "apps/web/src/App.tsx",
     "apps/web/package.json",

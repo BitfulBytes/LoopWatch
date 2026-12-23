@@ -3,6 +3,8 @@ import { Glob } from "bun";
 interface Rule {
   reason: string;
   paths: string[];
+  /** Exact paths that the rule leaves out. */
+  except?: string[];
 }
 
 /** Files that are always a one-way door, whatever the reviewer says. Globs match the whole path. */
@@ -11,17 +13,20 @@ export const ONE_WAY_RULES: Rule[] = [
     // Includes everything the reviewer follows as instructions, and what CI checks before a merge.
     reason: "Changes how pull requests are reviewed, classified or checked",
     paths: [
-      ".github/workflows/**",
-      ".github/actions/**",
+      ".github/**",
       ".claude/**",
       "**/CLAUDE.md",
       "**/AGENTS.md",
       "**/REVIEW.md",
-      "tools/pr-gate/src/**",
-      "tools/pr-gate/*.json",
+      "tools/pr-gate/**",
       "package.json",
       "biome.json",
       "**/bunfig.toml",
+    ],
+    except: [
+      ".github/pull_request_template.md",
+      "tools/pr-gate/README.md",
+      "tools/pr-gate/NOTICE.md",
     ],
   },
   {
@@ -48,9 +53,11 @@ export const ONE_WAY_RULES: Rule[] = [
 ];
 
 export function matchRules(paths: string[]): string[] {
-  return ONE_WAY_RULES.flatMap(({ reason, paths: patterns }) => {
+  return ONE_WAY_RULES.flatMap(({ reason, paths: patterns, except = [] }) => {
     const globs = patterns.map((pattern) => new Glob(pattern));
-    const hit = paths.find((path) => globs.some((glob) => glob.match(path)));
+    const hit = paths.find(
+      (path) => !except.includes(path) && globs.some((glob) => glob.match(path)),
+    );
     return hit ? [`${reason} (\`${hit}\`)`] : [];
   });
 }
