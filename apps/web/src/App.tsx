@@ -1,5 +1,5 @@
-import { HEALTH_PATH, isHealthResponse } from "@loopwatch/shared";
 import { useEffect, useState } from "react";
+import { api } from "./api.ts";
 
 type ServerState = "checking" | "ok" | "unreachable";
 
@@ -10,8 +10,8 @@ const LABELS: Record<ServerState, string> = {
 };
 
 async function checkHealth(signal: AbortSignal): Promise<ServerState> {
-  const response = await fetch(HEALTH_PATH, { signal });
-  return response.ok && isHealthResponse(await response.json()) ? "ok" : "unreachable";
+  const response = await api.health.$get({}, { init: { signal } });
+  return response.ok && (await response.json()).status === "ok" ? "ok" : "unreachable";
 }
 
 export function App() {
