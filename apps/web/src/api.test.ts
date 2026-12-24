@@ -37,7 +37,7 @@ it("infers every response from the server's routes", () => {
           | "answered";
         outcomeReason: string;
         outcomeDetail: string | null;
-        firstPrompt: string | null;
+        title: string | null;
         failedSteps: number;
         waitingMs: number | null;
         segments: { startMs: number; durationMs: number; kind: "step" | "failed" | "waited" }[];

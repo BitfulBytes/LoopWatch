@@ -13,6 +13,9 @@ import { CALL_BLOCKS, SERVER_RESULT_BLOCKS } from "./reply-blocks.ts";
 /** Types that hold the conversation. Their own mappers decide what becomes an event. */
 const CONVERSATION = ["user", "assistant", "system", "attachment", "call-started"];
 
+/** Say something about the session as a whole. See `session.ts`. */
+const SESSION_DETAILS = ["custom-title"];
+
 /** Claude Code's own bookkeeping, which says nothing about what happened in the session. */
 const BOOKKEEPING = [
   // Seen in 2.1.357.
@@ -23,7 +26,6 @@ const BOOKKEEPING = [
   "api-request-shape",
   "atis-latch",
   "cost-state",
-  "custom-title",
   "file-history-snapshot",
   "last-prompt",
   "mode",
@@ -68,7 +70,7 @@ const BOOKKEEPING = [
  * A value is known when a mapper uses it, or when it was left out on purpose.
  */
 const KNOWN = {
-  record: [...CONVERSATION, ...BOOKKEEPING],
+  record: [...CONVERSATION, ...SESSION_DETAILS, ...BOOKKEEPING],
   "system record": [
     // The output of a command that Claude Code handles itself, which is left out as well.
     "local_command",

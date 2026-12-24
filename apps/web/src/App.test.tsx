@@ -47,7 +47,7 @@ function summary(known: Partial<SessionSummary> & { id: string }): SessionSummar
     outcome: "answered",
     outcomeReason: "Answered",
     outcomeDetail: null,
-    firstPrompt: null,
+    title: null,
     failedSteps: 0,
     waitingMs: null,
     segments: [],
@@ -62,7 +62,7 @@ const allSessions = (...sessions: SessionSummary[]): SessionListMessage => ({
 
 const list = allSessions(
   summary({ id: "clean-run" }),
-  summary({ id: "long-pause", firstPrompt: "Speed up the search" }),
+  summary({ id: "long-pause", title: "Speed up the search" }),
 );
 
 /** Opens the page with the session list, and answers its stream. */
@@ -166,7 +166,7 @@ describe("session list", () => {
     serve({});
     const working = summary({
       id: "clean-run",
-      firstPrompt: "Fix it",
+      title: "Fix it",
       status: "active",
       outcome: "working",
       outcomeReason: "Running bun test",
@@ -285,6 +285,19 @@ describe("session view", () => {
     await heading("Let customers filter the book list by language.");
   });
 
+  it("takes over a new name, also in the browser tab", async () => {
+    serve({ "/api/sessions/clean-run/events?after=0": { events: stored, hasMore: false } });
+    open("/sessions/clean-run");
+    await heading("Let customers filter the book list by language.");
+
+    const last = stored.at(-1) as StoredEvent;
+    const event = { ...last.event, id: "clean-run:n1:session.named", type: "session.named" };
+    const named = { ...event, callId: null, payload: { name: "Language filter" } };
+    receive({ position: 100, event: named } as StoredEvent);
+    await heading("Language filter");
+    expect(document.title).toBe("Language filter · LoopWatch");
+  });
+
   it("shows the connection, and continues without duplicates after a reconnect", async () => {
     const [first, second, third] = stored as [StoredEvent, StoredEvent, StoredEvent];
     serve({ "/api/sessions/clean-run/events?after=0": { events: [first], hasMore: false } });
@@ -324,7 +337,7 @@ describe("session view", () => {
   });
 
   it.each(["a/b?c", "%41", "100%", "a b"])("opens the session whose ID is %j", async (id) => {
-    const session = summary({ id, firstPrompt: "Odd ID" });
+    const session = summary({ id, title: "Odd ID" });
     const path = `/api/sessions/${encodeURIComponent(id)}`;
     serve({ [`${path}/events?after=0`]: { events: stored, hasMore: false } });
     openList(allSessions(session));
@@ -342,7 +355,7 @@ describe("session view", () => {
     const page = { "/api/sessions/forked-session/events?after=0": { events, hasMore: false } };
 
     it("is named by its own first prompt, and links to its parent by name", async () => {
-      const parent = summary({ id: "clean-run", firstPrompt: "Filter by language" });
+      const parent = summary({ id: "clean-run", title: "Filter by language" });
       serve({
         ...page,
         "/api/sessions": { repositories: [{ path: "/work/bookshop-api", sessions: [parent] }] },

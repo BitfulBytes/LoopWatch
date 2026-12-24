@@ -32,7 +32,7 @@ export function toTimeline(events: readonly AgentEvent[]): TimelineEntry[] {
 }
 
 /**
- * What the session was first asked to do, which names it. The user's own words come first, also when
+ * What the session was first asked to do. The user's own words come first, also when
  * another agent passed them on. Without any, it is what that agent wrote.
  */
 export function firstRequest(

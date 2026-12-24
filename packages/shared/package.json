@@ -9,6 +9,7 @@
     "./group-by-repository": "./src/group-by-repository.ts",
     "./plural": "./src/plural.ts",
     "./prompt": "./src/prompt.ts",
+    "./session-title": "./src/session-title.ts",
     "./timeline": "./src/timeline.ts",
     "./tool-input": "./src/tool-input.ts"
   },

@@ -5,6 +5,8 @@ export interface ProjectMessage {
   /** The same wherever the message is repeated. Null for a note, which is written once. */
   id: string | null;
   author: "user" | "agent";
+  /** The agent that passed on the message wrote this itself, for this session. */
+  isNote: boolean;
   text: string;
 }
 
@@ -26,11 +28,12 @@ export function relayedMessages(record: TranscriptRecord): ProjectMessage[] {
   if (start === -1) return [];
 
   const exactTexts = quotedTexts(from?.hearthRelayRows);
-  return elements(text.slice(start), "cited|note").map(({ attribute, body }) => {
+  return elements(text.slice(start), "cited|note").map(({ name, attribute, body }) => {
     const id = attribute("id");
     return {
       id,
       author: attribute("author") === "user" ? "user" : "agent",
+      isNote: name === "note",
       text: exactTexts.get(id) ?? decodeEntities(withoutIndent(body)),
     };
   });
@@ -47,7 +50,7 @@ export function wakeMessages(text: string): ProjectMessage[] {
   if (!isWake(text)) return [];
   return elements(text, "message").flatMap(({ attribute, body }) =>
     attribute("from") === "human" && attribute("trust") === "principal"
-      ? [{ id: attribute("id"), author: "user", text: decodeEntities(body) }]
+      ? [{ id: attribute("id"), author: "user", isNote: false, text: decodeEntities(body) }]
       : [],
   );
 }
@@ -70,9 +73,10 @@ function quotedTexts(rows: unknown): Map<string | null, string> {
 
 function elements(text: string, names: string) {
   const pattern = new RegExp(`<(${names})( [^>]*)?>([\\s\\S]*?)</\\1>`, "g");
-  return [...text.matchAll(pattern)].map(([, , attributes = "", body = ""]) => ({
+  return [...text.matchAll(pattern)].map(([, name, attributes = "", body = ""]) => ({
+    name,
     body,
-    attribute: (name: string) => new RegExp(` ${name}="([^"]*)"`).exec(attributes)?.[1] ?? null,
+    attribute: (key: string) => new RegExp(` ${key}="([^"]*)"`).exec(attributes)?.[1] ?? null,
   }));
 }
 
