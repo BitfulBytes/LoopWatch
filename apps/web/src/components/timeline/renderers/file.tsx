@@ -1,11 +1,11 @@
+import { type FileChange, fileChanges } from "@loopwatch/shared/file-changes";
+import { relativePath } from "@loopwatch/shared/tool-input";
 import { File } from "lucide-react";
-import { type FileChange, fileChanges } from "../file-changes.ts";
 import type { StepRow } from "../rows.ts";
 import { StepFrame } from "../StepFrame.tsx";
-import { relativePath } from "../step-text.ts";
 
 export function FileRow({ row, longestMs }: { row: StepRow; longestMs: number }) {
-  const changes = fileChanges(row);
+  const changes = fileChanges(row.events);
   const repository = row.events[0]?.repository.path ?? "";
   return (
     <StepFrame

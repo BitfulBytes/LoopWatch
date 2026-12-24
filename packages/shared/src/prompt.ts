@@ -1,4 +1,5 @@
 import type { AgentEventOf } from "./event.ts";
+import { plural } from "./plural.ts";
 
 type Prompt = AgentEventOf<"prompt.submitted">["payload"];
 
@@ -7,7 +8,7 @@ export function describeAttachments({ attachments = [] }: Prompt): string | null
   const counts = new Map<string, number>();
   for (const kind of attachments) counts.set(kind, (counts.get(kind) ?? 0) + 1);
   if (counts.size === 0) return null;
-  return [...counts].map(([kind, n]) => `${n} ${kind}${n === 1 ? "" : "s"}`).join(", ");
+  return [...counts].map(([kind, n]) => plural(n, kind)).join(", ");
 }
 
 /** Names a prompt by its text or, when it has none, by what was sent along. */

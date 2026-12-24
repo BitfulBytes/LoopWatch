@@ -30,9 +30,9 @@ export function SessionTable({ repositories }: { repositories: Repository[] }) {
       <Table aria-label="Sessions" className="table-fixed">
         <TableHeader className="[&_tr]:border-0">
           <TableRow className="hover:bg-transparent">
-            <ColumnHead className="w-[34%] pl-5">Session</ColumnHead>
-            <ColumnHead className="w-[17%]">Outcome</ColumnHead>
-            <ColumnHead className="w-[18%]">Run</ColumnHead>
+            <ColumnHead className="w-[29%] pl-5">Session</ColumnHead>
+            <ColumnHead className="w-[25%]">Outcome</ColumnHead>
+            <ColumnHead className="w-[15%]">Run</ColumnHead>
             <ColumnHead className="w-[7%] text-right">
               <Swatch className="bg-failed" />
               Failed
@@ -79,12 +79,11 @@ export function SessionTable({ repositories }: { repositories: Repository[] }) {
 }
 
 function SessionRow({ session }: { session: SessionSummary }) {
-  const { id, status, outcome, outcomeReason, firstPrompt } = session;
+  const { id, outcome, outcomeReason, outcomeDetail, firstPrompt } = session;
   const { failedSteps, waitingMs, durationMs, startedAt, segments } = session;
-  const nothingToReport = status === "idle" && outcome === "unknown";
   // On the row, because the link covers the cells. The outcome can be cut off, and the start is short.
   const tooltip = [
-    outcomeReason,
+    outcomeDetail === null ? outcomeReason : `${outcomeReason} · ${outcomeDetail}`,
     startedAt !== null && `Started ${formatDateAndTime(new Date(startedAt))}`,
   ]
     .filter(Boolean)
@@ -94,7 +93,7 @@ function SessionRow({ session }: { session: SessionSummary }) {
     <TableRow title={tooltip} className="relative border-0 hover:bg-accent">
       <TableHead scope="row" className="h-[30px] pr-3 pl-5 text-base">
         <div className="flex items-center gap-2.5">
-          <SessionStatusIcon status={status} outcome={outcome} />
+          <SessionStatusIcon outcome={outcome} />
           {/* Its ::after covers the row, so a click anywhere in the row opens the session. */}
           <Link
             href={sessionPath(id)}
@@ -104,8 +103,18 @@ function SessionRow({ session }: { session: SessionSummary }) {
           </Link>
         </div>
       </TableHead>
-      <TableCell className={cn("truncate px-3 py-0", nothingToReport && "text-muted-foreground")}>
-        {outcomeReason}
+      <TableCell className="truncate px-3 py-0">
+        <span
+          className={cn(
+            outcome === "working" && "font-medium text-primary",
+            outcome === "failed" && "font-medium text-failed-text",
+          )}
+        >
+          {outcomeReason}
+        </span>
+        {outcomeDetail !== null && (
+          <span className="text-muted-foreground"> · {outcomeDetail}</span>
+        )}
       </TableCell>
       <TableCell className="px-3 py-0">
         {durationMs !== null && <RunStrip segments={segments} durationMs={durationMs} />}

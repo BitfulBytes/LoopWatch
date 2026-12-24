@@ -17,7 +17,17 @@ it("lists every fixture session under its repository", async () => {
   expect(ids.toSorted()).toEqual(Object.keys(fixtures).toSorted());
 });
 
-it.each(Object.entries(fixtures))("serves all events of %s", async (sessionId, events) => {
+it("has a session that is running now", async () => {
+  const { repositories } = await (await api.sessions.$get()).json();
+  const running = repositories
+    .flatMap(({ sessions }) => sessions)
+    .filter(({ status }) => status === "active");
+  expect(running).toMatchObject([{ id: "running-session", outcomeReason: "Running bun test" }]);
+});
+
+const fixed = Object.entries(fixtures).filter(([name]) => name !== "running-session");
+
+it.each(fixed)("serves all events of %s", async (sessionId, events) => {
   const response = await api.sessions[":sessionId"].events.$get({
     param: { sessionId },
     query: {},

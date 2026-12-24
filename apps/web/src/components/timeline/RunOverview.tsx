@@ -1,10 +1,10 @@
+import { describeInput } from "@loopwatch/shared/tool-input";
 import { cn } from "cn";
 import { Link } from "wouter";
 import { formatDuration } from "@/lib/format-duration.ts";
 import { formatTime, timeTicks } from "@/lib/format-time.ts";
 import { eventHash } from "@/routes.ts";
 import { eventOf, type Row } from "./rows.ts";
-import { describeInput } from "./step-text.ts";
 import type { Segment } from "./summary.ts";
 
 interface RunOverviewProps {

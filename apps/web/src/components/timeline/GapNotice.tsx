@@ -1,7 +1,7 @@
+import { plural } from "@loopwatch/shared/plural";
 import { TriangleAlert } from "lucide-react";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Button } from "@/components/ui/button.tsx";
-import { plural } from "@/lib/plural.ts";
 import type { GapKind, Gaps } from "./gaps.ts";
 
 /** In the order the notice lists them. */
