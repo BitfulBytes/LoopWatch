@@ -16,6 +16,7 @@ import {
   type TranscriptRecord,
 } from "./record.ts";
 import { createSessionMapper } from "./session.ts";
+import { createToolCallMapper } from "./tool-call.ts";
 import { createUnmappedMapper } from "./unmapped.ts";
 
 /** Identifies events captured by this adapter. */
@@ -26,6 +27,7 @@ const MAPPERS: CreateEventMapper[] = [
   createInterruptionMapper,
   createSessionMapper,
   createPromptMapper,
+  createToolCallMapper,
   createUnmappedMapper,
 ];
 
@@ -64,6 +66,7 @@ export function createTranscriptMapper(
       // Compacting starts a new chain, and keeps the link to the old one here.
       parentUuid: asString(data.parentUuid) ?? asString(data.logicalParentUuid),
       subagentId,
+      fullOutput: line.fullOutput ?? null,
       ...trackFork(data),
     };
     const drafts = mappers.flatMap((map) => {
