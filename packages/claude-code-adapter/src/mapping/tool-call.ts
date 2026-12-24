@@ -158,10 +158,12 @@ function findTiming(
     const wasAsked = approval.decidedBy === "user";
     return { durationMs: null, approvalWaitMs: wasAsked ? elapsed(requested, ended) : null };
   }
+  // A stopped call does not record who allowed it. Its gap is kept, because it can be a long wait for
+  // the user, while calls that policy allowed start within milliseconds.
+  const mayHaveWaited = approval === null || approval.decidedBy === "user";
   return {
     durationMs: hasRun || started !== undefined ? elapsed(started ?? requested, ended) : null,
-    // When policy decided, nobody was asked, so the gap is not a wait for approval.
-    approvalWaitMs: approval?.decidedBy === "policy" ? null : elapsed(requested, started),
+    approvalWaitMs: mayHaveWaited ? elapsed(requested, started) : null,
   };
 }
 

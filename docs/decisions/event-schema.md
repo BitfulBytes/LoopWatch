@@ -139,4 +139,5 @@ Checked against throwaway sessions in 2.1.303, 2.1.357 and 2.1.358 (LW-16).
   when the call has none.
 - A call that the user stopped is `interrupted`, not `refused`. Older versions write the same for both,
   so there it is always `interrupted`, without an approval event.
+- A wait is only reported when the user decided, or when a stopped call does not record who did.
 - With parallel calls, the wait can include the time another call was running.

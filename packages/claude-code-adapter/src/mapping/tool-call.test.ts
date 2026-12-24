@@ -146,9 +146,13 @@ describe("an approved call", () => {
     expect(completed?.payload).toMatchObject({ durationMs: 62_000, approvalWaitMs: null });
   });
 
-  it("has no wait when no user was asked", () => {
-    expect(results([request(0), started(1), result(3, "ok", byRule)])).toMatchObject([
-      { type: "approval.granted", decidedBy: "policy" },
+  it.each<[string, "policy" | null]>([
+    ["config", "policy"],
+    ["from-the-future", null],
+  ])("has no wait when %s decided, not the user", (source, decidedBy) => {
+    const more = decision("accept", source);
+    expect(results([request(0), started(1), result(3, "ok", more)])).toMatchObject([
+      { type: "approval.granted", decidedBy },
       { durationMs: 2000, approvalWaitMs: null },
     ]);
   });
