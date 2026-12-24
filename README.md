@@ -80,7 +80,7 @@ and how long it took to arrive. It never prints what was said, and it only reads
 | ------------------------------ | --------------------------------------------- |
 | `apps/server`                  | Local service (Bun, Hono), owns the API types |
 | `apps/web`                     | Web UI (React, Vite, Tailwind, shadcn/ui)     |
-| `packages/shared`              | Event schema and its validation               |
+| `packages/shared`              | Event schema, its validation, timeline order  |
 | `packages/claude-code-adapter` | Claude Code capture and event mapping         |
 | `packages/fixtures`            | Invented sessions for tests and UI work       |
 | `docs/decisions`               | Technical decisions                           |

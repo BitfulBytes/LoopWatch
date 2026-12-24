@@ -68,6 +68,12 @@
 
   /* Ours, not shadcn's. */
   --color-logo-dot: #f04a0a;
+  --color-step: #8b92a5;
+  --color-failed: #f04a0a;
+  --color-waited: #ffc233;
+  --color-track: #dde0e8;
+  --color-failed-text: #b93500;
+  --color-failed-muted: #fff7f3;
 }
 
 @layer base {

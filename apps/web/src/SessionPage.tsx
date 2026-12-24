@@ -1,6 +1,7 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Page, PageMessage } from "./Page.tsx";
 import type { StoredEvent } from "./session-stream.ts";
+import { Timeline } from "./timeline/Timeline.tsx";
 import { type SessionEvents, useSessionEvents } from "./use-session-events.ts";
 
 export function SessionPage({ sessionId }: { sessionId: string }) {
@@ -31,27 +32,14 @@ function SessionContent({ session }: { session: SessionEvents }) {
     );
   }
   return (
-    <>
+    <div className="flex h-full flex-col">
       {!session.live && (
-        <Alert className="m-3 w-auto">
+        <Alert className="m-3 w-auto flex-none">
           <AlertTitle>Live updates stopped</AlertTitle>
           <AlertDescription>Reload the page to continue.</AlertDescription>
         </Alert>
       )}
-      <EventList events={session.events} />
-    </>
-  );
-}
-
-/** Placeholder: LW-23 replaces this with the timeline. */
-function EventList({ events }: { events: StoredEvent[] }) {
-  return (
-    <ol aria-label="Events" className="py-1">
-      {events.map(({ position, event }) => (
-        <li key={event.id} value={position} className="px-5 py-1.5">
-          {event.type}
-        </li>
-      ))}
-    </ol>
+      <Timeline events={session.events} />
+    </div>
   );
 }

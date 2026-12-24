@@ -1,4 +1,4 @@
-import type { AgentEvent } from "@loopwatch/shared";
+import type { AgentEvent } from "./event.ts";
 
 export interface TimelineEntry {
   event: AgentEvent;

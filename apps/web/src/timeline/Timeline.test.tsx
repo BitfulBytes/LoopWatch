@@ -1,0 +1,240 @@
+import { afterEach, describe, expect, it } from "bun:test";
+import { fixtures } from "@loopwatch/fixtures";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import type { EventOf, EventType, SessionEvent } from "./rows.ts";
+import { Timeline } from "./Timeline.tsx";
+
+afterEach(cleanup);
+
+function show(events: readonly SessionEvent[]) {
+  render(<Timeline events={events.map((event, index) => ({ position: index + 1, event }))} />);
+}
+
+const rows = () => within(screen.getByRole("list", { name: "Timeline" })).getAllByRole("listitem");
+/** The type and text of each row, without its time. */
+const texts = () =>
+  rows().map((row) =>
+    [...row.children]
+      .slice(1)
+      .map((cell) => cell.textContent)
+      .filter(Boolean)
+      .join(" | "),
+  );
+
+let sequence = 0;
+/** An invented event, `seconds` after the start. Events are in the order they are made. */
+function event<T extends EventType>(
+  seconds: number | null,
+  type: T,
+  payload: EventOf<T>["payload"],
+  overrides: Partial<Pick<SessionEvent, "inferred" | "copiedByFork"> & { callId: string }> = {},
+): SessionEvent {
+  sequence++;
+  return {
+    ...fixtures["clean-run"][0],
+    id: `s:record-${sequence}:${type}`,
+    sequence,
+    occurredAt:
+      seconds === null ? null : new Date(Date.UTC(2026, 0, 1, 12, 0, seconds)).toISOString(),
+    callId: null,
+    type,
+    payload,
+    ...overrides,
+  } as SessionEvent;
+}
+
+type Failure = EventOf<"tool.call.failed">["payload"];
+type DecidedBy = EventOf<"approval.granted">["payload"]["decidedBy"];
+
+const call = { callId: "call" };
+const push = () => [
+  event(0, "tool.call.started", { tool: "Bash", input: {}, modelResponse: null }, call),
+  event(0, "command.started", { command: "git push", cwd: null }, call),
+];
+const granted = (decidedBy: DecidedBy) => event(42, "approval.granted", { decidedBy }, call);
+const completed = (approvalWaitMs: number | null) =>
+  event(45, "tool.call.completed", { output: "", durationMs: 3000, approvalWaitMs }, call);
+const failed = (failure: Partial<Failure>) =>
+  event(
+    45,
+    "tool.call.failed",
+    { reason: "error", output: "", durationMs: null, approvalWaitMs: null, ...failure },
+    call,
+  );
+
+describe("fixtures", () => {
+  it.each(Object.entries(fixtures))("shows every event of %s once", (_name, events) => {
+    show(events);
+    const steps = new Set(events.flatMap(({ callId }) => callId ?? []));
+    const standalone = events.filter(({ callId }) => callId === null);
+    expect(rows()).toHaveLength(steps.size + standalone.length);
+  });
+
+  it("gives one row to a call, named by the most specific thing known about it", () => {
+    show(fixtures["clean-run"]);
+    expect(texts().slice(0, 6)).toEqual([
+      "Session | Session started",
+      "Prompt | Let customers filter the book list by language.",
+      "Message | I'll look at how the list is filtered today.",
+      "Tool | Read src/books.ts | 0.3s",
+      expect.stringMatching(/^File \| src\/.* \| \+1 −1 \| 0.2s$/),
+      "Test | bun test | No failure reported | 3s",
+    ]);
+    expect(texts()).toContain(
+      "Command | bun add example-language-codes | You approvedWaited 8m 00s for you, then ran for 2s | 8m 02s",
+    );
+  });
+
+  it("marks only failures as failed", () => {
+    show(fixtures["repeated-failing-command"]);
+    const failedRows = rows().filter((row) => row.className.includes("bg-failed-muted"));
+    expect(failedRows).toHaveLength(4);
+    expect(failedRows[0]?.textContent).toContain("Exit 1src/orders.ts:21:24: error: Could not");
+    expect(screen.getByText("4 of 5 steps failed")).toBeDefined();
+  });
+
+  it("shows what is missing from a partial capture", () => {
+    show(fixtures["partial-capture"]);
+    const shown = texts();
+    expect(shown).toContain(
+      "Collector | One transcript line could not be read | IncompleteSomething may be missing here",
+    );
+    expect(shown).toContain(
+      "Unmapped | example-new-record | Record type not known to LoopWatch yet",
+    );
+    expect(shown).toContain("Tool | Unknown tool | The request was not recorded");
+    expect(shown).toContain("Command | bun run export --format html | No result yet");
+    expect(shown).toContain("Tool | SubagentRead src/print.css | 0.3s");
+  });
+
+  it("names a subagent by its task", () => {
+    show(fixtures["parallel-calls"]);
+    expect(texts()).toContain(
+      "Tool | Subagent: Check the scaling tests" + 'Grep "servings" | 0.3s',
+    );
+  });
+
+  it("does not state an inferred interruption as a fact", () => {
+    show(fixtures["interrupted-session"]);
+    expect(texts()).toContain(
+      "Session | May have been interrupted | InferredThe prompt has no reply",
+    );
+    expect(texts()).toContain("Session | You interrupted the session");
+    expect(texts()).toContain(
+      "Command | bun run seed --reset | InterruptedStopped before it finished | 9s",
+    );
+  });
+});
+
+describe("rows", () => {
+  it("shows an event type that is not in the schema", () => {
+    const unknown = { ...event(0, "unmapped", { recordType: null }), type: "context.compacted" };
+    show([unknown as unknown as SessionEvent]);
+    expect(texts()).toEqual([
+      "Unmapped | context.compacted | Event type not known to LoopWatch yet",
+    ]);
+  });
+
+  it("sorts by time, whatever order events arrive in", () => {
+    const early = event(1, "prompt.submitted", { text: "First" });
+    const late = event(2, "prompt.submitted", { text: "Second" });
+    show([late, early]);
+    expect(texts()).toEqual(["Prompt | First", "Prompt | Second"]);
+    expect(rows()[0]?.querySelector("time")?.textContent).toMatch(/^\d\d:00:01$/);
+  });
+
+  it("shows no time when none is known", () => {
+    show([event(null, "session.started", {})]);
+    expect(rows()[0]?.querySelector("time")).toBeNull();
+  });
+
+  it("shows who allowed a call only when that was the user", () => {
+    show([...push(), granted("user"), completed(42_000)]);
+    expect(texts()).toEqual([
+      "Command | git push | You approvedWaited 42s for you, then ran for 3s | 45s",
+    ]);
+    cleanup();
+    show([...push(), granted("policy"), completed(null)]);
+    expect(texts()).toEqual(["Command | git push | 3s"]);
+  });
+
+  it("tells who refused a call, and does not call that a failure", () => {
+    const refused = failed({ reason: "refused", approvalWaitMs: 9000 });
+    show([...push(), event(9, "approval.denied", { decidedBy: "user" }, call), refused]);
+    expect(texts()).toEqual(["Command | git push | You refusedWaited 9s for you, never ran | 9s"]);
+    expect(screen.getByText("1 step")).toBeDefined();
+    cleanup();
+
+    const byRule = failed({ reason: "refused" });
+    show([...push(), event(0, "approval.denied", { decidedBy: "policy" }, call), byRule]);
+    expect(texts()).toEqual([
+      "Command | git push | RefusedRefused by a rule, mode or hookNever ran",
+    ]);
+  });
+
+  it("says when a result was lost", () => {
+    show([...push(), event(60, "prompt.submitted", { text: "Next" })]);
+    expect(texts()[0]).toBe("Command | git push | No resultIts result was not recorded");
+  });
+
+  it("shortens a long output, and says so", () => {
+    const output = Array.from({ length: 50 }, (_, index) => `line ${index + 1}`).join("\n");
+    show([...push(), failed({ output: [{ type: "text", text: output }] })]);
+    expect(screen.getByText("line 1")).toBeDefined();
+    expect(screen.getByText("42 more lines")).toBeDefined();
+    expect(screen.queryByText("line 25")).toBeNull();
+    expect(screen.getByText("line 50")).toBeDefined();
+  });
+
+  it("shows content as text, never as HTML", () => {
+    show([event(0, "prompt.submitted", { text: "<img src=x>" })]);
+    expect(texts()).toEqual(["Prompt | <img src=x>"]);
+    expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("shows a failed model request", () => {
+    const payload = { text: "Overloaded", modelResponse: null, error: "overloaded_error" };
+    show([event(0, "assistant.message", payload)]);
+    expect(texts()).toEqual([
+      "Message | The model request failed | Failedoverloaded_errorOverloaded",
+    ]);
+  });
+});
+
+describe("summary", () => {
+  it("adds up what the rows show", () => {
+    show(fixtures["clean-run"]);
+    const summary = screen.getByRole("region", { name: "Summary" });
+    expect(summary.textContent).toContain("Waited 8m 00s for you");
+    expect(summary.textContent).toContain("2 files changed, +2 −2");
+    expect(summary.textContent).toContain("Claude Code on ");
+  });
+
+  it("links every step and wait to its row", () => {
+    show(fixtures["clean-run"]);
+    const links = within(screen.getByRole("navigation", { name: "Run overview" })).getAllByRole(
+      "link",
+    );
+    const ids = rows().map((row) => row.id);
+    const targets = links.map((link) => decodeURIComponent(link.getAttribute("href") ?? ""));
+    expect(targets.every((target) => ids.includes(target.slice(1)))).toBe(true);
+    expect(links.filter((link) => link.title.includes("Waited for you 8m 00s"))).toHaveLength(1);
+  });
+
+  it("leaves out what a fork repeats, but still lists it", () => {
+    const copied = { copiedByFork: true };
+    show([
+      event(0, "prompt.submitted", { text: "Old" }, copied),
+      event(1000, "session.forked", { parentSessionId: "3be702aa-1" }),
+      event(1005, "prompt.submitted", { text: "New" }),
+    ]);
+    expect(screen.getByText("Took 5s")).toBeDefined();
+    expect(texts()[1]).toBe("Session | Forked from session 3be702aa");
+    expect(rows()).toHaveLength(3);
+  });
+
+  it("shows nothing for a session without events", () => {
+    show([]);
+    expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
+  });
+});

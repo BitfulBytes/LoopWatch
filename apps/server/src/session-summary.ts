@@ -1,9 +1,9 @@
 import type { AgentEvent } from "@loopwatch/shared";
+import { collectCalls, runningCalls } from "@loopwatch/shared/calls";
+import { toTimeline } from "@loopwatch/shared/timeline";
 import { readIdleAfterMs } from "./idle-after.ts";
 import { buildRunStrip, type RunSegment } from "./run-strip.ts";
-import { collectCalls, runningCalls } from "./session-calls.ts";
 import { findOutcome, type SessionOutcome } from "./session-outcome.ts";
-import { toTimeline } from "./session-timeline.ts";
 
 export interface SessionSummary {
   id: string;
