@@ -18,11 +18,12 @@ import { RunStrip } from "./RunStrip.tsx";
 import { SessionStatusIcon } from "./SessionStatusIcon.tsx";
 
 const NUMBER = "px-3 py-0 text-right tabular-nums";
-const COLUMN_COUNT = 7;
 
 /** Every session, in one table so that the columns line up, with a sticky row per repository. */
 export function SessionTable({ repositories }: { repositories: Repository[] }) {
   const names = repositories.map(({ path }) => repositoryName(path));
+  // Nobody is asked in auto mode, so often there is nothing to show.
+  const showWaited = repositories.some(({ sessions }) => sessions.some(hasWaited));
 
   return (
     // The page scrolls, not the table's own container, or the sticky rows would not stick.
@@ -37,10 +38,12 @@ export function SessionTable({ repositories }: { repositories: Repository[] }) {
               <Swatch className="bg-failed" />
               Failed
             </ColumnHead>
-            <ColumnHead className="w-[8%] text-right">
-              <Swatch className="bg-waited" />
-              Waited
-            </ColumnHead>
+            {showWaited && (
+              <ColumnHead className="w-[8%] text-right">
+                <Swatch className="bg-waited" />
+                Waited
+              </ColumnHead>
+            )}
             <ColumnHead className="w-[7%] text-right">Duration</ColumnHead>
             <ColumnHead className="w-[9%] pr-5 text-right">Started</ColumnHead>
           </TableRow>
@@ -53,7 +56,7 @@ export function SessionTable({ repositories }: { repositories: Repository[] }) {
               <TableRow className="border-0 hover:bg-transparent">
                 <TableHead
                   scope="rowgroup"
-                  colSpan={COLUMN_COUNT}
+                  colSpan={showWaited ? 7 : 6}
                   className="sticky top-[30px] z-10 h-8 bg-muted px-5"
                 >
                   <div className="flex items-center gap-2">
@@ -68,7 +71,7 @@ export function SessionTable({ repositories }: { repositories: Repository[] }) {
                 </TableHead>
               </TableRow>
               {sessions.map((session) => (
-                <SessionRow key={session.id} session={session} />
+                <SessionRow key={session.id} session={session} showWaited={showWaited} />
               ))}
             </TableBody>
           );
@@ -78,7 +81,11 @@ export function SessionTable({ repositories }: { repositories: Repository[] }) {
   );
 }
 
-function SessionRow({ session }: { session: SessionSummary }) {
+function hasWaited({ waitingMs }: SessionSummary): boolean {
+  return waitingMs !== null && waitingMs > 0;
+}
+
+function SessionRow({ session, showWaited }: { session: SessionSummary; showWaited: boolean }) {
   const { id, status, outcome, outcomeReason, firstPrompt } = session;
   const { failedSteps, waitingMs, durationMs, startedAt, segments } = session;
   const nothingToReport = status === "idle" && outcome === "unknown";
@@ -111,7 +118,11 @@ function SessionRow({ session }: { session: SessionSummary }) {
         {durationMs !== null && <RunStrip segments={segments} durationMs={durationMs} />}
       </TableCell>
       <TableCell className={NUMBER}>{failedSteps > 0 && failedSteps}</TableCell>
-      <TableCell className={NUMBER}>{waitingMs !== null && formatDuration(waitingMs)}</TableCell>
+      {showWaited && (
+        <TableCell className={NUMBER}>
+          {waitingMs !== null && waitingMs > 0 && formatDuration(waitingMs)}
+        </TableCell>
+      )}
       <TableCell className={NUMBER}>{durationMs !== null && formatDuration(durationMs)}</TableCell>
       <TableCell className={cn(NUMBER, "pr-5 pl-0 text-muted-foreground")}>
         {startedAt !== null && <time dateTime={startedAt}>{formatStart(new Date(startedAt))}</time>}

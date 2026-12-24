@@ -1,4 +1,4 @@
-import type { Call } from "@loopwatch/shared/calls";
+import { type Call, callTimes } from "@loopwatch/shared/calls";
 
 export interface RunSegment {
   /** Counted from the start of the session. */
@@ -38,17 +38,10 @@ function segmentsOf(
   call: Call,
   { startedAt, endedAt, running }: { startedAt: number; endedAt: number; running: readonly Call[] },
 ): RunSegment[] {
-  const waitMs = call.approvalWaitMs ?? 0;
-  const requestedAt =
-    call.requestedAt ??
-    (call.resultAt === null ? null : call.resultAt - (call.durationMs ?? 0) - waitMs);
-  if (requestedAt === null) return [];
-
-  const ranAt = requestedAt + waitMs;
-  // Without any of these the result was lost, so nothing says how long it ran.
-  let stoppedAt = call.resultAt ?? ranAt;
-  if (call.durationMs !== null) stoppedAt = ranAt + call.durationMs;
-  if (running.includes(call)) stoppedAt = endedAt;
+  const times = callTimes(call);
+  if (times === null) return [];
+  const { waitedFrom, ranAt } = times;
+  const stoppedAt = running.includes(call) ? endedAt : times.endedAt;
 
   /** Kept within the session, because a start worked out from a duration can fall before it. */
   const segment = (kind: RunSegment["kind"], from: number, to: number): RunSegment => {
@@ -57,7 +50,7 @@ function segmentsOf(
     return { startMs: start - startedAt, durationMs: end - start, kind };
   };
   const run = segment(call.result === "error" ? "failed" : "step", ranAt, stoppedAt);
-  return waitMs > 0 ? [segment("waited", requestedAt, ranAt), run] : [run];
+  return ranAt > waitedFrom ? [segment("waited", waitedFrom, ranAt), run] : [run];
 }
 
 function join(segments: RunSegment[], gap: number): RunSegment[] {
