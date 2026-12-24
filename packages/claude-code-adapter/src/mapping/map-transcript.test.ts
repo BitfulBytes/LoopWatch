@@ -245,6 +245,17 @@ describe("prompts", () => {
     expect(prompts(map([prompt("p1", null, text)]))).toEqual([text]);
   });
 
+  it("keep what the user wrote after something that was added to the same text", () => {
+    const reminder = "<system-reminder>\nBe nice\n</system-reminder>\n";
+    const selection = "<ide_selection>a.ts</ide_selection>";
+    const textOf = (content: string | JsonObject[]) => prompts(map([prompt("p1", null, content)]));
+
+    expect(textOf(`${reminder}${selection}\nFix the bug`)).toEqual(["Fix the bug"]);
+    expect(textOf([{ type: "text", text: `${reminder}Fix the bug` }])).toEqual(["Fix the bug"]);
+    expect(textOf(`Why is ${selection} here?`)).toEqual([`Why is ${selection} here?`]);
+    expect(textOf(`${reminder}<task-notification>Done</task-notification>`)).toEqual([]);
+  });
+
   it("join the user's text blocks, without images or what an editor added", () => {
     const content = [
       { type: "text", text: "<ide_opened_file>notes.md</ide_opened_file>" },
