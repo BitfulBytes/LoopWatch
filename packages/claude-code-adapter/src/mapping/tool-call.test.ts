@@ -39,8 +39,13 @@ const at = (seconds: number) => ({
   timestamp: new Date(Date.UTC(2026, 0, 2, 3, 4, 0) + seconds * 1000).toISOString(),
 });
 
-function request(seconds: number, id = "call-1", input: JsonObject = { command: "ls" }) {
-  const content = [{ type: "tool_use", id, name: "Bash", input }];
+function request(
+  seconds: number,
+  id = "call-1",
+  input: JsonObject = { command: "ls" },
+  name = "Bash",
+) {
+  const content = [{ type: "tool_use", id, name, input }];
   const usage = { input_tokens: 1, output_tokens: 2 };
   const message = { id: "msg-1", model: "some-model", content, usage };
   return reply(`request-${id}`, "p1", "", { message, ...at(seconds) });
@@ -186,6 +191,78 @@ describe("an approved call", () => {
   });
 });
 
+describe("a question", () => {
+  const question = request(0, "call-1", { questions: [] }, "AskUserQuestion");
+
+  it("waits until the user answers, and never runs", () => {
+    expect(results([question, result(14, "Red", byUser)])).toEqual([
+      { type: "approval.granted", decidedBy: "user" },
+      { type: "tool.call.completed", output: "Red", durationMs: null, approvalWaitMs: 14_000 },
+    ]);
+  });
+
+  it("has no wait when a hook answered it", () => {
+    const byHook = decision("accept", "hook");
+    expect(results([question, result(1, "Red", byHook)])).toMatchObject([
+      { type: "approval.granted", decidedBy: "policy" },
+      { durationMs: 1000, approvalWaitMs: null },
+    ]);
+  });
+
+  it("waits until the user closes it", () => {
+    const closed = { toolDenialKind: "user-rejected", toolDenialByPerson: true };
+    expect(results([question, failure(14, "No", closed)])).toMatchObject([
+      { type: "approval.denied", decidedBy: "user" },
+      { reason: "refused", durationMs: null, approvalWaitMs: 14_000 },
+    ]);
+  });
+});
+
+describe("a call that queued behind another", () => {
+  const both = [request(0, "call-1"), request(0, "call-2")];
+
+  it("only waits for the user after the other ended", () => {
+    const events = map([
+      ...both,
+      started(13, "call-1"),
+      // As in real transcripts, the next start can be written before the result.
+      started(25, "call-2"),
+      result(18, "one", byUser, "call-1"),
+      result(26, "two", byUser, "call-2"),
+    ]);
+    expect(events.filter(({ type }) => type === "tool.call.completed")).toMatchObject([
+      { callId: "call-1", payload: { durationMs: 5000, approvalWaitMs: 13_000 } },
+      { callId: "call-2", payload: { durationMs: 1000, approvalWaitMs: 7000 } },
+    ]);
+  });
+
+  it("only waits after the other ended when it is refused", () => {
+    const refused = { toolDenialKind: "user-rejected", toolDenialByPerson: true };
+    const [, , , failed] = results([
+      ...both,
+      result(18, "one", byRule, "call-1"),
+      failure(25, "No", refused, "call-2"),
+    ]);
+    expect(failed).toMatchObject({ reason: "refused", approvalWaitMs: 7000 });
+  });
+
+  it("has no wait when it was stopped", () => {
+    const stopped = { toolDenialKind: "user-rejected", toolCallEnded: "stopped_during_run" };
+    const [, , failed] = results([
+      ...both,
+      started(0, "call-1"),
+      started(8, "call-2"),
+      result(8, "one", byRule, "call-1"),
+      failure(14, "No", stopped, "call-2"),
+    ]);
+    expect(failed).toMatchObject({
+      reason: "interrupted",
+      durationMs: 6000,
+      approvalWaitMs: null,
+    });
+  });
+});
+
 describe("a refused call", () => {
   it.each<[string, JsonObject, "user" | "policy" | null, number | null]>([
     ["the user", { toolDenialKind: "user-rejected", toolDenialByPerson: true }, "user", 5000],
@@ -228,7 +305,7 @@ describe("a call that the user stopped", () => {
       "while it ran",
       [request(0), started(4), failure(9, "No", stopped("stopped_during_run"))],
       5000,
-      4000,
+      null,
     ],
     [
       "while it ran, without a start",

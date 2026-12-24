@@ -1,3 +1,4 @@
+import { callTimes } from "@loopwatch/shared/calls";
 import { type ChangeTotal, fileChanges, totalChanges } from "@loopwatch/shared/file-changes";
 import { eventsOf, type Row, type SessionEvent, type StepRow } from "./rows.ts";
 
@@ -75,15 +76,9 @@ function countTokens(events: readonly SessionEvent[]): TimelineSummary["tokens"]
 
 /** The time spent waiting for approval, if any, and then the call itself. */
 function segmentsOf(row: StepRow, period: { from: number; to: number }): Segment[] {
-  const { requestedAt, resultAt, durationMs, approvalWaitMs, result } = row.call;
-  const wait = approvalWaitMs ?? 0;
-  const from = requestedAt ?? (resultAt === null ? null : resultAt - (durationMs ?? 0) - wait);
-  if (from === null) return [];
-
-  const ranAt = from + wait;
-  // Without any of these, nothing says how long it ran.
-  let to = resultAt ?? ranAt;
-  if (durationMs !== null) to = ranAt + durationMs;
+  const times = callTimes(row.call);
+  if (times === null) return [];
+  const { waitedFrom, ranAt, endedAt } = times;
 
   /** A start worked out from a duration can fall before the session. */
   const within = (at: number) => Math.min(Math.max(at, period.from), period.to);
@@ -93,11 +88,11 @@ function segmentsOf(row: StepRow, period: { from: number; to: number }): Segment
     from: within(start),
     to: within(Math.max(start, end)),
   });
-  const run = segment(result === "error" ? "failed" : "step", ranAt, to);
-  if (wait === 0) return [run];
-  // A refused call only waited.
-  const waited = segment("waited", from, ranAt);
-  return result === "refused" ? [waited] : [waited, run];
+  const run = segment(row.call.result === "error" ? "failed" : "step", ranAt, endedAt);
+  if (ranAt === waitedFrom) return [run];
+  // A refused call or an answered question only waited.
+  const waited = segment("waited", waitedFrom, ranAt);
+  return row.call.durationMs === null ? [waited] : [waited, run];
 }
 
 function sum(values: readonly number[]): number {
