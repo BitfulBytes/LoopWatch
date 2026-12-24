@@ -420,6 +420,11 @@ describe("other lines", () => {
     expect(map([{ type: "mode", mode: "normal" }, { type: "file-history-snapshot" }])).toEqual([]);
   });
 
+  it("give no event for the data flow records of a browser session", () => {
+    const records = [...conversation, { type: "data-flow-records", sessionId: SESSION }];
+    expect(map(records)).toEqual(map(conversation));
+  });
+
   it("become unmapped when the type is not known", () => {
     const events = map([{ type: "from-the-future" }, { note: "no type" }]);
     expect(events.map((event) => event.payload)).toEqual([

@@ -20,6 +20,9 @@ const BOOKKEEPING = [
   "permission-mode",
   "queue-operation",
   "tools-used",
+  // Seen in a browser session, but its contents were not checked. Assumed to belong to the `data_flow`
+  // field that the 2.1.358 program sends with API requests.
+  "data-flow-records",
   // Named in the 2.1.357 program, but not seen in a transcript.
   "agent-color",
   "agent-setting",
