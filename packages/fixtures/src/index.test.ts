@@ -76,6 +76,7 @@ describe("scenarios", () => {
       "repeated-failing-command",
       "interrupted-session",
       "legitimate-retry",
+      "hooks-and-retries",
     ]);
   });
 
@@ -129,6 +130,15 @@ describe("scenarios", () => {
 
   it("has capture gaps in one fixture", () => {
     expect(hasType("collector.warning", "unmapped")).toEqual(["partial-capture"]);
+  });
+
+  it("has hooks, retried requests, a goal and an automatic prompt in one fixture", () => {
+    const types = ["hook.failed", "hook.blocked", "model.request.failed", "goal.updated"] as const;
+    for (const type of types) expect(hasType(type)).toEqual(["hooks-and-retries"]);
+    const automatic = having((events) =>
+      events.some(({ type, actor }) => type === "prompt.submitted" && actor === "system"),
+    );
+    expect(automatic).toEqual(["hooks-and-retries"]);
   });
 
   it("runs calls from two subagents at the same time", () => {

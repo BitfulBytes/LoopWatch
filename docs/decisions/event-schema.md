@@ -174,6 +174,24 @@ looks for the same `uuid` in the stored lines of other sessions, through an inde
 Comparing when a page is read was the alternative. It needs no index, but every reader of events would have
 to know about it, and listing sessions would have to compare all of them.
 
+### 12. Only hooks that changed something become events
+
+This was decided in LW-61, with counts from 1,478 public sessions.
+
+- `hook.failed` and `hook.blocked` cover hooks that did not work or that blocked something. Hooks that worked
+  are about seven times as common and change nothing, so they are left out.
+- A hook on a tool call has its `call_id`. Any other hook has none, and stands on its own.
+- When a hook refuses a call, or allows one, the call also gets its `approval.*` event, with `decidedBy`
+  `policy`.
+- A hook that timed out has the reason `timed-out`. Older versions of Claude Code do not record why a hook was
+  stopped, so there a timeout has the reason `cancelled`.
+- `model.request.failed` is a request that was tried again. The one that the agent gave up on is still an
+  `assistant.message` with an `error`. Retries are stored one by one, and the timeline shows them as one.
+- `prompt.submitted` with the actor `system` was sent by a schedule, a pull request monitor, or Claude Code
+  going on after a usage limit.
+- `goal.updated` says that a goal was set, reached or not reached yet.
+- Saved memories (`memory_saved`) are left out: there were two in all sessions.
+
 ## Left out because nothing can fill it
 
 - **`approval.required` events:** a pending approval is often not written until it is answered.

@@ -76,6 +76,9 @@ function eventFacts({ event }: EventRow): Fact[] {
     ["Received", time(event.receivedAt)],
   ];
   if (event.inferred) facts.push(["Source", "Inferred by LoopWatch"]);
+  if (event.type === "prompt.submitted" && event.actor === "system") {
+    facts.push(["Sent by", "Claude Code"]);
+  }
   if (event.type === "message.relayed") {
     facts.push(["Written by", event.actor === "user" ? "you" : "another agent"]);
   }

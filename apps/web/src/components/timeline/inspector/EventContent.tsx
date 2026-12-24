@@ -1,10 +1,27 @@
-import { type EventOf, type EventRow, eventOf, type Row, type StepRow } from "../rows.ts";
+import { describeBlockingHook, describeFailedHooks } from "../hook-text.ts";
+import { describeModelError } from "../model-error.ts";
+import {
+  type EventOf,
+  type EventRow,
+  eventOf,
+  eventsOf,
+  type Row,
+  type SessionEvent,
+  type StepRow,
+} from "../rows.ts";
 import { outputText, relativePath } from "../step-text.ts";
 import { TextBlock } from "./TextBlock.tsx";
 
 /** What was said, asked for or returned, in full. The timeline only shows an excerpt of it. */
 export function EventContent({ row }: { row: Row }) {
-  return row.kind === "step" ? <StepContent step={row} /> : <SingleEventContent row={row} />;
+  return (
+    <>
+      {row.kind === "step" ? <StepContent step={row} /> : <SingleEventContent row={row} />}
+      {eventsOf(row).map((event) => (
+        <RepeatableContent key={event.id} event={event} />
+      ))}
+    </>
+  );
 }
 
 function SingleEventContent({ row: { event } }: { row: EventRow }) {
@@ -22,8 +39,40 @@ function SingleEventContent({ row: { event } }: { row: EventRow }) {
           <TextBlock title="Message" text={event.payload.text} prose />
         </>
       );
+    case "goal.updated":
+      return (
+        <>
+          <TextBlock title="Goal" text={event.payload.goal} prose />
+          {event.payload.reason && <TextBlock title="Reason" text={event.payload.reason} prose />}
+        </>
+      );
     case "collector.warning":
       return <TextBlock title="Warning" text={event.payload.message} prose />;
+    default:
+      return null;
+  }
+}
+
+/** Hooks and retries, of which one row can have several. */
+function RepeatableContent({ event }: { event: SessionEvent }) {
+  switch (event.type) {
+    case "model.request.failed": {
+      const { attempt, maxAttempts } = event.payload;
+      const retry = attempt === null ? "Error" : `Before retry ${attempt} of ${maxAttempts ?? "?"}`;
+      return <TextBlock title={retry} text={describeModelError(event)} />;
+    }
+    case "hook.failed": {
+      const { command, exitCode, output } = event.payload;
+      const exit = exitCode === null ? "" : `, exit ${exitCode}`;
+      return (
+        <TextBlock
+          title={`${describeFailedHooks([event])}${exit}`}
+          text={[command && `$ ${command}`, output].filter(Boolean).join("\n") || null}
+        />
+      );
+    }
+    case "hook.blocked":
+      return <TextBlock title={describeBlockingHook(event)} text={event.payload.message} />;
     default:
       return null;
   }

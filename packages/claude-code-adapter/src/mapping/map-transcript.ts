@@ -10,7 +10,10 @@ import { createEarlyResultTracker } from "./early-result.ts";
 import type { CreateEventMapper, EventDraft, EventMapper } from "./event-mapper.ts";
 import { createFileChangeMapper } from "./file-change.ts";
 import { createForkTracker } from "./fork.ts";
+import { createGoalMapper } from "./goal.ts";
+import { createHookMapper } from "./hook.ts";
 import { createInterruptionMapper } from "./interruption.ts";
+import { createModelRequestMapper } from "./model-request.ts";
 import { createPromptMapper } from "./prompt.ts";
 import {
   asObject,
@@ -35,6 +38,9 @@ const MAPPERS: CreateEventMapper[] = [
   createToolCallMapper,
   createCommandMapper,
   createFileChangeMapper,
+  createHookMapper,
+  createModelRequestMapper,
+  createGoalMapper,
   createUnmappedMapper,
 ];
 

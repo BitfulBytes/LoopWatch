@@ -76,6 +76,11 @@ export function attachment(uuid: string, parentUuid: string, content: JsonObject
   return { ...conversation(uuid, parentUuid), type: "attachment", attachment: content };
 }
 
+/** A record that Claude Code writes about itself. */
+export function system(uuid: string, parentUuid: string | null, subtype: string, more: JsonObject) {
+  return { ...conversation(uuid, parentUuid), type: "system", subtype, ...more };
+}
+
 /** The origin of a message that another Claude passed on from a project conversation. */
 export const RELAY = { kind: "task-notification", subkind: "projects-relay" };
 

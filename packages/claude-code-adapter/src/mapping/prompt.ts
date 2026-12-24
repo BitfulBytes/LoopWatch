@@ -1,7 +1,8 @@
-import type { CreateEventMapper } from "./event-mapper.ts";
+import type { CreateEventMapper, EventDraft } from "./event-mapper.ts";
 import { isInterruptionMarker } from "./interruption-marker.ts";
 import { type ProjectMessage, relayedMessages, wakeMessages } from "./project-message.ts";
 import { asObject, messageContent, type TranscriptRecord, textBlocks } from "./record.ts";
+import { createScheduleTracker } from "./scheduled-prompt.ts";
 
 /**
  * What Claude Code or an editor puts before what the user wrote, in a block of its own or in the same
@@ -76,11 +77,15 @@ function promptAttachments(record: TranscriptRecord): ("image" | "document")[] {
   });
 }
 
+/** Sent by Claude Code when something happened to a pull request that it watches. */
+const PULL_REQUEST_EVENT = /^\s*<ci-monitor-event>([\s\S]*)<\/ci-monitor-event>\s*$/;
+
 /**
  * What was said to the agent. A session that works for a project thread also gets messages through the
  * project conversation. Those repeat earlier ones, so each is only used the first time.
  */
 export const createPromptMapper: CreateEventMapper = () => {
+  const trackSchedule = createScheduleTracker();
   const seen = new Set<string>();
   const isNew = ({ id }: ProjectMessage) => {
     if (id === null) return true;
@@ -90,6 +95,17 @@ export const createPromptMapper: CreateEventMapper = () => {
   };
 
   return (record) => {
+    // See `promptText`.
+    if (record.subagentId !== null) return [];
+    const scheduled = trackSchedule(record);
+    if (scheduled === "repeated") return [];
+    if (scheduled !== null && scheduled !== "message") return prompt(scheduled.text, [], "system");
+    const attachments = promptAttachments(record);
+    if (scheduled === "message" || isContinuation(record)) {
+      if (isInterruptionMarker(record)) return [];
+      return prompt(userText(messageContent(record)), attachments, "system");
+    }
+
     const relayed = relayedMessages(record).filter(isNew);
     if (relayed.length > 0) {
       return relayed.map(({ author, text }) => ({
@@ -101,13 +117,25 @@ export const createPromptMapper: CreateEventMapper = () => {
 
     const text = promptText(record);
     if (text === null) return [];
+    const event = PULL_REQUEST_EVENT.exec(text)?.[1];
+    if (event !== undefined) return prompt(event, attachments, "system");
     const fromThread = wakeMessages(text);
     const texts = fromThread.length === 0 ? [text] : fromThread.filter(isNew).map((m) => m.text);
-    const attachments = promptAttachments(record);
-    return texts.map((text) => ({
-      type: "prompt.submitted",
-      actor: "user",
-      payload: attachments.length === 0 ? { text } : { text, attachments },
-    }));
+    return texts.flatMap((text) => prompt(text, attachments, "user"));
   };
 };
+
+/** Claude Code tells the agent to go on, such as when a usage limit has ended. */
+function isContinuation({ type, data }: TranscriptRecord): boolean {
+  return type === "user" && asObject(data.origin)?.kind === "auto-continuation";
+}
+
+function prompt(
+  text: string | null,
+  attachments: ReturnType<typeof promptAttachments>,
+  actor: "user" | "system",
+): EventDraft[] {
+  if (text === null) return [];
+  const payload = attachments.length === 0 ? { text } : { text, attachments };
+  return [{ type: "prompt.submitted", actor, payload }];
+}

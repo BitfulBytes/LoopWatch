@@ -2,7 +2,10 @@ import type { ComponentType } from "react";
 import { CollectorRow } from "./renderers/collector.tsx";
 import { CommandRow } from "./renderers/command.tsx";
 import { FileRow } from "./renderers/file.tsx";
+import { GoalRow } from "./renderers/goal.tsx";
+import { HookRow } from "./renderers/hook.tsx";
 import { MessageRow } from "./renderers/message.tsx";
+import { ModelRequestRow } from "./renderers/model-request.tsx";
 import { PromptRow } from "./renderers/prompt.tsx";
 import { RelayedRow } from "./renderers/relayed.tsx";
 import { SessionRow } from "./renderers/session.tsx";
@@ -49,6 +52,13 @@ function renderEvent(row: EventRow) {
       return <RelayedRow row={{ ...row, event }} />;
     case "assistant.message":
       return <MessageRow row={{ ...row, event }} />;
+    case "model.request.failed":
+      return <ModelRequestRow row={{ ...row, event }} />;
+    case "hook.failed":
+    case "hook.blocked":
+      return <HookRow row={{ ...row, event }} />;
+    case "goal.updated":
+      return <GoalRow row={{ ...row, event }} />;
     case "collector.warning":
       return <CollectorRow row={{ ...row, event }} />;
     default:
