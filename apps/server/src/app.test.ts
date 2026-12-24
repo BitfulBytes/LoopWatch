@@ -203,7 +203,7 @@ describe.each([
     store.append([samplePrompt("new", 3)]);
     expect((await next)?.data).toMatchObject({
       type: "changed",
-      sessions: [{ path: "/repos/tidepool", summary: { id: "new", firstPrompt: "Prompt 3" } }],
+      sessions: [{ path: "/repos/tidepool", summary: { id: "new", title: "Prompt 3" } }],
     });
 
     store.append([samplePrompt("a", 5)]);

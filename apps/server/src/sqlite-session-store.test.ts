@@ -81,9 +81,7 @@ it("lists sessions like the in-memory store", () => {
 
 it("only reads the events of idle sessions again when they changed", () => {
   const listed = () =>
-    store
-      .listSessions()
-      .flatMap(({ sessions }) => sessions.map(({ id, firstPrompt }) => [id, firstPrompt]));
+    store.listSessions().flatMap(({ sessions }) => sessions.map(({ id, title }) => [id, title]));
   const now = new Date().toISOString();
   store.append([
     samplePrompt("changed", 2),
@@ -120,11 +118,11 @@ it("lists a session as it is after its events were mapped again by another proce
     lines: [line],
     events: [samplePrompt("a", 1, { raw }), samplePrompt("a", 2, { raw })],
   });
-  expect(store.listSessions()[0]?.sessions[0]?.firstPrompt).toBe("Prompt 1");
+  expect(store.listSessions()[0]?.sessions[0]?.title).toBe("Prompt 1");
 
   const other = openEventStore(folder);
   other.replaceEvents([raw], [samplePrompt("a", 1, { raw, payload: { text: "Fixed" } })]);
-  expect(store.listSessions()[0]?.sessions[0]?.firstPrompt).toBe("Fixed");
+  expect(store.listSessions()[0]?.sessions[0]?.title).toBe("Fixed");
   other.replaceEvents([raw], []);
   other.close();
   expect(store.listSessions()).toEqual([]);

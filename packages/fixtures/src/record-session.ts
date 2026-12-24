@@ -356,14 +356,15 @@ export function recordSession(options: SessionOptions) {
     },
 
     /** Another agent passes on messages from a project conversation, all in one transcript line. */
-    relay(...messages: { from: "user" | "agent"; text: string }[]) {
+    relay(...messages: { from: "user" | "agent" | "note"; text: string }[]) {
       main.closeResponse();
       const event = main.line();
       for (const [index, { from, text }] of messages.entries()) {
         const actor = from === "user" ? "user" : "assistant";
+        const payload = from === "note" ? { text, isNote: true as const } : { text };
         const relayed = event("message.relayed", actor);
         const id = index === 0 ? relayed.id : `${relayed.id}.${index}`;
-        events.push({ ...relayed, actor, id, ...standalone, payload: { text } });
+        events.push({ ...relayed, actor, id, ...standalone, payload });
       }
     },
 
@@ -392,6 +393,18 @@ export function recordSession(options: SessionOptions) {
         },
         { ...event("prompt.submitted", "user"), ...standalone, payload: { text } },
       );
+    },
+
+    /** The session gets a name. Claude Code does not record when, or anything else about it. */
+    rename(name: string) {
+      events.push({
+        ...main.line()("session.named", "system"),
+        ...standalone,
+        source: { name: "claude-code", version: null },
+        repository: { ...repository, branch: null },
+        occurredAt: null,
+        payload: { name },
+      });
     },
 
     /** The user stops the agent, and Claude Code leaves its marker. */

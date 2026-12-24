@@ -6,7 +6,7 @@ import type { EventOf, EventRow } from "../rows.ts";
 import { TimelineRow } from "../TimelineRow.tsx";
 
 type SessionEvent = EventOf<
-  "session.started" | "session.resumed" | "session.forked" | "session.interrupted"
+  "session.started" | "session.resumed" | "session.forked" | "session.named" | "session.interrupted"
 >;
 
 export function SessionRow({ row }: { row: EventRow<SessionEvent> }) {
@@ -57,7 +57,7 @@ function ForkedFrom({ parentId }: { parentId: string | null }) {
         href={sessionPath(parentId)}
         className="relative z-1 truncate font-medium text-primary hover:underline"
       >
-        {parent.firstPrompt ?? shortName}
+        {parent.title ?? shortName}
       </Link>
     </span>
   );
@@ -69,6 +69,10 @@ function describe(event: Exclude<SessionEvent, { type: "session.forked" }>): str
       return "Session started";
     case "session.resumed":
       return "Session resumed";
+    case "session.named":
+      return event.payload.name === null
+        ? "The session’s name was removed"
+        : `Session named “${event.payload.name}”`;
     case "session.interrupted":
       return event.inferred ? "May have been interrupted" : "You interrupted the session";
   }

@@ -47,6 +47,7 @@ function renderEvent(row: EventRow) {
     case "session.started":
     case "session.resumed":
     case "session.forked":
+    case "session.named":
     case "session.interrupted":
       return <SessionRow row={{ ...row, event }} />;
     case "prompt.submitted":

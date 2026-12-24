@@ -3,7 +3,8 @@ import { recipes } from "../repositories.ts";
 
 /**
  * A long session in which Claude Code itself did a lot: it took out old tool output, switched models
- * after a refusal, compacted the conversation, and told the user a few things.
+ * after a refusal, compacted the conversation, and told the user a few things. The user
+ * gave it a name.
  */
 const session = recordSession({
   id: "compacted-session",
@@ -16,6 +17,7 @@ session.wait(1);
 session.prompt("Move all recipes from JSON files to the database.");
 session.wait(4);
 session.say("I'll look at how recipes are loaded today.");
+session.rename("Recipes to database");
 const read = session.call("Read", { file_path: "/work/recipe-box/src/load-recipes.ts" });
 session.wait(0.3);
 session.complete(read, "1\texport const recipes = await loadFolder('recipes');");

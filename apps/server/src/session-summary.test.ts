@@ -321,12 +321,12 @@ describe("outcome", () => {
 describe("prompt, failed steps and waiting time", () => {
   it("has no first prompt when none was captured", () => {
     const summary = summarize([reply(0)]);
-    expect(summary.firstPrompt).toBeNull();
+    expect(summary.title).toBeNull();
     expect(summary.outcomeReason).toBe("Part of this session is missing");
   });
 
   it("gives the first of several prompts", () => {
-    expect(summarizeFixture("clean-run").firstPrompt).toBe(
+    expect(summarizeFixture("clean-run").title).toBe(
       "Let customers filter the book list by language.",
     );
   });
@@ -335,17 +335,17 @@ describe("prompt, failed steps and waiting time", () => {
     const relayed = (seconds: number, actor: "user" | "assistant", text: string) =>
       event(seconds, "message.relayed", { text }, { actor });
     const note = relayed(0, "assistant", "Start with the tests.");
-    expect(summarize([note, relayed(1, "user", "Fix it")]).firstPrompt).toBe("Fix it");
-    expect(summarize([note, prompt(1, "Fix it")]).firstPrompt).toBe("Fix it");
+    expect(summarize([note, relayed(1, "user", "Fix it")]).title).toBe("Fix it");
+    expect(summarize([note, prompt(1, "Fix it")]).title).toBe("Fix it");
 
     const onlyNote = summarize([note, reply(1)]);
-    expect(onlyNote.firstPrompt).toBe("Start with the tests.");
+    expect(onlyNote.title).toBe("Start with the tests.");
     expect(onlyNote.outcome).toBe("answered");
   });
 
   it("names a first prompt without text by what was attached", () => {
     const image = event(0, "prompt.submitted", { text: "", attachments: ["image"] });
-    expect(summarize([image]).firstPrompt).toBe("1 image");
+    expect(summarize([image]).title).toBe("1 image");
   });
 
   it("counts a failed test as one failed step", () => {
@@ -468,14 +468,14 @@ describe("forks", () => {
     expect(summarize(fork)).toMatchObject({
       startedAt: at(100),
       durationMs: 10_000,
-      firstPrompt: "Fork",
+      title: "Fork",
       failedSteps: 0,
       outcome: "answered",
     });
   });
 
   it("show what they repeat while they have nothing else", () => {
-    expect(summarize(parent)).toMatchObject({ firstPrompt: "Parent", failedSteps: 1 });
+    expect(summarize(parent)).toMatchObject({ title: "Parent", failedSteps: 1 });
   });
 });
 
