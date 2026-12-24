@@ -114,8 +114,9 @@ export function createTranscriptChecker() {
       if (event.type === "collector.warning") {
         // Full outputs are not read here, so a cut one says nothing about the mapper.
         if (event.payload.code !== "missing-output") problem(event.payload.code, at);
-      } else if (event.type === "prompt.submitted" && event.payload.text.trim() === "") {
-        problem("empty prompt", at);
+      } else if (event.type === "prompt.submitted") {
+        const { text, attachments } = event.payload;
+        if (text.trim() === "" && attachments === undefined) problem("empty prompt", at);
       } else if (event.type === "tool.call.started") {
         requested.add(event.callId);
         open.set(event.callId, at);

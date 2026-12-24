@@ -98,6 +98,12 @@ describe("the transcript checker", () => {
     expect(problems([], { launchedByCallId: "call-9" })).toEqual(["subagent of an unknown call"]);
   });
 
+  it("finds empty prompts, but not those with an image or a document", () => {
+    expect(problems([prompt("p1", null, "")])).toEqual(["empty prompt"]);
+    expect(problems([prompt("p1", null, [{ type: "image" }])])).toEqual([]);
+    expect(problems([prompt("p1", null, [{ type: "document" }])])).toEqual([]);
+  });
+
   it("finds lines that cannot be read, and lines of another session", () => {
     expect(problems(["{broken"])).toEqual(["unreadable-line"]);
     // After a message of its own, so that it cannot be the start of a fork.

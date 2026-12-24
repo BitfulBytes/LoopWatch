@@ -1,3 +1,4 @@
+import { describeAttachments } from "@loopwatch/shared/prompt";
 import type { ReactNode } from "react";
 import { formatDuration } from "@/lib/format-duration.ts";
 import { formatDateTime } from "@/lib/format-time.ts";
@@ -77,6 +78,9 @@ function eventFacts({ event }: EventRow): Fact[] {
   if (event.inferred) facts.push(["Source", "Inferred by LoopWatch"]);
   if (event.type === "prompt.submitted" && event.actor === "system") {
     facts.push(["Sent by", "Claude Code"]);
+  }
+  if (event.type === "prompt.submitted" && event.payload.attachments) {
+    facts.push(["Attached", describeAttachments(event.payload)]);
   }
   if (event.type === "unmapped") facts.push(["Record type", event.payload.recordType]);
   if (event.type === "session.forked") {

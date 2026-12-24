@@ -65,6 +65,17 @@ function asTyped(text: string): string {
   return args ? `${name} ${args}` : name;
 }
 
+/** The kinds of files sent with a prompt, in order. Their content stays in the raw line. */
+function promptAttachments(record: TranscriptRecord): ("image" | "document")[] {
+  const queued = asObject(record.data.attachment);
+  const content = record.type === "attachment" ? queued?.prompt : messageContent(record);
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((block) => {
+    const type = asObject(block)?.type;
+    return type === "image" || type === "document" ? [type] : [];
+  });
+}
+
 /** Sent by Claude Code when something happened to a pull request that it watches. */
 const PULL_REQUEST_EVENT = /^\s*<ci-monitor-event>([\s\S]*)<\/ci-monitor-event>\s*$/;
 
@@ -76,14 +87,18 @@ export const createPromptMapper: CreateEventMapper = () => {
     if (record.subagentId !== null) return [];
     const scheduled = trackSchedule(record);
     if (scheduled === "repeated") return [];
-    if (scheduled !== null && scheduled !== "message") return prompt(scheduled.text, "system");
+    if (scheduled !== null && scheduled !== "message") return prompt(scheduled.text, [], "system");
+    const attachments = promptAttachments(record);
     if (scheduled === "message" || isContinuation(record)) {
-      return isInterruptionMarker(record) ? [] : prompt(userText(messageContent(record)), "system");
+      if (isInterruptionMarker(record)) return [];
+      return prompt(userText(messageContent(record)), attachments, "system");
     }
 
     const text = promptText(record);
     const event = PULL_REQUEST_EVENT.exec(text ?? "")?.[1];
-    return event === undefined ? prompt(text, "user") : prompt(event, "system");
+    return event === undefined
+      ? prompt(text, attachments, "user")
+      : prompt(event, attachments, "system");
   };
 };
 
@@ -92,6 +107,12 @@ function isContinuation({ type, data }: TranscriptRecord): boolean {
   return type === "user" && asObject(data.origin)?.kind === "auto-continuation";
 }
 
-function prompt(text: string | null, actor: "user" | "system"): EventDraft[] {
-  return text === null ? [] : [{ type: "prompt.submitted", actor, payload: { text } }];
+function prompt(
+  text: string | null,
+  attachments: ReturnType<typeof promptAttachments>,
+  actor: "user" | "system",
+): EventDraft[] {
+  if (text === null) return [];
+  const payload = attachments.length === 0 ? { text } : { text, attachments };
+  return [{ type: "prompt.submitted", actor, payload }];
 }
