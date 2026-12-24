@@ -1,0 +1,339 @@
+import type { Database } from "bun:sqlite";
+import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
+import { openDatabase } from "./database.ts";
+
+/** Points to one stored transcript line, like `raw` on an event. */
+export interface LineRef {
+  file: string;
+  offset: number;
+}
+
+/** A transcript line as the reader delivers it. */
+export interface NewLine extends LineRef {
+  /** Where the next line starts. */
+  nextOffset: number;
+  text: string;
+  receivedAt: string;
+}
+
+export interface StoredLine extends LineRef {
+  text: string;
+  receivedAt: string;
+  /** The complete output, when the line holds a cut one and the full text was found. */
+  fullOutput: string | null;
+}
+
+export interface StoredTranscript {
+  file: string;
+  nextOffset: number;
+  launchedByCallId: string | null;
+}
+
+export interface StoredEvent {
+  /** Arrival order. Pass the last one seen as the cursor to get what came after it. */
+  position: number;
+  event: AgentEvent;
+}
+
+export interface Batch {
+  /** Consecutive lines of one transcript, in order. */
+  lines: NewLine[];
+  /** The events mapped from those lines. */
+  events: AgentEvent[];
+  /** Full text of outputs that were cut in those lines. The first copy stored is kept. */
+  fullOutputs?: (LineRef & { content: string })[];
+  /** The call that launched this subagent. Once stored it is kept, also when later batches omit it. */
+  launchedByCallId?: string | null;
+}
+
+export type EventStore = ReturnType<typeof openEventStore>;
+
+/** Opens the store in the given data folder, creating it when needed. */
+export function openEventStore(folder: string) {
+  const db = openDatabase(folder);
+  const lines = lineQueries(db);
+  const events = eventQueries(db);
+
+  /**
+   * Stores a batch completely or not at all, so the saved offset never runs ahead of the data.
+   * Returns the events that were new. It throws when an event is invalid or its line is not stored.
+   */
+  const append = db.transaction((batch: Batch): StoredEvent[] => {
+    lines.save(batch);
+    return events.insert(batch.events);
+  });
+
+  /**
+   * Swaps all events of the given lines for newly mapped ones, which get new positions. Lines, full
+   * outputs and transcripts stay as they are.
+   */
+  const replaceEvents = db.transaction((refs: LineRef[], mapped: AgentEvent[]): StoredEvent[] => {
+    const keys = new Set(refs.map(lineKey));
+    if (mapped.some(({ raw }) => raw === null || !keys.has(lineKey(raw)))) {
+      throw new Error("Replacement events must come from the lines being replaced");
+    }
+    for (const ref of refs) events.deleteOfLine(ref);
+    return events.insert(mapped);
+  });
+
+  return {
+    append: (batch: Batch) => append.immediate(batch),
+    replaceEvents: (refs: LineRef[], mapped: AgentEvent[]) => replaceEvents.immediate(refs, mapped),
+    transcript: lines.transcript,
+    transcripts: lines.transcripts,
+    linesOf: lines.linesOf,
+    eventsOf: events.ofSession,
+    close: () => db.close(),
+  };
+}
+
+function lineKey({ file, offset }: LineRef): string {
+  return `${offset}:${file}`;
+}
+
+const REPLACED = /^replaced-(\d+):/;
+
+/** Name for the lines that a transcript no longer has. The path stays intact at the end. */
+function replacedName(file: string, version: number): string {
+  return `replaced-${version}:${file}`;
+}
+
+/** Higher for content that was read later. The transcript as it is now comes last. */
+function versionOf(file: string): number {
+  const version = REPLACED.exec(file)?.[1];
+  return version === undefined ? Number.POSITIVE_INFINITY : Number(version);
+}
+
+function lineQueries(db: Database) {
+  const transcriptColumns =
+    "file, next_offset AS nextOffset, launched_by_call_id AS launchedByCallId";
+  const selectTranscript = db.query<StoredTranscript, [string]>(
+    `SELECT ${transcriptColumns} FROM transcripts WHERE file = ?`,
+  );
+  const selectTranscripts = db.query<StoredTranscript, []>(
+    `SELECT ${transcriptColumns} FROM transcripts ORDER BY file`,
+  );
+  const upsertTranscript = db.query<null, [string, number, string | null]>(`
+    INSERT INTO transcripts (file, next_offset, launched_by_call_id) VALUES (?, ?, ?)
+    ON CONFLICT (file) DO UPDATE SET
+      next_offset = excluded.next_offset,
+      launched_by_call_id = coalesce(launched_by_call_id, excluded.launched_by_call_id)
+  `);
+  const selectContent = db.query<{ content: string }, [string, number]>(
+    "SELECT content FROM raw_lines WHERE file = ? AND byte_offset = ?",
+  );
+  const insertLine = db.query<null, [string, number, string, string]>(
+    "INSERT INTO raw_lines (file, byte_offset, received_at, content) VALUES (?, ?, ?, ?)",
+  );
+  const moveLines = db.query<null, [string, string, number]>(
+    "UPDATE raw_lines SET file = ? WHERE file = ? AND byte_offset >= ?",
+  );
+  const insertFullOutput = db.query<null, [string, number, string]>(`
+    INSERT INTO full_outputs (file, byte_offset, content) VALUES (?, ?, ?)
+    ON CONFLICT (file, byte_offset) DO NOTHING
+  `);
+  const selectLines = db.query<StoredLine, [string]>(`
+    SELECT file, byte_offset AS offset, raw_lines.content AS text, received_at AS receivedAt,
+      full_outputs.content AS fullOutput
+    FROM raw_lines LEFT JOIN full_outputs USING (file, byte_offset)
+    WHERE file = ? ORDER BY byte_offset
+  `);
+
+  /** Keeps the lines from `offset` on, with their outputs and events, under another name. */
+  function setAside({ file, nextOffset, launchedByCallId }: StoredTranscript, offset: number) {
+    let version = 1;
+    while (selectTranscript.get(replacedName(file, version))) version++;
+    const name = replacedName(file, version);
+    upsertTranscript.run(name, nextOffset, launchedByCallId);
+    moveLines.run(name, file, offset);
+  }
+
+  return {
+    save({ lines, fullOutputs = [], launchedByCallId = null }: Batch) {
+      const last = lines.at(-1);
+      if (last) {
+        if (lines.some(({ file }) => file !== last.file)) {
+          throw new Error("A batch must hold lines of one transcript");
+        }
+        const before = selectTranscript.get(last.file);
+        upsertTranscript.run(last.file, last.nextOffset, launchedByCallId);
+        for (const { file, offset, receivedAt, text } of lines) {
+          const stored = selectContent.get(file, offset);
+          if (stored?.content === text) continue;
+          // The file was replaced. Up to here it is the same, so only the rest is set aside.
+          if (stored && before) setAside(before, offset);
+          insertLine.run(file, offset, receivedAt, text);
+        }
+      }
+      for (const { file, offset, content } of fullOutputs) {
+        insertFullOutput.run(file, offset, content);
+      }
+    },
+
+    /** One transcript, for its next offset. Null when nothing of it is stored. */
+    transcript: (file: string) => selectTranscript.get(file),
+
+    /** Every transcript, including the set-aside parts of replaced ones. */
+    transcripts: () => selectTranscripts.all(),
+
+    /** All stored lines of one transcript, in order, with what is needed to map them again. */
+    linesOf: (file: string) => selectLines.all(file),
+  };
+}
+
+type EventRow = {
+  id: string;
+  schema_version: number;
+  session_id: string;
+  repository_path: string;
+  repository_branch: string | null;
+  source_name: string;
+  source_version: string | null;
+  subagent_id: string | null;
+  launched_by_call_id: string | null;
+  sequence: number;
+  occurred_at: string | null;
+  received_at: string;
+  type: string;
+  actor: string;
+  inferred: number;
+  copied_by_fork: number;
+  call_id: string | null;
+  parent_event_id: string | null;
+  raw_file: string | null;
+  raw_offset: number | null;
+  payload: string;
+};
+
+function toRow(event: AgentEvent): EventRow {
+  return {
+    id: event.id,
+    schema_version: event.schemaVersion,
+    session_id: event.sessionId,
+    repository_path: event.repository.path,
+    repository_branch: event.repository.branch,
+    source_name: event.source.name,
+    source_version: event.source.version,
+    subagent_id: event.subagent?.id ?? null,
+    launched_by_call_id: event.subagent?.launchedByCallId ?? null,
+    sequence: event.sequence,
+    occurred_at: event.occurredAt,
+    received_at: event.receivedAt,
+    type: event.type,
+    actor: event.actor,
+    inferred: Number(event.inferred),
+    copied_by_fork: Number(event.copiedByFork),
+    call_id: event.callId,
+    parent_event_id: event.parentEventId,
+    raw_file: event.raw?.file ?? null,
+    raw_offset: event.raw?.offset ?? null,
+    payload: JSON.stringify(event.payload),
+  };
+}
+
+function toEvent(row: EventRow): AgentEvent {
+  // Validated before it was stored.
+  return {
+    id: row.id,
+    schemaVersion: row.schema_version,
+    sessionId: row.session_id,
+    repository: { path: row.repository_path, branch: row.repository_branch },
+    source: { name: row.source_name, version: row.source_version },
+    subagent:
+      row.subagent_id === null
+        ? null
+        : { id: row.subagent_id, launchedByCallId: row.launched_by_call_id },
+    sequence: row.sequence,
+    occurredAt: row.occurred_at,
+    receivedAt: row.received_at,
+    type: row.type,
+    actor: row.actor,
+    inferred: row.inferred === 1,
+    copiedByFork: row.copied_by_fork === 1,
+    callId: row.call_id,
+    parentEventId: row.parent_event_id,
+    raw: row.raw_file === null ? null : { file: row.raw_file, offset: row.raw_offset },
+    payload: JSON.parse(row.payload),
+  } as AgentEvent;
+}
+
+function eventQueries(db: Database) {
+  const insertEvent = db.query<{ position: number }, EventRow>(`
+    INSERT INTO events (
+      id, schema_version, session_id, repository_path, repository_branch, source_name,
+      source_version, subagent_id, launched_by_call_id, sequence, occurred_at, received_at, type,
+      actor, inferred, copied_by_fork, call_id, parent_event_id, raw_file, raw_offset, payload
+    ) VALUES (
+      $id, $schema_version, $session_id, $repository_path, $repository_branch, $source_name,
+      $source_version, $subagent_id, $launched_by_call_id, $sequence, $occurred_at, $received_at,
+      $type, $actor, $inferred, $copied_by_fork, $call_id, $parent_event_id, $raw_file, $raw_offset,
+      $payload
+    ) RETURNING position
+  `);
+  const selectLineOfEvent = db.query<{ file: string | null; content: string | null }, [string]>(`
+    SELECT raw_file AS file, content
+    FROM events LEFT JOIN raw_lines ON file = raw_file AND byte_offset = raw_offset
+    WHERE id = ?
+  `);
+  const selectContent = db.query<{ content: string }, [string, number]>(
+    "SELECT content FROM raw_lines WHERE file = ? AND byte_offset = ?",
+  );
+  const deleteEvent = db.query<null, [string]>("DELETE FROM events WHERE id = ?");
+  const deleteOfLine = db.query<null, [string, number]>(
+    "DELETE FROM events WHERE raw_file = ? AND raw_offset = ?",
+  );
+  const selectOfSession = db.query<
+    EventRow & { position: number; content: string | null },
+    [string, number, number]
+  >(`
+    SELECT events.*, raw_lines.content
+    FROM events LEFT JOIN raw_lines ON file = raw_file AND byte_offset = raw_offset
+    WHERE session_id = ? AND position > ? ORDER BY position LIMIT ?
+  `);
+
+  /**
+   * True when the stored event with this ID came from an older version of a replaced transcript, and
+   * the line behind the new one says something else. IDs can hold a byte offset, so the two need not
+   * even be about the same record.
+   */
+  function isOutdated(stored: { file: string | null; content: string | null }, event: AgentEvent) {
+    if (stored.file === null || event.raw === null) return false;
+    if (versionOf(stored.file) >= versionOf(event.raw.file)) return false;
+    const line = selectContent.get(event.raw.file, event.raw.offset);
+    return line !== null && line.content !== stored.content;
+  }
+
+  return {
+    insert(events: AgentEvent[]): StoredEvent[] {
+      const inserted: StoredEvent[] = [];
+      for (const candidate of events) {
+        const event = agentEventSchema.parse(candidate);
+        const stored = selectLineOfEvent.get(event.id);
+        if (stored) {
+          if (!isOutdated(stored, event)) continue;
+          deleteEvent.run(event.id);
+        }
+        const row = insertEvent.get(toRow(event));
+        if (row) inserted.push({ position: row.position, event });
+      }
+      return inserted;
+    },
+
+    deleteOfLine: ({ file, offset }: LineRef) => deleteOfLine.run(file, offset),
+
+    /**
+     * Events of a session that arrived after the given position, in order of arrival, each with the
+     * transcript line it came from. An unknown session gives none.
+     */
+    ofSession(
+      sessionId: string,
+      { after = 0, limit = 500 }: { after?: number; limit?: number } = {},
+    ): (StoredEvent & { rawLine: string | null })[] {
+      return selectOfSession.all(sessionId, after, limit).map((row) => ({
+        position: row.position,
+        event: toEvent(row),
+        rawLine: row.content,
+      }));
+    },
+  };
+}

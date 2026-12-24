@@ -46,12 +46,12 @@ and how long it took to arrive. It never prints what was said, and it only reads
 
 ## Layout
 
-| Path                           | Contents                                       |
-| ------------------------------ | ---------------------------------------------- |
-| `apps/server`                  | Local service (Bun, Hono)                      |
-| `apps/web`                     | Web UI (React, Vite, Tailwind)                 |
-| `packages/shared`              | Types and validation shared between workspaces |
-| `packages/claude-code-adapter` | Claude Code capture and event mapping          |
-| `packages/fixtures`            | Invented sessions for tests and UI work        |
-| `docs/decisions`               | Technical decisions                            |
-| `tools/pr-gate`                | Pull request checks, not part of the app       |
+| Path                           | Contents                                      |
+| ------------------------------ | --------------------------------------------- |
+| `apps/server`                  | Local service (Bun, Hono), owns the API types |
+| `apps/web`                     | Web UI (React, Vite, Tailwind)                |
+| `packages/shared`              | Event schema and its validation               |
+| `packages/claude-code-adapter` | Claude Code capture and event mapping         |
+| `packages/fixtures`            | Invented sessions for tests and UI work       |
+| `docs/decisions`               | Technical decisions                           |
+| `tools/pr-gate`                | Pull request checks, not part of the app      |
