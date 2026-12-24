@@ -23,10 +23,18 @@ function rejectInvalid(
   if (!result.success) return c.json({ error: z.prettifyError(result.error) }, 400);
 }
 
+interface AppOptions {
+  /** The store holds invented sessions. The web app says so, to keep them apart from real ones. */
+  mockData?: boolean;
+}
+
 /** Keep the routes chained: the web app infers its types from the value this returns. */
-export function createApp(store: SessionStore = new MemorySessionStore()) {
+export function createApp(
+  store: SessionStore = new MemorySessionStore(),
+  { mockData = false }: AppOptions = {},
+) {
   return new Hono()
-    .get("/api/health", (c) => c.json({ status: "ok" as const }))
+    .get("/api/health", (c) => c.json({ status: "ok" as const, mockData }))
     .post("/api/events", zValidator("json", newEvents, rejectInvalid), (c) =>
       c.json(store.append(c.req.valid("json").events), 200),
     )

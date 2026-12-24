@@ -1,38 +1,28 @@
-import { useEffect, useState } from "react";
-import { api } from "./api.ts";
-
-type ServerState = "checking" | "ok" | "unreachable";
-
-const LABELS: Record<ServerState, string> = {
-  checking: "Checking server…",
-  ok: "Server is healthy",
-  unreachable: "Server is unreachable",
-};
-
-async function checkHealth(signal: AbortSignal): Promise<ServerState> {
-  const response = await api.health.$get({}, { init: { signal } });
-  return response.ok && (await response.json()).status === "ok" ? "ok" : "unreachable";
-}
+import { Route, Switch } from "wouter";
+import { MockDataContext, useMockData } from "./mock-data.ts";
+import { Page, PageMessage } from "./Page.tsx";
+import { SESSION_LIST_ROUTE, SESSION_ROUTE, sessionIdFromRoute } from "./routes.ts";
+import { SessionListPage } from "./SessionListPage.tsx";
+import { SessionPage } from "./SessionPage.tsx";
 
 export function App() {
-  const [state, setState] = useState<ServerState>("checking");
-
-  useEffect(() => {
-    const controller = new AbortController();
-    checkHealth(controller.signal)
-      .catch((): ServerState => "unreachable")
-      .then((next) => {
-        if (!controller.signal.aborted) setState(next);
-      });
-    return () => controller.abort();
-  }, []);
-
   return (
-    <main className="mx-auto max-w-xl p-8">
-      <h1 className="font-semibold text-2xl">LoopWatch</h1>
-      <p role="status" className="mt-4 text-gray-600">
-        {LABELS[state]}
-      </p>
-    </main>
+    <MockDataContext value={useMockData()}>
+      <Switch>
+        <Route path={SESSION_LIST_ROUTE}>
+          <SessionListPage />
+        </Route>
+        <Route path={SESSION_ROUTE}>
+          {({ sessionId }) => (
+            <SessionPage key={sessionId} sessionId={sessionIdFromRoute(sessionId)} />
+          )}
+        </Route>
+        <Route>
+          <Page title="Not found">
+            <PageMessage>There is no page at this address</PageMessage>
+          </Page>
+        </Route>
+      </Switch>
+    </MockDataContext>
   );
 }

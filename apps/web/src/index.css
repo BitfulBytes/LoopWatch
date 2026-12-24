@@ -1,1 +1,25 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo";
+
+@theme {
+  --font-sans: "Archivo Variable", Arial, sans-serif;
+
+  --color-ink: #1c1f2b;
+  --color-muted: #5e6476;
+  --color-faint: #a3a9b8;
+  --color-line: #e9ebf0;
+  --color-band: #f6f7f9;
+  --color-hover: #f3f4f8;
+  --color-accent: #2036c4;
+  --color-signal: #f04a0a;
+}
+
+@layer base {
+  body {
+    @apply bg-white font-sans text-ink text-[13px] leading-[18px];
+  }
+
+  a:focus-visible {
+    @apply rounded-[3px] outline-2 outline-accent outline-offset-1;
+  }
+}

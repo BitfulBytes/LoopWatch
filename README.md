@@ -16,8 +16,14 @@ bun install
 bun run dev
 ```
 
-Then open <http://127.0.0.1:5173>. The page calls the server's health endpoint
-(<http://127.0.0.1:4600/api/health>) and shows the result.
+Then open <http://127.0.0.1:5173>. The list is empty, because storing sessions is not built yet. To work
+with invented sessions from `packages/fixtures` instead, run:
+
+```bash
+bun run dev:fixtures
+```
+
+The server holds them in memory, and the page says "Mock data".
 
 ```bash
 bun run check
