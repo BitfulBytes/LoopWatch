@@ -36,6 +36,13 @@ export interface StoredEvent {
   event: AgentEvent;
 }
 
+/** A session's events have changed when either number has: a new event always gets a higher position. */
+export interface StoredSession {
+  id: string;
+  lastPosition: number;
+  eventCount: number;
+}
+
 export interface Batch {
   /** Consecutive lines of one transcript, in order. */
   lines: NewLine[];
@@ -114,7 +121,7 @@ export function openEventStore(folder: string) {
     eventsOf: events.ofSession,
     hasSession: events.hasSession,
     repositoryOf: events.repositoryOf,
-    sessionIds: events.sessionIds,
+    sessions: events.sessions,
     quarantined: events.quarantined,
     close: () => db.close(),
   };
@@ -328,21 +335,17 @@ function eventQueries(db: Database) {
   const deleteOfLine = db.query<null, [string, number]>(
     "DELETE FROM events WHERE raw_file = ? AND raw_offset = ?",
   );
-  const selectOfSession = db.query<
-    EventRow & { position: number; content: string | null },
-    [string, number, number]
-  >(`
-    SELECT events.*, raw_lines.content
-    FROM events LEFT JOIN raw_lines ON file = raw_file AND byte_offset = raw_offset
-    WHERE session_id = ? AND position > ? ORDER BY position LIMIT ?
-  `);
+  const selectOfSession = db.query<EventRow & { position: number }, [string, number, number]>(
+    "SELECT * FROM events WHERE session_id = ? AND position > ? ORDER BY position LIMIT ?",
+  );
 
   const selectSession = db.query<{ found: 1 }, [string]>(
     "SELECT 1 AS found FROM events WHERE session_id = ? LIMIT 1",
   );
-  const selectSessionIds = db.query<{ id: string }, []>(
-    "SELECT DISTINCT session_id AS id FROM events",
-  );
+  const selectSessions = db.query<StoredSession, []>(`
+    SELECT session_id AS id, max(position) AS lastPosition, count(*) AS eventCount
+    FROM events GROUP BY session_id
+  `);
   const selectRepository = db.query<{ path: string }, [string]>(`
     SELECT repository_path AS path FROM events
     WHERE session_id = ? AND raw_file IS NOT NULL ORDER BY position LIMIT 1
@@ -402,22 +405,21 @@ function eventQueries(db: Database) {
     /** The repository of a session that was read from a transcript, or null when it has no events. */
     repositoryOf: (sessionId: string) => selectRepository.get(sessionId)?.path ?? null,
 
-    sessionIds: () => selectSessionIds.all().map(({ id }) => id),
+    sessions: () => selectSessions.all(),
 
     deleteOfLine: ({ file, offset }: LineRef) => deleteOfLine.run(file, offset),
 
     /**
-     * Events of a session that arrived after the given position, in order of arrival, each with the
-     * transcript line it came from. An unknown session gives none.
+     * Events of a session that arrived after the given position, in order of arrival. An unknown
+     * session gives none.
      */
     ofSession(
       sessionId: string,
       { after = 0, limit = 500 }: { after?: number; limit?: number } = {},
-    ): (StoredEvent & { rawLine: string | null })[] {
+    ): StoredEvent[] {
       return selectOfSession.all(sessionId, after, limit).map((row) => ({
         position: row.position,
         event: toEvent(row),
-        rawLine: row.content,
       }));
     },
   };

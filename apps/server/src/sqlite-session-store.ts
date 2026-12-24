@@ -1,12 +1,23 @@
 import type { Appended, Batch, EventStore } from "./event-store.ts";
-import { groupByRepository } from "./group-by-repository.ts";
+import { groupByRepository, type ListedSession, toListed } from "./group-by-repository.ts";
 import { SessionListeners } from "./session-listeners.ts";
 import type { AppendSummary, SessionStore } from "./session-store.ts";
+
+interface IdleSession {
+  /** Differs once the session's events change. */
+  version: string;
+  listed: ListedSession;
+}
 
 /** Keeps sessions in the event store and tells live streams about new events. */
 export class SqliteSessionStore implements SessionStore {
   readonly #events: EventStore;
   readonly #listeners = new SessionListeners();
+  /**
+   * Summaries of idle sessions by ID, so that listing does not read every stored event again. They
+   * hold until the session's events change. An active session also changes with time.
+   */
+  #idle = new Map<string, IdleSession>();
 
   constructor(events: EventStore) {
     this.#events = events;
@@ -31,12 +42,19 @@ export class SqliteSessionStore implements SessionStore {
   }
 
   listSessions() {
-    return groupByRepository(
-      this.#events.sessionIds().map((id) => ({
-        id,
-        events: this.readEvents(id, 0, Number.MAX_SAFE_INTEGER).map(({ event }) => event),
-      })),
-    );
+    const idle = new Map<string, IdleSession>();
+    const listed = this.#events.sessions().flatMap(({ id, lastPosition, eventCount }) => {
+      const version = `${lastPosition}/${eventCount}`;
+      const known = this.#idle.get(id);
+      const current =
+        known?.version === version
+          ? known.listed
+          : toListed(id, this.readEvents(id, 0, Number.MAX_SAFE_INTEGER));
+      if (current?.summary.status === "idle") idle.set(id, { version, listed: current });
+      return current ?? [];
+    });
+    this.#idle = idle;
+    return groupByRepository(listed);
   }
 
   hasSession(sessionId: string) {
@@ -44,9 +62,7 @@ export class SqliteSessionStore implements SessionStore {
   }
 
   readEvents(sessionId: string, after: number, limit: number) {
-    return this.#events
-      .eventsOf(sessionId, { after, limit })
-      .map(({ position, event }) => ({ position, event }));
+    return this.#events.eventsOf(sessionId, { after, limit });
   }
 
   subscribe(sessionId: string, onChange: () => void) {

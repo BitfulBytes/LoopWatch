@@ -310,7 +310,8 @@ describe("which sessions are stored", () => {
     expect(events.transcripts()).toEqual([]);
 
     write([prompt("b")]);
-    await until(() => events.transcript(subagent) !== null);
+    // The two files can be read in either order.
+    await until(() => prompts().length === 2 && events.transcript(subagent) !== null);
     expect(prompts()).toEqual(["a", "b"]);
     expect(stored().every(({ repository }) => repository.path === repo)).toBe(true);
   });
