@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   addRepository,
   followedRepository,
+  isOutsideRepositories,
   listRepositories,
   removeRepository,
   storedRepository,
@@ -159,4 +160,11 @@ it("keeps the list private and never overwrites one it cannot read", () => {
     writeFileSync(file, content);
     expect(() => addRepository(data, repo)).toThrow("damaged");
   }
+});
+
+it("tells a folder outside every repository from one that is in another or gone", () => {
+  expect(isOutsideRepositories(temp)).toBe(true);
+  expect(isOutsideRepositories(createFolder("repo", "src"))).toBe(false);
+  expect(isOutsideRepositories(createWorktree("worktree"))).toBe(false);
+  expect(isOutsideRepositories(join(temp, "deleted"))).toBe(false);
 });

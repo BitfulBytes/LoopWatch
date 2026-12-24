@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { createDataFolder } from "./data-folder.ts";
 import { findGitRepository } from "./git.ts";
 
@@ -86,6 +86,20 @@ export function followedRepository(dataFolder: string, cwd: string): string | nu
   if (!repository || repository.removed) return null;
   if (found && rememberWorktrees(repository, found.worktrees)) save(dataFolder, repositories);
   return repository.path;
+}
+
+/**
+ * True when the folder exists and is in no Git repository, chosen or not. It looks for `.git` itself,
+ * because Git also reports none when it refuses to open a repository.
+ */
+export function isOutsideRepositories(folder: string): boolean {
+  if (!existsSync(folder)) return false;
+  let current = resolve(folder);
+  while (!existsSync(join(current, ".git"))) {
+    if (dirname(current) === current) return true;
+    current = dirname(current);
+  }
+  return false;
 }
 
 /**

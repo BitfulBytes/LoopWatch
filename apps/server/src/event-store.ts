@@ -109,9 +109,11 @@ export function openEventStore(folder: string) {
     replaceEvents: (refs: LineRef[], mapped: AgentEvent[]) => replaceEvents.immediate(refs, mapped),
     transcript: lines.transcript,
     transcripts: lines.transcripts,
+    line: lines.line,
     linesOf: lines.linesOf,
     eventsOf: events.ofSession,
     hasSession: events.hasSession,
+    repositoryOf: events.repositoryOf,
     sessionIds: events.sessionIds,
     quarantined: events.quarantined,
     close: () => db.close(),
@@ -129,8 +131,13 @@ function replacedName(file: string, version: number): string {
   return `replaced-${version}:${file}`;
 }
 
+/** The path of the transcript on disk, also for lines that it no longer has. */
+export function originalFile(file: string): string {
+  return file.replace(REPLACED, "");
+}
+
 /** Higher for content that was read later. The transcript as it is now comes last. */
-function versionOf(file: string): number {
+export function versionOf(file: string): number {
   const version = REPLACED.exec(file)?.[1];
   return version === undefined ? Number.POSITIVE_INFINITY : Number(version);
 }
@@ -163,12 +170,17 @@ function lineQueries(db: Database) {
     INSERT INTO full_outputs (file, byte_offset, content) VALUES (?, ?, ?)
     ON CONFLICT (file, byte_offset) DO NOTHING
   `);
-  const selectLines = db.query<StoredLine, [string]>(`
+  const storedLines = `
     SELECT file, byte_offset AS offset, raw_lines.content AS text, received_at AS receivedAt,
       full_outputs.content AS fullOutput
     FROM raw_lines LEFT JOIN full_outputs USING (file, byte_offset)
-    WHERE file = ? ORDER BY byte_offset
-  `);
+  `;
+  const selectLine = db.query<StoredLine, [string, number]>(
+    `${storedLines} WHERE file = ? AND byte_offset = ?`,
+  );
+  const selectLines = db.query<StoredLine, [string]>(
+    `${storedLines} WHERE file = ? ORDER BY byte_offset`,
+  );
 
   /** Keeps the lines from `offset` on, with their outputs and events, under another name. */
   function setAside({ file, nextOffset, launchedByCallId }: StoredTranscript, offset: number) {
@@ -206,6 +218,9 @@ function lineQueries(db: Database) {
 
     /** Every transcript, including the set-aside parts of replaced ones. */
     transcripts: () => selectTranscripts.all(),
+
+    /** The line stored at this place, or null. */
+    line: ({ file, offset }: LineRef) => selectLine.get(file, offset),
 
     /** All stored lines of one transcript, in order, with what is needed to map them again. */
     linesOf: (file: string) => selectLines.all(file),
@@ -328,6 +343,10 @@ function eventQueries(db: Database) {
   const selectSessionIds = db.query<{ id: string }, []>(
     "SELECT DISTINCT session_id AS id FROM events",
   );
+  const selectRepository = db.query<{ path: string }, [string]>(`
+    SELECT repository_path AS path FROM events
+    WHERE session_id = ? AND raw_file IS NOT NULL ORDER BY position LIMIT 1
+  `);
   const insertQuarantined = db.query<null, [string, string, string]>(`
     INSERT INTO quarantined_events (received_at, error, content) VALUES (?, ?, ?)
     ON CONFLICT (content) DO NOTHING
@@ -379,6 +398,9 @@ function eventQueries(db: Database) {
     quarantined: () => selectQuarantined.all(),
 
     hasSession: (sessionId: string) => selectSession.get(sessionId) !== null,
+
+    /** The repository of a session that was read from a transcript, or null when it has no events. */
+    repositoryOf: (sessionId: string) => selectRepository.get(sessionId)?.path ?? null,
 
     sessionIds: () => selectSessionIds.all().map(({ id }) => id),
 

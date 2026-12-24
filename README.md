@@ -16,8 +16,8 @@ bun install
 bun run dev
 ```
 
-Then open <http://127.0.0.1:5173>. The list is empty, because LoopWatch does not store your
-own sessions yet. To work with invented sessions from `packages/fixtures` instead, run:
+Then open <http://127.0.0.1:5173>. The list is empty until you [choose a repository](#choose-repositories).
+To work with invented sessions from `packages/fixtures` instead, run:
 
 ```bash
 bun run dev:fixtures
@@ -73,8 +73,24 @@ bun run repos remove ~/code/my-project
 Subfolders and Git worktrees are included. A submodule or another clone inside the folder is a
 repository of its own, so add it separately. Removing a repository keeps what is already stored.
 
-The list is in `~/.loopwatch`. Nothing is written to your repositories. Storing sessions is
-not built yet.
+A session belongs to the first Git repository it is in. If it starts in a folder above a chosen
+repository, all of it is stored once it moves inside. If it starts in another repository, it is never
+stored.
+
+The server stores sessions while it runs, and notices changes to the list within seconds. When it
+starts, it catches up with what it missed, including sessions from before you added the repository.
+Everything is in `~/.loopwatch`. Nothing is written to your repositories.
+
+## Map stored sessions again
+
+Events are made from stored transcript lines. After a fix in `packages/claude-code-adapter`, restart
+the server and rebuild them:
+
+```bash
+bun run remap
+```
+
+Reload open pages afterwards.
 
 ## Try the transcript reader
 
