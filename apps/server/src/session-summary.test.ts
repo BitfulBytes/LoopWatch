@@ -261,6 +261,11 @@ describe("prompt, failed steps and waiting time", () => {
     );
   });
 
+  it("names a first prompt without text by what was attached", () => {
+    const image = event(0, "prompt.submitted", { text: "", attachments: ["image"] });
+    expect(summarize([image]).firstPrompt).toBe("1 image");
+  });
+
   it("counts a failed test as one failed step", () => {
     const events = [prompt(0), ...command("npm test", "error", [1, 2], { test: true })];
     expect(events.filter(({ type }) => type.endsWith(".failed"))).toHaveLength(3);

@@ -167,6 +167,19 @@ describe("content", () => {
     expect(block("Output")).toBe(output);
   });
 
+  it("says what was attached to a prompt", () => {
+    const both = event(0, "prompt.submitted", { text: "Like this", attachments: ["image"] });
+    openAt([both], both);
+    expect(fact("Attached")).toBe("1 image");
+    expect(block("Prompt")).toBe("Like this");
+    cleanup();
+
+    const only = event(0, "prompt.submitted", { text: "", attachments: ["document"] });
+    openAt([only], only);
+    expect(fact("Attached")).toBe("1 document");
+    expect(block("Prompt")).toBeUndefined();
+  });
+
   it("says what was not recorded", () => {
     const payload = { reason: "error", output: "", exitCode: null, durationMs: null } as const;
     const lost = event(0, "command.failed", payload, { ...call, occurredAt: null });

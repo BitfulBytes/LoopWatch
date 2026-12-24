@@ -204,6 +204,14 @@ describe("rows", () => {
     expect(document.querySelector("img")).toBeNull();
   });
 
+  it("says what was attached to a prompt, also when it has no text", () => {
+    show([
+      event(0, "prompt.submitted", { text: "Like this", attachments: ["image", "image"] }),
+      event(1, "prompt.submitted", { text: "", attachments: ["document"] }),
+    ]);
+    expect(texts()).toEqual(["Prompt | Like this2 images", "Prompt | 1 document"]);
+  });
+
   it("shows a failed model request", () => {
     const payload = { text: "Overloaded", modelResponse: null, error: "overloaded_error" };
     show([event(0, "assistant.message", payload)]);

@@ -56,12 +56,10 @@ export const createToolCallMapper: CreateEventMapper = () => {
         const isCall = CALL_BLOCKS.includes(String(block.type));
         if (!isCall)
           return serverResult(block, requestedAt.get(asString(block.tool_use_id) ?? ""), time);
-        const callId = asString(block.id);
-        const tool = asString(block.name);
-        if (callId === null || tool === null) return [];
-        const input = (block.input ?? null) as Json;
-        const payload = { tool, input, modelResponse: modelResponse(record) };
-        return [{ type: "tool.call.started", actor: "assistant", callId, payload }];
+        return toolUse(block).map(({ callId, tool, input }) => {
+          const payload = { tool, input: input as Json, modelResponse: modelResponse(record) };
+          return { type: "tool.call.started", actor: "assistant", callId, payload };
+        });
       });
       // Only now, because a result in the same record has the same time, which says nothing.
       for (const { type, callId } of drafts) {
@@ -225,7 +223,18 @@ function serverResult(
   ];
 }
 
-function toolResults(record: TranscriptRecord) {
+export function toolUses(record: TranscriptRecord) {
+  return contentBlocks(record, ...CALL_BLOCKS).flatMap(toolUse);
+}
+
+function toolUse(block: JsonObject) {
+  const callId = asString(block.id);
+  const tool = asString(block.name);
+  if (callId === null || tool === null) return [];
+  return [{ callId, tool, input: block.input ?? null }];
+}
+
+export function toolResults(record: TranscriptRecord) {
   // `api-request-blob` records repeat results too, so the type matters.
   if (record.type !== "user") return [];
   return contentBlocks(record, "tool_result").flatMap((block) => {

@@ -1,3 +1,4 @@
+import { promptTitle } from "@loopwatch/shared/prompt";
 import { ownWork, toTimeline } from "@loopwatch/shared/timeline";
 import { useMemo } from "react";
 import { Timeline } from "@/components/timeline/Timeline.tsx";
@@ -27,7 +28,7 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
 function firstPrompt(events: StoredEvent[]): string | undefined {
   const timeline = toTimeline(ownWork(events.map(({ event }) => event)));
   for (const { event } of timeline)
-    if (event.type === "prompt.submitted") return event.payload.text;
+    if (event.type === "prompt.submitted") return promptTitle(event.payload);
 }
 
 function SessionContent({ session }: { session: SessionEvents }) {

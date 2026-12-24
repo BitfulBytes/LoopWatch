@@ -253,6 +253,33 @@ describe("restarts", () => {
     expect(events.linesOf(file)).toHaveLength(records().length);
   });
 
+  it("completes a result that was written before its request, also after a restart", async () => {
+    const request = line("b", {
+      role: "assistant",
+      content: [{ type: "tool_use", id: "call-b", name: "Bash", input: { command: "ls" } }],
+    });
+    const early = [prompt("a"), result("c", "b", "found"), { ...request, type: "assistant" }];
+    await start();
+    for (const record of early) await restart(() => write([record]));
+
+    const completed = () => stored().filter(({ type }) => type.endsWith(".completed"));
+    expect(completed()).toMatchObject([
+      { type: "tool.call.completed", payload: { output: "found", durationMs: 0 } },
+      { type: "command.completed", payload: { output: "found", durationMs: 0 } },
+    ]);
+    const before = withoutTimes();
+    expect(before).toEqual(await uninterrupted());
+    expect(remapTranscripts(events, data).events).toBe(before.length);
+    expect(withoutTimes()).toEqual(before);
+
+    // Read again from the start, without the request. What is known by then is kept.
+    await restart(() => {
+      writeFileSync(file, "");
+      write(early.slice(0, 2));
+    });
+    expect(withoutTimes()).toEqual(before);
+  });
+
   it("loses and repeats nothing when the server is killed while storing", async () => {
     events.close();
     const count = 6000;

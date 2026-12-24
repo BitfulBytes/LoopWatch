@@ -300,7 +300,7 @@ describe("prompts", () => {
     expect(textOf(`${reminder}<task-notification>Done</task-notification>`)).toEqual([]);
   });
 
-  it("join the user's text blocks, without images or what an editor added", () => {
+  it("join the user's text blocks, without what an editor added", () => {
     const content = [
       { type: "text", text: "<ide_opened_file>notes.md</ide_opened_file>" },
       { type: "text", text: "What is this?" },
@@ -308,6 +308,28 @@ describe("prompts", () => {
       { type: "text", text: "And this?" },
     ];
     expect(prompts(map([prompt("p1", null, content)]))).toEqual(["What is this?\nAnd this?"]);
+  });
+
+  it("say which images and documents were sent along", () => {
+    const image = { type: "image", source: { type: "base64", data: "invented" } };
+    const document = { type: "document", source: { type: "base64", data: "invented" } };
+    const text = { type: "text", text: "Compare these" };
+    const queued = { type: "queued_command", commandMode: "prompt", prompt: [text, image] };
+    const events = map([
+      prompt("p1", null, [image]),
+      prompt("p2", "p1", [text, image, document, image]),
+      attachment("a1", "p2", queued),
+      prompt("p3", "a1", [text]),
+    ]);
+    const payloads = events.flatMap(({ type, payload }) =>
+      type === "prompt.submitted" ? [payload] : [],
+    );
+    expect(payloads).toEqual([
+      { text: "", attachments: ["image"] },
+      { text: "Compare these", attachments: ["image", "document", "image"] },
+      { text: "Compare these", attachments: ["image"] },
+      { text: "Compare these" },
+    ]);
   });
 
   it("show commands as they were typed", () => {

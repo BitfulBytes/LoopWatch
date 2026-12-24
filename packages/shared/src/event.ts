@@ -107,7 +107,14 @@ const anyEvent = z.discriminatedUnion("type", [
     ...envelope,
     ...standalone,
     type: z.literal("prompt.submitted"),
-    payload: z.strictObject({ text: z.string() }),
+    payload: z.strictObject({
+      text: z.string(),
+      /** What was sent along, in order. Left out when there was nothing, and in older events. */
+      attachments: z
+        .array(z.enum(["image", "document"]))
+        .min(1)
+        .optional(),
+    }),
   }),
   z.strictObject({
     ...envelope,
