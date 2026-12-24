@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -13,7 +13,7 @@ afterEach(() => rmSync(temp, { recursive: true, force: true }));
 
 function run(...args: string[]) {
   const result = Bun.spawnSync(["bun", join(import.meta.dir, "repositories-cli.ts"), ...args], {
-    env: { ...process.env, LOOPWATCH_DATA_DIR: join(temp, "data") },
+    env: { ...process.env, HOME: temp },
   });
   return { code: result.exitCode, text: `${result.stdout}${result.stderr}`.trim() };
 }
@@ -23,6 +23,7 @@ it("prints what changed", () => {
   Bun.spawnSync(["git", "init", "--quiet", repo]);
 
   expect(run("add", repo)).toEqual({ code: 0, text: `Now following ${repo}` });
+  expect(existsSync(join(temp, ".loopwatch", "repositories.json"))).toBe(true);
   expect(run("add", repo)).toEqual({ code: 0, text: `Already following ${repo}` });
   expect(run("list")).toEqual({ code: 0, text: repo });
   expect(run("remove", repo).text).toStartWith(`Stopped following ${repo}`);

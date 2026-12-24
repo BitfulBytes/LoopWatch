@@ -48,8 +48,8 @@ bun run repos remove ~/code/my-project
 Subfolders and Git worktrees are included. A submodule or another clone inside the folder is a
 repository of its own, so add it separately. Removing a repository keeps what is already stored.
 
-The list is in `~/.loopwatch`, or in `LOOPWATCH_DATA_DIR` when that is set. Nothing is written to your
-repositories. Storing sessions is not built yet.
+The list is in `~/.loopwatch`. Nothing is written to your repositories. Storing sessions is
+not built yet.
 
 ## Try the transcript reader
 
