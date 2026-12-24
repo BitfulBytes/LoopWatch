@@ -18,7 +18,10 @@ export interface SessionSummary {
   outcome: SessionOutcome["outcome"];
   /** Such as the command that failed or, for an unknown outcome, what is known. */
   outcomeReason: string | null;
-  /** Its text or, when it has none, what was attached. Null when no prompt was captured. */
+  /**
+   * Only its text, also when something was attached. A prompt without text is named by its attachments,
+   * such as "1 image". Null when no prompt was captured.
+   */
   firstPrompt: string | null;
   /** Refused and interrupted calls do not count. */
   failedSteps: number;
