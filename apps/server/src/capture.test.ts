@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -320,6 +321,169 @@ describe("restarts", () => {
     expect(events.linesOf(file)).toHaveLength(count);
     expect(prompts()).toEqual(uuids);
   }, 20_000);
+});
+
+describe("a session that continues another one", () => {
+  const NEXT = "session-2";
+  const nextFile = () => join(root, "folder", `${NEXT}.jsonl`);
+  const at = (record: object, second: number) => ({
+    ...record,
+    timestamp: new Date(Date.UTC(2026, 0, 2, 3, 4, second)).toISOString(),
+  });
+  const shared = () => [
+    at(prompt("a"), 1),
+    at(call("b"), 2),
+    at(result("c", "b", "found"), 3),
+    at(prompt("d"), 4),
+  ];
+  /** Without interruptions, which are inferred because these lines do not name the one before. */
+  const outline = (session: string) =>
+    stored(session)
+      .toSorted((a, b) => a.sequence - b.sequence)
+      .filter(({ type }) =>
+        ["session.started", "session.forked", "prompt.submitted"].includes(type),
+      )
+      .map(
+        ({ type, id, copiedByFork }) =>
+          `${type} ${id.split(":")[1]}${copiedByFork ? " (copied)" : ""}`,
+      );
+  const original = ["session.started a", "prompt.submitted a", "prompt.submitted d"];
+  const continued = [
+    "session.started a (copied)",
+    "prompt.submitted a (copied)",
+    "prompt.submitted d (copied)",
+    "session.forked n",
+    "prompt.submitted n",
+  ];
+  const parents = (session: string) =>
+    stored(session).flatMap((event) =>
+      event.type === "session.forked" ? [event.payload.parentSessionId] : [],
+    );
+
+  function expectLinked() {
+    expect(outline(SESSION)).toEqual(original);
+    expect(outline(NEXT)).toEqual(continued);
+    expect(parents(NEXT)).toEqual([SESSION]);
+    const calls = stored(NEXT).filter(({ callId }) => callId !== null);
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every(({ copiedByFork }) => copiedByFork)).toBe(true);
+  }
+
+  it.each([
+    [SESSION, NEXT],
+    [NEXT, SESSION],
+  ])("is linked to it, whichever is read first (%s)", async (first) => {
+    const files = [
+      [SESSION, shared()],
+      [NEXT, [...shared(), at(prompt("n"), 9)]],
+    ] as const;
+    const writeFiles = (match: boolean) => {
+      for (const [session, records] of files) {
+        if ((session === first) === match) {
+          write([...records], join(root, "folder", `${session}.jsonl`));
+        }
+      }
+    };
+    writeFiles(true);
+    await start();
+    await restart(() => writeFiles(false));
+    expectLinked();
+
+    const before = [stored(SESSION), stored(NEXT)];
+    expect(remapTranscripts(events, data).failed).toEqual([]);
+    const byId = (list: AgentEvent[]) => list.toSorted((a, b) => a.id.localeCompare(b.id));
+    expect([stored(SESSION), stored(NEXT)].map(byId)).toEqual(before.map(byId));
+  });
+
+  it("is linked while both are being written, line by line", async () => {
+    write(shared());
+    await start();
+    let notified = 0;
+    sessions.subscribe(NEXT, () => notified++);
+    for (const record of [...shared(), at(prompt("n"), 9)]) {
+      write([record], nextFile());
+      await until(() => events.transcript(nextFile())?.nextOffset === Bun.file(nextFile()).size);
+    }
+    expectLinked();
+    expect(notified).toBeGreaterThan(0);
+
+    // The old one can go on. What says that it was continued can come late.
+    write([{ type: "continued-in", sessionId: SESSION, continuedInSessionId: NEXT }]);
+    write([at(prompt("e"), 12)]);
+    await until(() => prompts().includes("e"));
+    expect(outline(SESSION)).toEqual([...original, "prompt.submitted e"]);
+    expect(outline(NEXT)).toEqual(continued);
+  });
+
+  it("gets the right direction when the original's own work is stored last", async () => {
+    // Until then, the two hold the same.
+    write(shared(), nextFile());
+    await start();
+    write(shared());
+    await until(() => stored(SESSION).length > 0);
+    expect(outline(SESSION).every((entry) => entry.endsWith("(copied)"))).toBe(true);
+
+    await restart(() => write([at(prompt("n"), 9)], nextFile()));
+    expectLinked();
+  });
+
+  it("stays in the list when it only repeats something that is not a prompt", async () => {
+    const reply = at({ ...line("r", { content: [] }), type: "assistant" }, 2);
+    write([at(prompt("a"), 1), reply]);
+    write([reply], nextFile());
+    await start();
+    expect(stored(NEXT)).toMatchObject([{ type: "session.started", copiedByFork: true }]);
+    const listed = sessions.listSessions().flatMap((repository) => repository.sessions);
+    expect(listed.map(({ id }) => id).toSorted()).toEqual([SESSION, NEXT]);
+  });
+
+  it("names the session that it continues directly, in a chain", async () => {
+    write(shared());
+    const second = [...shared(), at(prompt("n"), 9)];
+    write(second, nextFile());
+    write([...second, at(prompt("o"), 12)], join(root, "folder", "session-3.jsonl"));
+    await start();
+    expectLinked();
+    expect(parents("session-3")).toEqual([NEXT]);
+    expect(outline("session-3").filter((entry) => !entry.endsWith("(copied)"))).toEqual([
+      "session.forked o",
+      "prompt.submitted o",
+    ]);
+  });
+
+  it("does not repeat a subagent that it only links to, or the part from before", async () => {
+    const folder = (session: string) => join(root, "folder", session, "subagents");
+    const agent = (session: string, id: string) => join(folder(session), `agent-${id}.jsonl`);
+    write(shared());
+    write([at(call("s"), 2)], agent(SESSION, "linked"));
+    write([at(call("t"), 2)], agent(SESSION, "moved"));
+    write([...shared(), at(prompt("n"), 9)], nextFile());
+    write([at(call("t"), 2), at(result("u", "t", "done"), 10)], agent(NEXT, "moved"));
+    symlinkSync(agent(SESSION, "linked"), agent(NEXT, "linked"));
+    await start();
+
+    const own = (session: string) =>
+      stored(session).flatMap(({ subagent, copiedByFork, type }) =>
+        subagent && !copiedByFork ? [`${subagent.id} ${type}`] : [],
+      );
+    expect(own(SESSION).toSorted()).toEqual([
+      "linked tool.call.started",
+      "moved tool.call.started",
+    ]);
+    expect(own(NEXT)).toEqual(["moved tool.call.completed"]);
+  });
+
+  it("leaves both as they are when the comparison cannot be stored", async () => {
+    write(shared());
+    await start();
+    spyOn(events, "replaceEvents").mockImplementation(() => {
+      throw new Error("Invalid event");
+    });
+    write([...shared(), at(prompt("n"), 9)], nextFile());
+    await until(() => prompts(NEXT).length === 3);
+    expect(outline(SESSION)).toEqual(original);
+    expect(logged).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("which sessions are stored", () => {

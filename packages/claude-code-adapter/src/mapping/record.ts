@@ -87,12 +87,12 @@ export function messageContent(record: TranscriptRecord): unknown {
   return asObject(record.data.message)?.content;
 }
 
-/** The blocks of one type in a message, such as `tool_use`. */
-export function contentBlocks(record: TranscriptRecord, type: string): JsonObject[] {
+/** The blocks of the given types in a message, such as `tool_use`, in their own order. */
+export function contentBlocks(record: TranscriptRecord, ...types: string[]): JsonObject[] {
   const content = messageContent(record);
   if (!Array.isArray(content)) return [];
   return content.flatMap((item) => {
     const block = asObject(item);
-    return block?.type === type ? [block] : [];
+    return block !== null && types.includes(asString(block.type) ?? "") ? [block] : [];
   });
 }

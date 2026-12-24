@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
-import { createTranscriptMapper } from "./map-transcript.ts";
+import { createTranscriptMapper, type TranscriptContext } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
 import {
   attachment,
@@ -21,10 +21,15 @@ import {
 } from "./sample-lines.ts";
 
 /** Maps a whole transcript and checks every event against the schema. */
-function map(records: (JsonObject | string)[], file = FILE): AgentEvent[] {
+function map(
+  records: (JsonObject | string)[],
+  file = FILE,
+  more: Partial<TranscriptContext> = {},
+): AgentEvent[] {
   const mapLine = createTranscriptMapper(file, {
     repositoryPath: "/work/demo",
     launchedByCallId: file === FILE ? null : "call-1",
+    ...more,
   });
   const events = storedLines(records, file).flatMap(mapLine);
   for (const event of events) expect(agentEventSchema.parse(event)).toEqual(event);
@@ -118,6 +123,7 @@ describe("sessions", () => {
 
 describe("forks", () => {
   const forked = [
+    "session.started (copied)",
     "prompt.submitted (copied)",
     "assistant.message (copied)",
     "session.interrupted (copied)",
@@ -137,7 +143,7 @@ describe("forks", () => {
       reply("r2", "p2", "Done."),
     ]);
     expect(outline(events)).toEqual(forked);
-    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("made with --fork-session mark what they repeat", () => {
@@ -150,7 +156,7 @@ describe("forks", () => {
       reply("r2", "p2", "Done."),
     ]);
     expect(outline(events)).toEqual(forked);
-    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("made in the desktop app mark what they repeat", () => {
@@ -164,7 +170,7 @@ describe("forks", () => {
       reply("r2", "p2", "Done."),
     ]);
     expect(outline(events)).toEqual(forked);
-    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("made in the desktop app can hold their own session details between what they repeat", () => {
@@ -192,6 +198,25 @@ describe("forks", () => {
     });
   });
 
+  it("include continued sessions, whose repeated records are only known from a comparison", () => {
+    const repeatedFrom = new Map(["p1", "r1", "i1"].map((uuid) => [uuid, "session-0"]));
+    const events = map(
+      [
+        { type: "system", subtype: "compact_boundary", uuid: "b1", parentUuid: null },
+        prompt("p1", null, "Fix the clock"),
+        reply("r1", "p1", "Working on"),
+        { type: "file-history-snapshot" },
+        userMessage("i1", "r1", marker),
+        prompt("p2", "i1", "Try another way"),
+        reply("r2", "p2", "Done."),
+      ],
+      FILE,
+      { repeatedFrom },
+    ).filter(({ type }) => type !== "unmapped");
+    expect(outline(events)).toEqual(forked);
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
+  });
+
   it("are not assumed when another session's ID appears after the session's own messages", () => {
     const events = map([...conversation, prompt("p2", "r1", "Two", { sessionId: "session-0" })]);
     expect(events.some((event) => event.copiedByFork)).toBe(false);
@@ -216,7 +241,7 @@ describe("forks", () => {
       prompt("p1", null, "One", { promptId: "prompt-p2" }),
       prompt("p2", "p1", "Two"),
     ]);
-    expect(events[1]).toMatchObject({
+    expect(events[2]).toMatchObject({
       type: "session.forked",
       payload: { parentSessionId: null },
     });
@@ -669,11 +694,21 @@ describe("other lines", () => {
     ]);
   });
 
-  it("become unmapped when the progress of a tool holds the work of a subagent", () => {
+  it("give no event for progress, also when it repeats the work of a subagent", () => {
     const progress = (type: string) => ({ type: "progress", data: { type } });
-    expect(map([progress("hook_progress")])).toEqual([]);
-    expect(map([progress("agent_progress")])).toMatchObject([
-      { type: "unmapped", payload: { recordType: "agent_progress" } },
+    expect(map([progress("hook_progress"), progress("agent_progress")])).toEqual([]);
+  });
+
+  it("know the blocks of tools that run on the server", () => {
+    const content = [
+      { type: "server_tool_use", id: "srv-1", name: "web_search", input: { query: "clocks" } },
+      { type: "web_search_tool_result", tool_use_id: "srv-1", content: [] },
+    ];
+    const events = map([{ type: "assistant", message: { content } }]);
+    expect(events.map(({ type }) => type)).toEqual([
+      "session.started",
+      "tool.call.started",
+      "tool.call.completed",
     ]);
   });
 

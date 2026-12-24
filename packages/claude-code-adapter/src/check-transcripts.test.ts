@@ -132,10 +132,29 @@ describe("the transcript checker", () => {
       return checker.report().problems.map(({ problem }) => problem);
     };
     const copy = { ...shared, sessionId: "session-2" };
-    expect(checkBoth(copy)).toEqual([
-      "record that is also in another session, not marked as copied",
-    ]);
+    expect(checkBoth(copy)).toEqual(["record in two sessions, unknown which one is the copy"]);
     expect(checkBoth({ ...copy, forkedFrom: { sessionId: SESSION } })).toEqual([]);
+  });
+
+  it("knows which session repeats the other from when their own work started", () => {
+    const at = (record: JsonObject, second: number) => ({
+      ...record,
+      timestamp: `2026-01-02T03:04:${second}.000Z`,
+    });
+    const shared = [at(prompt("p1", null, "Hi"), 10), at(reply("r1", "p1", "Hello"), 20)];
+    const checkBoth = (own: JsonObject[]) => {
+      const checker = createTranscriptChecker();
+      const other = FILE.replace(SESSION, "session-2");
+      const copies = [...shared, ...own].map((record) => ({ ...record, sessionId: "session-2" }));
+      for (const [file, records] of [[FILE, shared] as const, [other, copies] as const]) {
+        checker.addSession([{ file, lines: storedLines(records, file), launchedByCallId: null }]);
+      }
+      return checker.report().problems;
+    };
+    expect(checkBoth([at(prompt("p2", "r1", "More"), 30)])).toEqual([]);
+    expect(checkBoth([])).toMatchObject([
+      { problem: "record in two sessions, unknown which one is the copy", count: 2, sessions: 1 },
+    ]);
   });
 
   it("says when sessions stopped showing anything new", () => {

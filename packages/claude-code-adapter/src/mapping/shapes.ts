@@ -8,6 +8,7 @@ import {
   type TranscriptRecord,
   textBlocks,
 } from "./record.ts";
+import { CALL_BLOCKS, SERVER_RESULT_BLOCKS } from "./reply-blocks.ts";
 
 /** Types that hold the conversation. Their own mappers decide what becomes an event. */
 const CONVERSATION = ["user", "assistant", "system", "attachment", "call-started"];
@@ -33,13 +34,16 @@ const BOOKKEEPING = [
   "tools-used",
   // Name where the session came from, and comments on artifacts.
   "derived-from",
+  // Names the session that this one continues in. See `findCopy`.
+  "continued-in",
   "artifact-autoreact-ledger",
   // Links to a published page, to the parent of a fork, and to a session's remote control.
   "frame-link",
   "fork-context-ref",
   "bridge-session",
   "artifact-comment-monitor",
-  // Repeated while a tool runs, up to 2.1.84. That of a subagent is reported. See `shapesOf`.
+  // Repeated while a tool runs, up to 2.1.84. That of a subagent only repeats calls and results that are
+  // in the subagent's own transcript as well. See docs/decisions/capture.md.
   "progress",
   // Holds only numeric codes. What they mean is not known.
   "data-flow-incomplete",
@@ -145,7 +149,7 @@ const KNOWN = {
     "file",
     "edited_text_file",
   ],
-  "reply block": ["text", "thinking", "redacted_thinking", "tool_use"],
+  "reply block": ["text", "thinking", "redacted_thinking", ...CALL_BLOCKS, ...SERVER_RESULT_BLOCKS],
   "message block": ["text", "image", "document", "tool_result"],
   "result block": ["text", "image", "tool_reference"],
   "message origin": [
@@ -210,9 +214,7 @@ export function shapesOf(record: TranscriptRecord): Shape[] {
     shapes.push({ kind, value: name, known });
   };
 
-  // This can hold work that later versions write to the subagent's own transcript.
-  const isAgentProgress = type === "progress" && asObject(data.data)?.type === "agent_progress";
-  add("record", isAgentProgress ? "agent_progress" : type);
+  add("record", type);
   if (type === "system") add("system record", data.subtype);
   if (type === "attachment") {
     const attachment = asObject(data.attachment);
@@ -222,7 +224,7 @@ export function shapesOf(record: TranscriptRecord): Shape[] {
   }
   if (type === "assistant") {
     for (const block of blocks(messageContent(record))) add("reply block", block.type);
-    for (const { name } of contentBlocks(record, "tool_use")) {
+    for (const { name } of contentBlocks(record, ...CALL_BLOCKS)) {
       // Every tool gives the same events, so a new one is never unknown.
       shapes.push({ kind: "tool", value: asString(name), known: true });
     }

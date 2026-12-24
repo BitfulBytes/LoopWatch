@@ -372,8 +372,7 @@ export function recordSession(options: SessionOptions) {
       const parentId = parent[0]?.sessionId ?? null;
       const own = (id: string) => id.replace(`${parentId}:`, `${sessionId}:`);
       for (const event of parent) {
-        // A fork gives one `session.forked` in place of the start.
-        if (event.subagent !== null || event.type === "session.started") continue;
+        if (event.subagent !== null) continue;
         events.push({
           ...event,
           id: own(event.id),

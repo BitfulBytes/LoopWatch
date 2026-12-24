@@ -23,6 +23,7 @@ erDiagram
     INTEGER byte_offset PK "where the line starts"
     TEXT received_at
     TEXT content "the line, unchanged"
+    TEXT uuid "of the record, computed from content, nullable"
   }
   full_outputs {
     TEXT file PK, FK
@@ -154,7 +155,26 @@ subagents.
   chosen one. A folder that no longer exists counts as such a repository, unless it was inside a chosen one.
 - A stored session keeps its repository when it moves elsewhere.
 
-### 11. Only hooks that changed something become events
+### 11. Sessions are compared in the database
+
+A session that continues another one repeats its records without marking them
+([capture decision](capture.md#what-the-reader-must-handle)). The mapper sees one transcript, so the server
+looks for the same `uuid` in the stored lines of other sessions, through an index on `raw_lines.uuid`.
+
+- The adapter decides which of the two is the copy. The server passes what that session repeats to the
+  mapper, which sets `copied_by_fork` and adds `session.forked`.
+- Either session can be read first, and new lines can change which one is the copy. Both are then mapped
+  again, in the same transaction as those lines. An open page gets the new events. If a session turns out
+  to be the original after all, the page shows its old `session.forked` until it is refreshed.
+- `bun run remap` compares them as well. The result only depends on stored lines.
+- When the original is not stored, nothing is marked.
+- Without a `continued-in` record, an original that stopped at the last shared record and goes on after
+  the new session did is taken for the copy. The work still counts once, but the link points the wrong way.
+
+Comparing when a page is read was the alternative. It needs no index, but every reader of events would have
+to know about it, and listing sessions would have to compare all of them.
+
+### 12. Only hooks that changed something become events
 
 This was decided in LW-61, with counts from 1,478 public sessions.
 
