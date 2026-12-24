@@ -93,6 +93,14 @@ describe("the transcript checker", () => {
     expect(problems([call, result, { ...result, uuid: "t2" }])).toEqual(["call that ended twice"]);
   });
 
+  it("accepts a result that is written before its request", () => {
+    const call = toolCall("c1", "p1", "call-1", "Bash", { command: "ls" });
+    const result = toolResult("t1", "c1", "call-1", "text");
+    const report = check([result, call]);
+    expect(report.problems).toEqual([]);
+    expect(report.events).toBe(check([call, result]).events);
+  });
+
   it("finds subagents that are not linked to a call", () => {
     expect(problems([], { launchedByCallId: null })).toEqual(["subagent without a launching call"]);
     expect(problems([], { launchedByCallId: "call-9" })).toEqual(["subagent of an unknown call"]);

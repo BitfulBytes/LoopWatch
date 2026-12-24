@@ -98,6 +98,9 @@ can be wrong. `test.completed` means only that the command reported no failure.
 - `id` is `<session>:<record>:<type>`, so reading a line twice cannot store an event twice. The record
   is its `uuid`, or `<main or subagent ID>@<byte offset>` without one. Further events of the same type
   from one record end in `.1`, `.2` and so on.
+- A tool result can be written before its request. It is stored at once, without a duration. When the
+  request arrives, the complete event takes its place, with the same `id`, a new `position`, and a
+  `sequence` after the request.
 - `position` is never reused. Clients resume from the last one they saw, so late events are not missed.
 - The timeline sorts by `occurred_at`, then `sequence`, which gives the order within one transcript.
 

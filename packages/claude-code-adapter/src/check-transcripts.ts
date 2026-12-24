@@ -68,6 +68,8 @@ export function createTranscriptChecker() {
     const eventIds = new Set<string>();
     const open = new Map<string, Place>();
     const ended = new Set<string>();
+    /** Results whose request has not been seen. It can still follow. */
+    const unrequested = new Map<string, Place>();
 
     for (const line of lines) {
       totals.lines += 1;
@@ -101,13 +103,16 @@ export function createTranscriptChecker() {
         };
         for (const shape of shapesOf(record)) addShape(shape, at);
       }
-      for (const event of map(line)) checkEvent(event, at);
+      for (const event of map(line)) checkEvent(event, at, event.raw?.offset !== line.offset);
     }
     for (const at of open.values()) problem("call without a result", at);
+    for (const at of unrequested.values()) problem("result without a request", at);
 
-    function checkEvent(event: AgentEvent, at: Place) {
-      totals.events += 1;
+    /** `isLate` is for an event of an earlier line, which this one completes. */
+    function checkEvent(event: AgentEvent, at: Place, isLate: boolean) {
       if (!agentEventSchema.safeParse(event).success) problem(`invalid ${event.type}`, at);
+      if (isLate && eventIds.has(event.id)) return;
+      totals.events += 1;
       if (eventIds.has(event.id)) problem("event with an id that was used before", at);
       eventIds.add(event.id);
 
@@ -118,10 +123,11 @@ export function createTranscriptChecker() {
         problem("empty prompt", at);
       } else if (event.type === "tool.call.started") {
         requested.add(event.callId);
-        open.set(event.callId, at);
+        unrequested.delete(event.callId);
+        if (!ended.has(event.callId)) open.set(event.callId, at);
       } else if (event.type === "tool.call.completed" || event.type === "tool.call.failed") {
         if (ended.has(event.callId)) problem("call that ended twice", at);
-        else if (!open.has(event.callId)) problem("result without a request", at);
+        else if (!open.has(event.callId)) unrequested.set(event.callId, at);
         open.delete(event.callId);
         ended.add(event.callId);
       }

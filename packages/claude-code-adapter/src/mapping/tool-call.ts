@@ -179,7 +179,7 @@ function elapsed(from: number | undefined, to: number | undefined): number | nul
   return ms >= 0 ? ms : null;
 }
 
-function toolUses(record: TranscriptRecord) {
+export function toolUses(record: TranscriptRecord) {
   return contentBlocks(record, "tool_use").flatMap((block) => {
     const callId = asString(block.id);
     const tool = asString(block.name);
@@ -188,7 +188,7 @@ function toolUses(record: TranscriptRecord) {
   });
 }
 
-function toolResults(record: TranscriptRecord) {
+export function toolResults(record: TranscriptRecord) {
   // `api-request-blob` records repeat results too, so the type matters.
   if (record.type !== "user") return [];
   return contentBlocks(record, "tool_result").flatMap((block) => {
