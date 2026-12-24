@@ -67,10 +67,12 @@ function append(lines: NewLine[]) {
 
 const texts = (file = FILE) => store.linesOf(file).map(({ text }) => text);
 const timeline = (after = 0) =>
-  store.eventsOf("session-1", { after }).map(({ position, rawLine }) => [position, rawLine]);
+  store
+    .eventsOf("session-1", { after })
+    .map(({ position, event }) => [position, event.raw && store.line(event.raw)?.text]);
 
 describe("append", () => {
-  it("returns every field of an event as it was stored, with its line", () => {
+  it("returns every field of an event as it was stored", () => {
     const [line] = linesOf(["a"]) as [NewLine];
     const full: AgentEvent = {
       ...prompt(line),
@@ -92,8 +94,8 @@ describe("append", () => {
     };
     store.append({ lines: [line], events: [full, sparse] });
     expect(store.eventsOf("session-1")).toEqual([
-      { position: 1, event: full, rawLine: "a" },
-      { position: 2, event: sparse, rawLine: null },
+      { position: 1, event: full },
+      { position: 2, event: sparse },
     ]);
   });
 

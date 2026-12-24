@@ -78,3 +78,54 @@ it("lists sessions like the in-memory store", () => {
   expect(store.hasSession("old")).toBe(true);
   expect(store.hasSession("unknown")).toBe(false);
 });
+
+it("only reads the events of idle sessions again when they changed", () => {
+  const listed = () =>
+    store
+      .listSessions()
+      .flatMap(({ sessions }) => sessions.map(({ id, firstPrompt }) => [id, firstPrompt]));
+  const now = new Date().toISOString();
+  store.append([
+    samplePrompt("changed", 2),
+    samplePrompt("same", 1),
+    samplePrompt("active", 3, { occurredAt: now, receivedAt: now }),
+  ]);
+  const first = [
+    ["active", "Prompt 3"],
+    ["changed", "Prompt 2"],
+    ["same", "Prompt 1"],
+  ];
+  expect(listed()).toEqual(first);
+
+  const read = spyOn(store, "readEvents");
+  expect(listed()).toEqual(first);
+  expect(read.mock.calls.map(([id]) => id)).toEqual(["active"]);
+
+  read.mockClear();
+  store.append([samplePrompt("changed", 0)]);
+  expect(listed()).toContainEqual(["changed", "Prompt 0"]);
+  expect(read.mock.calls.map(([id]) => id)).toEqual(["active", "changed"]);
+});
+
+it("lists a session as it is after its events were mapped again by another process", () => {
+  const line = {
+    file: "/t/a.jsonl",
+    offset: 0,
+    nextOffset: 2,
+    text: "a",
+    receivedAt: "2026-01-01T12:00:00.000Z",
+  };
+  const raw = { file: line.file, offset: line.offset };
+  store.ingest({
+    lines: [line],
+    events: [samplePrompt("a", 1, { raw }), samplePrompt("a", 2, { raw })],
+  });
+  expect(store.listSessions()[0]?.sessions[0]?.firstPrompt).toBe("Prompt 1");
+
+  const other = openEventStore(folder);
+  other.replaceEvents([raw], [samplePrompt("a", 1, { raw, payload: { text: "Fixed" } })]);
+  expect(store.listSessions()[0]?.sessions[0]?.firstPrompt).toBe("Fixed");
+  other.replaceEvents([raw], []);
+  other.close();
+  expect(store.listSessions()).toEqual([]);
+});

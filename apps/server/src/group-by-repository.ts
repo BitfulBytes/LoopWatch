@@ -1,20 +1,29 @@
-import type { AgentEvent } from "@loopwatch/shared";
+import type { StoredEvent } from "./event-store.ts";
 import {
   type RepositorySessions,
   type SessionSummary,
   summarizeSession,
 } from "./session-summary.ts";
 
-/** Summarizes sessions and groups them by repository, the one with the newest session first. */
-export function groupByRepository(
-  sessions: Iterable<{ id: string; events: AgentEvent[] }>,
-): RepositorySessions[] {
+export interface ListedSession {
+  /** Root of the session's repository. */
+  path: string;
+  summary: SessionSummary;
+}
+
+/** Summarizes one session. Null when it has no events. */
+export function toListed(id: string, stored: StoredEvent[]): ListedSession | null {
+  const events = stored.map(({ event }) => event);
+  const path = events[0]?.repository.path;
+  return path === undefined ? null : { path, summary: summarizeSession(id, events) };
+}
+
+/** Groups summaries by repository, the one with the newest session first. */
+export function groupByRepository(sessions: Iterable<ListedSession>): RepositorySessions[] {
   const byRepository = new Map<string, SessionSummary[]>();
-  for (const { id, events } of sessions) {
-    const path = events[0]?.repository.path;
-    if (path === undefined) continue;
+  for (const { path, summary } of sessions) {
     const summaries = byRepository.get(path) ?? [];
-    summaries.push(summarizeSession(id, events));
+    summaries.push(summary);
     byRepository.set(path, summaries);
   }
   return [...byRepository]

@@ -1,7 +1,7 @@
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
 import { z } from "zod";
 import type { QuarantinedEvent, StoredEvent } from "./event-store.ts";
-import { groupByRepository } from "./group-by-repository.ts";
+import { groupByRepository, toListed } from "./group-by-repository.ts";
 import { SessionListeners } from "./session-listeners.ts";
 import type { SessionStore } from "./session-store.ts";
 
@@ -33,7 +33,7 @@ export class MemorySessionStore implements SessionStore {
 
   listSessions() {
     return groupByRepository(
-      [...this.#sessions].map(([id, stored]) => ({ id, events: stored.map(({ event }) => event) })),
+      [...this.#sessions].flatMap(([id, stored]) => toListed(id, stored) ?? []),
     );
   }
 

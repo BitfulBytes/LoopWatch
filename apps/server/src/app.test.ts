@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +12,25 @@ import { SqliteSessionStore } from "./sqlite-session-store.ts";
 function setup(...events: Parameters<MemorySessionStore["append"]>[0]) {
   const store = new MemorySessionStore();
   store.append(events);
+  const app = createApp(store);
+  return { store, app, api: testClient(app).api };
+}
+
+const cleanUps: (() => void)[] = [];
+afterEach(() => {
+  for (const cleanUp of cleanUps.splice(0)) cleanUp();
+});
+
+/** The same, on a database in a temporary folder, as the server runs with real sessions. */
+function setupSqlite(...stored: Parameters<typeof setup>) {
+  const folder = mkdtempSync(join(tmpdir(), "loopwatch-app-"));
+  const events = openEventStore(folder);
+  cleanUps.push(() => {
+    events.close();
+    rmSync(folder, { recursive: true, force: true });
+  });
+  const store = new SqliteSessionStore(events);
+  store.append(stored);
   const app = createApp(store);
   return { store, app, api: testClient(app).api };
 }
@@ -62,62 +81,76 @@ describe("ingesting events", () => {
   });
 });
 
-it("lists sessions by repository, newest first", async () => {
-  const other = { repository: { path: "/repos/fernlog", branch: null } };
-  const { api } = setup(
-    samplePrompt("undated", 1, { occurredAt: null }),
-    samplePrompt("old", 1),
-    samplePrompt("new", 5),
-    samplePrompt("newest", 9, other),
-  );
-  const { repositories } = await (await api.sessions.$get()).json();
+describe.each([
+  ["memory", setup],
+  ["SQLite", setupSqlite],
+])("reading from %s", (_, create) => {
+  it("lists nothing when nothing is stored", async () => {
+    const response = await create().api.sessions.$get();
 
-  expect(repositories.map(({ path, sessions }) => [path, sessions.map(({ id }) => id)])).toEqual([
-    ["/repos/fernlog", ["newest"]],
-    ["/repos/tidepool", ["new", "old", "undated"]],
-  ]);
-});
-
-describe("reading a session's events", () => {
-  const read = (api: ReturnType<typeof setup>["api"], sessionId: string, after?: string) =>
-    api.sessions[":sessionId"].events.$get({ param: { sessionId }, query: { after } });
-
-  it("returns the events after the cursor, each with its position", async () => {
-    const { api } = setup(samplePrompt("a", 1), samplePrompt("b", 1), samplePrompt("a", 2));
-
-    expect(await (await read(api, "a")).json()).toEqual({
-      events: [
-        { position: 1, event: samplePrompt("a", 1) },
-        { position: 3, event: samplePrompt("a", 2) },
-      ],
-      hasMore: false,
-    });
-    expect(await (await read(api, "a", "1")).json()).toEqual({
-      events: [{ position: 3, event: samplePrompt("a", 2) }],
-      hasMore: false,
-    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ repositories: [] });
   });
 
-  it("says when there are more", async () => {
-    const { api } = setup(...Array.from({ length: 501 }, (_, n) => samplePrompt("a", n)));
+  it("lists sessions by repository, newest first", async () => {
+    const other = { repository: { path: "/repos/fernlog", branch: null } };
+    const { api } = create(
+      samplePrompt("undated", 1, { occurredAt: null }),
+      samplePrompt("old", 1),
+      samplePrompt("new", 5),
+      samplePrompt("newest", 9, other),
+    );
+    const { repositories } = await (await api.sessions.$get()).json();
 
-    const first = await read(api, "a");
-    if (first.status !== 200) throw new Error("Expected a page");
-    const page = await first.json();
-    expect(page.events).toHaveLength(500);
-    expect(page.hasMore).toBe(true);
-
-    expect(await (await read(api, "a", "500")).json()).toMatchObject({
-      events: [{ position: 501 }],
-      hasMore: false,
-    });
+    expect(repositories.map(({ path, sessions }) => [path, sessions.map(({ id }) => id)])).toEqual([
+      ["/repos/fernlog", ["newest"]],
+      ["/repos/tidepool", ["new", "old", "undated"]],
+    ]);
   });
 
-  it("rejects an unknown session and an invalid cursor", async () => {
-    const { api } = setup(samplePrompt("a", 1));
+  describe("reading a session's events", () => {
+    const read = (api: ReturnType<typeof create>["api"], sessionId: string, after?: string) =>
+      api.sessions[":sessionId"].events.$get({ param: { sessionId }, query: { after } });
 
-    expect((await read(api, "nope")).status).toBe(404);
-    expect((await read(api, "a", "-1")).status).toBe(400);
+    it("returns the events after the cursor, each with its position", async () => {
+      const { api } = create(samplePrompt("a", 1), samplePrompt("b", 1), samplePrompt("a", 2));
+
+      expect(await (await read(api, "a")).json()).toEqual({
+        events: [
+          { position: 1, event: samplePrompt("a", 1) },
+          { position: 3, event: samplePrompt("a", 2) },
+        ],
+        hasMore: false,
+      });
+      expect(await (await read(api, "a", "1")).json()).toEqual({
+        events: [{ position: 3, event: samplePrompt("a", 2) }],
+        hasMore: false,
+      });
+    });
+
+    it("says when there are more", async () => {
+      const { api } = create(...Array.from({ length: 501 }, (_, n) => samplePrompt("a", n)));
+
+      const first = await read(api, "a");
+      if (first.status !== 200) throw new Error("Expected a page");
+      const page = await first.json();
+      expect(page.events).toHaveLength(500);
+      expect(page.hasMore).toBe(true);
+
+      expect(await (await read(api, "a", "500")).json()).toMatchObject({
+        events: [{ position: 501 }],
+        hasMore: false,
+      });
+    });
+
+    it("rejects an unknown session and an invalid cursor", async () => {
+      const { api } = create(samplePrompt("a", 1));
+
+      const unknown = await read(api, "nope");
+      expect(unknown.status).toBe(404);
+      expect(await unknown.json()).toEqual({ error: "Unknown session" });
+      expect((await read(api, "a", "-1")).status).toBe(400);
+    });
   });
 });
 
@@ -172,40 +205,32 @@ describe("streaming a session", () => {
   });
 
   it("sends exactly the missed events after a reconnect", async () => {
-    const folder = mkdtempSync(join(tmpdir(), "loopwatch-stream-"));
-    const events = openEventStore(folder);
-    try {
-      const store = new SqliteSessionStore(events);
-      const app = createApp(store);
-      const prompts = (from: number, to: number) =>
-        Array.from({ length: to - from + 1 }, (_, index) => samplePrompt("a", from + index));
-      store.append(prompts(1, 3));
+    const { app, store } = setupSqlite();
+    const prompts = (from: number, to: number) =>
+      Array.from({ length: to - from + 1 }, (_, index) => samplePrompt("a", from + index));
+    store.append(prompts(1, 3));
 
-      // The connection drops when the client has two of the three events.
-      const before = await open(app, "?after=0");
-      expect([(await before.next())?.id, (await before.next())?.id]).toEqual(["1", "2"]);
-      await before.close();
+    // The connection drops when the client has two of the three events.
+    const before = await open(app, "?after=0");
+    expect([(await before.next())?.id, (await before.next())?.id]).toEqual(["1", "2"]);
+    await before.close();
 
-      // More than one page is missed. Another session takes position 4, and event 3 is repeated.
-      store.append([samplePrompt("b", 1), ...prompts(3, 600)]);
+    // More than one page is missed. Another session takes position 4, and event 3 is repeated.
+    store.append([samplePrompt("b", 1), ...prompts(3, 600)]);
 
-      // The browser reconnects to the same URL.
-      const after = await open(app, "?after=0", "2");
-      const received = [];
-      for (let n = 3; n <= 600; n++) received.push((await after.next())?.data);
-      expect(received).toEqual([
-        { position: 3, event: samplePrompt("a", 3) },
-        ...prompts(4, 600).map((event, index) => ({ position: 5 + index, event })),
-      ]);
+    // The browser reconnects to the same URL.
+    const after = await open(app, "?after=0", "2");
+    const received = [];
+    for (let n = 3; n <= 600; n++) received.push((await after.next())?.data);
+    expect(received).toEqual([
+      { position: 3, event: samplePrompt("a", 3) },
+      ...prompts(4, 600).map((event, index) => ({ position: 5 + index, event })),
+    ]);
 
-      // Nothing was left over: the next message is the next new event.
-      store.append(prompts(601, 601));
-      expect((await after.next())?.data.event).toEqual(samplePrompt("a", 601));
-      await after.close();
-    } finally {
-      events.close();
-      rmSync(folder, { recursive: true, force: true });
-    }
+    // Nothing was left over: the next message is the next new event.
+    store.append(prompts(601, 601));
+    expect((await after.next())?.data.event).toEqual(samplePrompt("a", 601));
+    await after.close();
   });
 
   it("rejects an unknown session", async () => {
