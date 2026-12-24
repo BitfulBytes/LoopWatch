@@ -311,6 +311,14 @@ describe("a tool that runs on the server", () => {
     ]);
   });
 
+  it("leaves out an answer that only the model can read", () => {
+    const content = { type: "advisor_redacted_result", encrypted_content: "c2VjcmV0" };
+    const block = answer("advisor_tool_result", content);
+    expect(results([serverReply("a1", 0, call), serverReply("a2", 1, block)])).toMatchObject([
+      { type: "tool.call.completed", output: [{ type: "advisor_redacted_result" }] },
+    ]);
+  });
+
   it("has no duration when one record holds both", () => {
     const blocks = [{ type: "text", text: "Found it" }];
     const events = map([serverReply("a1", 0, call, answer("tool_result", blocks))]);

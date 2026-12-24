@@ -207,8 +207,10 @@ function serverResult(
   const content = asObject(block.content);
   const hasFailed =
     block.is_error === true || asString(content?.type)?.endsWith("_tool_result_error") === true;
+  // An advisor can answer the model in a form that nobody else can read.
+  const { encrypted_content: _, ...readable } = content ?? {};
   // In a list, like the output of other tools, so that its text is found.
-  const output = (content ? [content] : (block.content ?? null)) as Json;
+  const output = (content ? [readable] : (block.content ?? null)) as Json;
   const durationMs = elapsed(requested, ended);
   const payload = { output, durationMs, approvalWaitMs: null };
   return [
