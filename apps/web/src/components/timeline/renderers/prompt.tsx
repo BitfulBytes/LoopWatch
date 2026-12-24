@@ -15,9 +15,11 @@ export function PromptRow({ row }: { row: EventRow<EventOf<"prompt.submitted">> 
       tone="prompt"
       flag={isAutomatic ? "Automatic" : null}
       details={isAutomatic && <span className="font-normal">Nobody typed this</span>}
+      note={
+        attached !== null && <div className="font-normal text-muted-foreground">{attached}</div>
+      }
     >
       {payload.text}
-      {attached !== null && <div className="font-normal text-muted-foreground">{attached}</div>}
     </TimelineRow>
   );
 }

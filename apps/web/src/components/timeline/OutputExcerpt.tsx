@@ -1,20 +1,23 @@
 import { cn } from "cn";
+import { LongText } from "./LongText.tsx";
 
 const LINES_AT_EACH_END = 4;
-const MAX_LINE_LENGTH = 300;
 
-/** The start and end of an output, because either can say what went wrong. */
+/** The start and end of an output, because either can say what went wrong. The rest can be opened. */
 export function OutputExcerpt({ text }: { text: string }) {
   const lines = text.split("\n");
-  const hidden = lines.length - 2 * LINES_AT_EACH_END;
-  // Leaving out one line would not save any space.
-  if (hidden <= 1) return <Lines lines={lines} />;
   return (
-    <>
-      <Lines lines={lines.slice(0, LINES_AT_EACH_END)} />
-      <div className="text-xs/4.5 italic">{hidden} more lines</div>
-      <Lines lines={lines.slice(-LINES_AT_EACH_END)} />
-    </>
+    <LongText
+      lines={LINES_AT_EACH_END}
+      excerpt={{
+        // Not all lines, because an output can have thousands.
+        start: <Lines lines={lines.slice(0, 2 * LINES_AT_EACH_END + 2)} />,
+        end: <Lines lines={lines.slice(-LINES_AT_EACH_END)} />,
+        endLines: LINES_AT_EACH_END,
+      }}
+    >
+      <Lines lines={lines} />
+    </LongText>
   );
 }
 
@@ -27,7 +30,7 @@ function Lines({ lines }: { lines: string[] }) {
           key={index}
           className={cn("min-h-4.5", /error|fail|not exist/i.test(line) && "text-foreground")}
         >
-          {line.length > MAX_LINE_LENGTH ? `${line.slice(0, MAX_LINE_LENGTH)}…` : line}
+          {line}
         </div>
       ))}
     </div>

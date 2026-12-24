@@ -77,6 +77,7 @@ describe("scenarios", () => {
       "interrupted-session",
       "legitimate-retry",
       "hooks-and-retries",
+      "long-text",
     ]);
   });
 
