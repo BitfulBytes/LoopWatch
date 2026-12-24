@@ -1,13 +1,15 @@
 import { cn } from "cn";
 import { formatDuration } from "@/lib/format-duration.ts";
 import { formatTime, timeTicks } from "@/lib/format-time.ts";
-import { eventOf } from "./rows.ts";
+import { eventOf, type Row } from "./rows.ts";
 import { describeInput } from "./step-text.ts";
 import type { Segment } from "./summary.ts";
 
 interface RunOverviewProps {
   period: { from: number; to: number };
   segments: Segment[];
+  /** Only these have a row to go to. */
+  shown: readonly Row[];
 }
 
 /** Keeps a very short segment visible and easy to click. */
@@ -16,14 +18,16 @@ const MIN_WIDTH_PX = 5;
 const MIN_LABELLED_SHARE = 0.12;
 
 /** The whole session on one line. Each segment links to its row. */
-export function RunOverview({ period, segments }: RunOverviewProps) {
+export function RunOverview({ period, segments, shown }: RunOverviewProps) {
   const length = period.to - period.from;
   if (length === 0 || segments.length === 0) return null;
   const percent = (ms: number) => `${(ms / length) * 100}%`;
   // Calls run in parallel, so segments can overlap. Failures and waits go on top.
+  const shownRows = new Set(shown);
+  const visible = segments.filter(({ row }) => shownRows.has(row));
   const drawn = [
-    ...segments.filter(({ kind }) => kind === "step"),
-    ...segments.filter(({ kind }) => kind !== "step"),
+    ...visible.filter(({ kind }) => kind === "step"),
+    ...visible.filter(({ kind }) => kind !== "step"),
   ];
 
   return (
