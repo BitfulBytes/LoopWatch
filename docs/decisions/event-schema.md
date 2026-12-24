@@ -192,6 +192,19 @@ This was decided in LW-61, with counts from 1,478 public sessions.
 - `goal.updated` says that a goal was set, reached or not reached yet.
 - Saved memories (`memory_saved`) are left out: there were two in all sessions.
 
+### 13. What Claude Code did by itself has its own types
+
+This was decided in LW-57.
+
+- `context.compacted` covers both kinds of compaction. `removed` says whether the conversation became a
+  summary or only old tool output was taken out.
+- `model.changed` is a switch that Claude Code made. The messages withdrawn after a refusal are never
+  written to the transcript, so the timeline has none to mark. The `fallback` block in the next reply
+  repeats the switch and gives no event.
+- `agent.notice` is what Claude Code told the user. Notices that a hook ran or worked are left out, like
+  every other hook that worked.
+- `subagents.stopped` does not say which subagents, because the transcript does not.
+
 ## Left out because nothing can fill it
 
 - **`approval.required` events:** a pending approval is often not written until it is answered.

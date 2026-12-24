@@ -1,5 +1,5 @@
 import type { AgentEventOf } from "@loopwatch/shared";
-import { asObject, asString, type TranscriptRecord } from "./record.ts";
+import { asCount, asObject, asString, type TranscriptRecord } from "./record.ts";
 
 type ModelResponse = NonNullable<AgentEventOf<"assistant.message">["payload"]["modelResponse"]>;
 
@@ -30,8 +30,4 @@ function usage(value: unknown): ModelResponse["usage"] {
     cacheReadTokens: asCount(data?.cache_read_input_tokens) ?? 0,
     cacheCreationTokens: asCount(data?.cache_creation_input_tokens) ?? 0,
   };
-}
-
-function asCount(value: unknown): number | null {
-  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }

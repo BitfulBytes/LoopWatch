@@ -39,6 +39,10 @@ function SingleEventContent({ row: { event } }: { row: EventRow }) {
           <TextBlock title="Message" text={event.payload.text} prose />
         </>
       );
+    case "model.changed":
+      return <TextBlock title="Message" text={event.payload.message} prose />;
+    case "agent.notice":
+      return <TextBlock title="Notice" text={event.payload.text} prose />;
     case "goal.updated":
       return (
         <>

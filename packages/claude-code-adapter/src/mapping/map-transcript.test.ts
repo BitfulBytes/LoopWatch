@@ -212,9 +212,10 @@ describe("forks", () => {
       ],
       FILE,
       { repeatedFrom },
-    ).filter(({ type }) => type !== "unmapped");
-    expect(outline(events)).toEqual(forked);
-    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
+    );
+    // The compaction is the new session's own work, although its line comes before what is repeated.
+    expect(outline(events)).toEqual(["context.compacted", ...forked]);
+    expect(events[5]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("are not assumed when another session's ID appears after the session's own messages", () => {

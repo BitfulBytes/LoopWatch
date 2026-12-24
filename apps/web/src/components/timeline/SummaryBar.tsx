@@ -1,3 +1,4 @@
+import { formatCount } from "@/lib/format-count.ts";
 import { formatDuration } from "@/lib/format-duration.ts";
 import { plural } from "@/lib/plural.ts";
 import { RunOverview } from "./RunOverview.tsx";
@@ -52,11 +53,9 @@ function facts(summary: TimelineSummary): string[] {
     facts.push(`${plural(changedFiles, "file")} changed${lines}`);
   }
   if (tokens) {
-    facts.push(`${compact(tokens.used)} tokens, plus ${compact(tokens.readFromCache)} from cache`);
+    facts.push(
+      `${formatCount(tokens.used)} tokens, plus ${formatCount(tokens.readFromCache)} from cache`,
+    );
   }
   return facts;
-}
-
-function compact(count: number): string {
-  return new Intl.NumberFormat("en", { notation: "compact" }).format(count).toLowerCase();
 }

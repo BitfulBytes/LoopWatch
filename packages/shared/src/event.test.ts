@@ -93,6 +93,35 @@ const examples: { [T in AgentEventType]: AgentEventOf<T> } = {
     ...standalone,
     payload: { text: "Looking now.", modelResponse, error: null },
   },
+  "context.compacted": {
+    ...envelope("context.compacted", "r0"),
+    ...standalone,
+    payload: {
+      removed: "conversation",
+      trigger: "auto",
+      tokensBefore: 160_000,
+      tokensAfter: null,
+      durationMs: null,
+    },
+  },
+  "model.changed": {
+    ...envelope("model.changed", "r0"),
+    ...standalone,
+    payload: {
+      from: "model-a",
+      to: "model-b",
+      reason: "refusal",
+      refusalCategory: null,
+      onlyThisReply: false,
+      message: "Switched to Model B.",
+    },
+  },
+  "subagents.stopped": { ...envelope("subagents.stopped", "r0"), ...standalone, payload: {} },
+  "agent.notice": {
+    ...envelope("agent.notice", "r0"),
+    ...standalone,
+    payload: { level: "warning", text: "Unknown command: /tidy" },
+  },
   "tool.call.started": toolCallStarted,
   "tool.call.completed": {
     ...envelope("tool.call.completed", "r2"),

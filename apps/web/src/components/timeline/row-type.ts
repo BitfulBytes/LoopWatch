@@ -13,6 +13,8 @@ export const ROW_TYPES = [
   "Test",
   "Hook",
   "Goal",
+  "Context",
+  "Notice",
   "Collector",
   "Unmapped",
 ] as const;
@@ -32,6 +34,10 @@ const EVENT_ROW_TYPES: Partial<Record<EventType, RowType>> = {
   "hook.failed": "Hook",
   "hook.blocked": "Hook",
   "goal.updated": "Goal",
+  "context.compacted": "Context",
+  "model.changed": "Model",
+  "agent.notice": "Notice",
+  "subagents.stopped": "Notice",
   "collector.warning": "Collector",
 };
 

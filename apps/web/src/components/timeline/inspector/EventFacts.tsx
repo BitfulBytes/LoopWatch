@@ -14,6 +14,8 @@ const RESULTS = {
   interrupted: "Interrupted",
 };
 
+const TRIGGERS = { auto: "Claude Code", manual: "you" };
+
 const DECIDERS = { user: "you", policy: "a rule, mode or hook" };
 
 export function EventFacts({ row, selectedId }: { row: Row; selectedId: string }) {
@@ -89,6 +91,19 @@ function eventFacts({ event }: EventRow): Fact[] {
   if (event.type === "session.forked") {
     facts.push(["Forked from", event.payload.parentSessionId]);
   }
+  if (event.type === "context.compacted") {
+    const { trigger, tokensBefore, tokensAfter, durationMs } = event.payload;
+    facts.push(
+      ["Started by", trigger && TRIGGERS[trigger]],
+      ["Tokens before", tokensBefore?.toLocaleString("en") ?? null],
+      ["Tokens after", tokensAfter?.toLocaleString("en") ?? null],
+      ["Took", duration(durationMs)],
+    );
+  }
+  if (event.type === "model.changed") {
+    facts.push(["From", event.payload.from], ["To", event.payload.to]);
+  }
+  if (event.type === "agent.notice") facts.push(["Level", event.payload.level]);
   return facts;
 }
 

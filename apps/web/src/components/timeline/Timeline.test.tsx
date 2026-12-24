@@ -160,10 +160,64 @@ describe("fixtures", () => {
 
 describe("rows", () => {
   it("shows an event type that is not in the schema", () => {
-    const unknown = { ...event(0, "unmapped", { recordType: null }), type: "context.compacted" };
+    const unknown = { ...event(0, "unmapped", { recordType: null }), type: "from.the.future" };
     show([unknown as unknown as SessionEvent]);
     expect(texts()).toEqual([
-      "Unmapped | context.compacted | Not understoodEvent type not known to LoopWatch yet",
+      "Unmapped | from.the.future | Not understoodEvent type not known to LoopWatch yet",
+    ]);
+  });
+
+  it("says how much compacting removed, as far as that is known", () => {
+    const compacted = {
+      removed: "conversation",
+      trigger: "auto",
+      tokensBefore: 160_000,
+      tokensAfter: 9000,
+      durationMs: 42_000,
+    } as const;
+    show([
+      event(0, "context.compacted", compacted),
+      event(1, "context.compacted", { ...compacted, tokensAfter: null, durationMs: null }),
+      event(2, "context.compacted", { ...compacted, removed: "tool-output", trigger: null }),
+    ]);
+    expect(texts()).toEqual([
+      "Context | Conversation replaced by a summary | Automatic160k tokens before, 9k after\nTook 42s",
+      "Context | Conversation replaced by a summary | Automatic160k tokens before",
+      "Context | Old tool output removed | 160k tokens before, 9k after\nTook 42s",
+    ]);
+  });
+
+  it("says why the model changed, and whether it was for one reply", () => {
+    const changed = {
+      from: "model-a",
+      to: "model-b",
+      reason: "refusal",
+      refusalCategory: "example",
+      onlyThisReply: false,
+      message: "Long explanation",
+    } as const;
+    show([
+      event(0, "model.changed", changed),
+      event(1, "model.changed", { ...changed, refusalCategory: null, onlyThisReply: true }),
+      event(2, "model.changed", { ...changed, reason: "consent", message: "Needs credits" }),
+    ]);
+    expect(texts()).toEqual([
+      "Model | Switched to model-b | model-a refused the request (example)",
+      "Model | One reply came from model-b | model-a refused the request",
+      "Model | Switched to model-b | Needs credits",
+    ]);
+  });
+
+  it("shows what Claude Code told the user", () => {
+    show([
+      event(0, "agent.notice", { level: "warning", text: "Unknown command: /tidy" }),
+      event(1, "agent.notice", { level: "notice", text: "Session resumed" }),
+      event(2, "subagents.stopped", {}),
+    ]);
+    expect(texts()).toEqual([
+      "Notice | Unknown command: /tidy | Warning",
+      "Notice | Session resumed",
+      "Notice | Running subagents were stopped",
     ]);
   });
 

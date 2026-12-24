@@ -427,6 +427,28 @@ export function recordSession(options: SessionOptions) {
       return transcript(subagent).agent;
     },
 
+    /** Claude Code made room in the context window. */
+    compact(payload: AgentEventOf<"context.compacted">["payload"]) {
+      main.closeResponse();
+      events.push({ ...main.line()("context.compacted", "system"), ...standalone, payload });
+    },
+
+    /** Claude Code continued with another model. */
+    changeModel(payload: AgentEventOf<"model.changed">["payload"]) {
+      main.closeResponse();
+      events.push({ ...main.line()("model.changed", "system"), ...standalone, payload });
+    },
+
+    /** Claude Code told the user something. */
+    notice(level: string, text: string) {
+      const payload = { level, text };
+      events.push({ ...main.line()("agent.notice", "system"), ...standalone, payload });
+    },
+
+    stopSubagents() {
+      events.push({ ...main.line()("subagents.stopped", "system"), ...standalone, payload: {} });
+    },
+
     /** A line that is not valid JSON, so nothing in it is known, not even its time. */
     unreadableLine(offset: number) {
       events.push({

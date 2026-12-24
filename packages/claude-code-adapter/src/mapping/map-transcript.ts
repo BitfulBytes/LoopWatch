@@ -6,6 +6,7 @@ import {
 } from "@loopwatch/shared";
 import { createAssistantMessageMapper } from "./assistant-message.ts";
 import { createCommandMapper } from "./command.ts";
+import { createCompactionMapper } from "./compaction.ts";
 import { createEarlyResultTracker } from "./early-result.ts";
 import type { CreateEventMapper, EventDraft, EventMapper } from "./event-mapper.ts";
 import { createFileChangeMapper } from "./file-change.ts";
@@ -13,7 +14,9 @@ import { createForkTracker } from "./fork.ts";
 import { createGoalMapper } from "./goal.ts";
 import { createHookMapper } from "./hook.ts";
 import { createInterruptionMapper } from "./interruption.ts";
+import { createModelChangeMapper } from "./model-change.ts";
 import { createModelRequestMapper } from "./model-request.ts";
+import { createNoticeMapper } from "./notice.ts";
 import { createPromptMapper } from "./prompt.ts";
 import {
   asObject,
@@ -41,6 +44,9 @@ const MAPPERS: CreateEventMapper[] = [
   createHookMapper,
   createModelRequestMapper,
   createGoalMapper,
+  createCompactionMapper,
+  createModelChangeMapper,
+  createNoticeMapper,
   createUnmappedMapper,
 ];
 
