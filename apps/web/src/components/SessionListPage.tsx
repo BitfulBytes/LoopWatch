@@ -6,10 +6,10 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty.tsx";
+import { type SessionList, useSessionList } from "../use-session-list.ts";
 import { Page, PageMessage } from "./Page.tsx";
 import { UnknownCircle } from "./SessionStatusIcon.tsx";
 import { SessionTable } from "./SessionTable.tsx";
-import { type SessionList, useSessionList } from "./use-session-list.ts";
 
 export function SessionListPage() {
   return (

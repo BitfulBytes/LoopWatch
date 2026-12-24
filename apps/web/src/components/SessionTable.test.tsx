@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render, screen, within } from "@testing-library/react";
+import type { SessionSummary } from "../use-session-list.ts";
 import { SessionTable } from "./SessionTable.tsx";
-import type { SessionSummary } from "./use-session-list.ts";
 
 const failed: SessionSummary = {
   id: "failed",

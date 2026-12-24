@@ -9,13 +9,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table.tsx";
-import { formatDuration } from "./lib/format-duration.ts";
-import { formatDateAndTime, formatStart } from "./lib/format-start.ts";
+import { formatDuration } from "../lib/format-duration.ts";
+import { formatDateAndTime, formatStart } from "../lib/format-start.ts";
+import { repositoryName } from "../repository-name.ts";
+import { sessionPath } from "../routes.ts";
+import type { Repository, SessionSummary } from "../use-session-list.ts";
 import { RunStrip } from "./RunStrip.tsx";
-import { repositoryName } from "./repository-name.ts";
-import { sessionPath } from "./routes.ts";
 import { SessionStatusIcon } from "./SessionStatusIcon.tsx";
-import type { Repository, SessionSummary } from "./use-session-list.ts";
 
 const NUMBER = "px-3 py-0 text-right tabular-nums";
 const COLUMN_COUNT = 7;

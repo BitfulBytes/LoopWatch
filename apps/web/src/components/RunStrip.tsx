@@ -1,4 +1,4 @@
-import type { SessionSummary } from "./use-session-list.ts";
+import type { SessionSummary } from "../use-session-list.ts";
 
 type RunSegment = SessionSummary["segments"][number];
 

@@ -1,6 +1,6 @@
 import { cn } from "cn";
 import type { ReactNode } from "react";
-import type { SessionSummary } from "./use-session-list.ts";
+import type { SessionSummary } from "../use-session-list.ts";
 
 /** An active session shows as active whatever its outcome is so far, because that can still change. */
 export function SessionStatusIcon({ status, outcome }: Pick<SessionSummary, "status" | "outcome">) {
