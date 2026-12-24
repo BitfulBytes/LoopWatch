@@ -416,6 +416,20 @@ describe("subagents", () => {
   });
 });
 
+describe("a workflow's subagent", () => {
+  it("belongs to the session that ran the workflow, and is not a copy", () => {
+    const file = `/transcripts/-work-demo/${SESSION}/subagents/workflows/wf_1/agent-a1.jsonl`;
+    const mapLine = createTranscriptMapper(file, {
+      repositoryPath: "/work/demo",
+      launchedByCallId: null,
+    });
+    const events = storedLines([reply("s1", "s0", "Done")], file).flatMap(mapLine);
+    expect(events).toMatchObject([
+      { sessionId: SESSION, subagent: { id: "a1" }, copiedByFork: false },
+    ]);
+  });
+});
+
 describe("other lines", () => {
   it("give no event for known bookkeeping", () => {
     expect(map([{ type: "mode", mode: "normal" }, { type: "file-history-snapshot" }])).toEqual([]);

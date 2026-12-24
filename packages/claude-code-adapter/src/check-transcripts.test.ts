@@ -100,9 +100,10 @@ describe("the transcript checker", () => {
 
   it("finds lines that cannot be read, and lines of another session", () => {
     expect(problems(["{broken"])).toEqual(["unreadable-line"]);
-    expect(problems([{ ...prompt("p1", null, "Hi"), sessionId: "session-0" }])).toEqual([
-      "line from another session, not marked as copied",
-    ]);
+    // After a message of its own, so that it cannot be the start of a fork.
+    const own = prompt("p1", null, "Hi");
+    const other = { ...reply("a1", "p1", "Hello"), sessionId: "session-0" };
+    expect(problems([own, other])).toEqual(["line from another session, not marked as copied"]);
   });
 
   it("finds records that two sessions share, unless a fork marks them as copied", () => {
