@@ -159,11 +159,18 @@ describe("session view", () => {
     expect(screen.getByText(/Live updates stopped/)).toBeDefined();
   });
 
-  it("keeps an ID with special characters in one piece", async () => {
-    serve({ "/api/sessions/a%2Fb%3Fc/events?after=0": { events: stored, hasMore: false } });
-    open("/sessions/a%2Fb%3Fc");
-    await eventTypes();
-    expect(openedStream().url).toBe(`/api/sessions/a%2Fb%3Fc/stream?after=${stored.length}`);
+  it.each(["a/b?c", "%41", "100%", "a b"])("opens the session whose ID is %j", async (id) => {
+    const session = { id, firstPrompt: "Odd ID" };
+    const path = `/api/sessions/${encodeURIComponent(id)}`;
+    serve({
+      "/api/sessions": { repositories: [{ path: "/work/bookshop-api", sessions: [session] }] },
+      [`${path}/events?after=0`]: { events: stored, hasMore: false },
+    });
+    open("/");
+    fireEvent.click(await screen.findByRole("link", { name: "Odd ID" }));
+
+    await heading("Let customers filter the book list by language.");
+    expect(openedStream().url).toBe(`${path}/stream?after=${stored.length}`);
   });
 
   it("says when the session is unknown", async () => {
