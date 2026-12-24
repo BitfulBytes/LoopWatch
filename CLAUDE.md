@@ -13,10 +13,17 @@ See `README.md` for commands and layout.
   They land in `src/components/ui`, which Biome skips so they stay easy to update. Colours and text
   sizes come from the theme in `src/index.css`.
 - Import local files with their `.ts` / `.tsx` extension.
+- Put generic helpers in their own folder, such as `src/utils`, not beside the component or feature that
+  first needed them.
 - Workspaces share code through package names (`@loopwatch/shared`), not relative paths.
 - The server must only listen on loopback.
 - This repo is public. Never commit captured session content, secrets or personal paths.
 - Fill in `.github/pull_request_template.md` for every pull request, also when creating one through the
   API. Remove its comments.
+- When a pull request changes how something looks, put screenshots of the result under Evidence, and of
+  the old version when there was one. Take them with `bun run dev:fixtures`, never of real sessions.
+  Without a way to upload images, commit them on the branch, link them as
+  `https://raw.githubusercontent.com/BitfulBytes/LoopWatch/<full commit SHA>/<path>`, and delete them in
+  the next commit. The links keep working and `main` stays free of images.
 - `tools/pr-gate` runs by itself in GitHub Actions and labels pull requests as one-way or two-way doors.
   Do not run it or set its labels by hand. Its README explains the rules.
