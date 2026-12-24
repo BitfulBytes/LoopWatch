@@ -7,4 +7,5 @@ export {
 } from "./mapping/map-transcript.ts";
 export type { StoredLine } from "./mapping/record.ts";
 export { readFullOutput } from "./read-full-output.ts";
+export { readLaunchingCall } from "./read-launching-call.ts";
 export type { TranscriptLine } from "./read-lines.ts";

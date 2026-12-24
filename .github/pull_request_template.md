@@ -15,7 +15,8 @@ The automatic reviewer cannot open Linear, so it checks the code against this li
 
 ## Evidence
 
-<!-- Proof that it works: a screenshot for visual changes, otherwise the test or command output. -->
+<!-- Proof that it works: the test or command output. Visual changes also need screenshots, embedded here
+and taken with sample data. CLAUDE.md says how to add them. -->
 
 - **Before:**
 - **After:**
