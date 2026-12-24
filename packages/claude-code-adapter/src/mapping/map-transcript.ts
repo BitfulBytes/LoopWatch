@@ -5,6 +5,7 @@ import {
   eventId,
 } from "@loopwatch/shared";
 import type { CreateEventMapper, EventDraft } from "./event-mapper.ts";
+import { createFileChangeMapper } from "./file-change.ts";
 import { createForkTracker } from "./fork.ts";
 import { createInterruptionMapper } from "./interruption.ts";
 import { createPromptMapper } from "./prompt.ts";
@@ -26,6 +27,7 @@ const MAPPERS: CreateEventMapper[] = [
   createInterruptionMapper,
   createSessionMapper,
   createPromptMapper,
+  createFileChangeMapper,
   createUnmappedMapper,
 ];
 
@@ -85,7 +87,7 @@ export function createTranscriptMapper(
     const branch = asString(record?.data.gitBranch);
     const counts = new Map<AgentEventType, number>();
 
-    return drafts.map((draft, position) => {
+    return drafts.map(({ parentType, ...draft }, position) => {
       const index = counts.get(draft.type) ?? 0;
       counts.set(draft.type, index + 1);
       return {
@@ -110,7 +112,7 @@ export function createTranscriptMapper(
         copiedByFork: record?.copiedByFork ?? false,
         raw: { file: line.file, offset: line.offset },
         callId: null,
-        parentEventId: null,
+        parentEventId: parentType ? eventId(sessionId, key, parentType) : null,
         ...draft,
         // Each draft is typed by its event type, which TypeScript cannot follow through a spread.
       } as AgentEvent;

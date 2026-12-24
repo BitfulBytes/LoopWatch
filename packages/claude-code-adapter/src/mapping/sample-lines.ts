@@ -44,6 +44,34 @@ export function reply(uuid: string, parentUuid: string, text: string, more: Json
   return { ...conversation(uuid, parentUuid), type: "assistant", message, ...more };
 }
 
+/** A reply that requests one tool call. */
+export function toolCall(
+  uuid: string,
+  parentUuid: string,
+  callId: string,
+  name: string,
+  input: JsonObject,
+) {
+  const content = [{ type: "tool_use", id: callId, name, input }];
+  return reply(uuid, parentUuid, "", {
+    message: { role: "assistant", model: "some-model", content },
+  });
+}
+
+/** The result of one tool call. `toolUseResult` holds the details, which subagents do not have. */
+export function toolResult(
+  uuid: string,
+  parentUuid: string,
+  callId: string,
+  content: unknown,
+  toolUseResult?: unknown,
+  isError = false,
+) {
+  const error = isError ? { is_error: true } : {};
+  const block = { type: "tool_result", tool_use_id: callId, content, ...error };
+  return userMessage(uuid, parentUuid, [block], { toolUseResult });
+}
+
 export function attachment(uuid: string, parentUuid: string, content: JsonObject) {
   return { ...conversation(uuid, parentUuid), type: "attachment", attachment: content };
 }
