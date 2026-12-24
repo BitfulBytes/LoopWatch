@@ -1,0 +1,86 @@
+import type { AgentEventOf } from "@loopwatch/shared";
+import type { TimelineEntry } from "./session-timeline.ts";
+
+/** Everything known about one tool call, from all events that share its call ID. */
+export interface Call {
+  id: string;
+  /** Null when the request was not captured. */
+  tool: string | null;
+  isCommand: boolean;
+  /** Null when it is not a command, or its text was not captured. */
+  command: string | null;
+  isTest: boolean;
+  /** Place of its first event in the timeline. */
+  index: number;
+  /** When it was requested, which is before any wait for approval. */
+  requestedAt: number | null;
+  /** Null while there is no result. */
+  result: "completed" | AgentEventOf<"tool.call.failed">["payload"]["reason"] | null;
+  resultAt: number | null;
+  /** Place of the result in the timeline, or -1 while there is none. */
+  resultIndex: number;
+  durationMs: number | null;
+  approvalWaitMs: number | null;
+}
+
+/** The session's tool calls, in the order they first appear. */
+export function collectCalls(timeline: readonly TimelineEntry[]): Call[] {
+  const calls = new Map<string, Call>();
+  for (const [index, { event, at }] of timeline.entries()) {
+    if (event.callId === null) continue;
+    const call = calls.get(event.callId) ?? newCall(event.callId, index);
+    calls.set(event.callId, call);
+
+    if (event.type.startsWith("command.")) call.isCommand = true;
+    if (event.type.startsWith("test.")) call.isTest = true;
+
+    switch (event.type) {
+      case "tool.call.started":
+        call.tool = event.payload.tool;
+        call.requestedAt = at;
+        break;
+      case "command.started":
+        call.command = event.payload.command;
+        break;
+      case "tool.call.completed":
+      case "tool.call.failed":
+        call.result = event.type === "tool.call.completed" ? "completed" : event.payload.reason;
+        call.resultAt = at;
+        call.resultIndex = index;
+        call.durationMs = event.payload.durationMs;
+        call.approvalWaitMs = event.payload.approvalWaitMs;
+        break;
+    }
+  }
+  return [...calls.values()];
+}
+
+/**
+ * Calls that are still running in an active session, in the order they started. One from before the
+ * last prompt or interruption cannot be running, so its result was lost.
+ */
+export function runningCalls(timeline: readonly TimelineEntry[], calls: readonly Call[]): Call[] {
+  const turnStart = timeline.findLastIndex(
+    ({ event }) =>
+      event.subagent === null &&
+      (event.type === "prompt.submitted" || event.type === "session.interrupted"),
+  );
+  return calls.filter((call) => call.result === null && call.index > turnStart);
+}
+
+function newCall(id: string, index: number): Call {
+  return {
+    id,
+    tool: null,
+    isCommand: false,
+    command: null,
+    isTest: false,
+    index,
+    requestedAt: null,
+    result: null,
+    resultAt: null,
+    resultIndex: -1,
+    durationMs: null,
+    approvalWaitMs: null,
+  };
+}

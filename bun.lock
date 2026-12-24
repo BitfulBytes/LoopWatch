@@ -18,6 +18,9 @@
         "hono": "^5.0.5",
         "zod": "^4.6.7",
       },
+      "devDependencies": {
+        "@loopwatch/fixtures": "workspace:*",
+      },
     },
     "apps/web": {
       "name": "@loopwatch/web",
