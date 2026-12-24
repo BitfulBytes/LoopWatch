@@ -81,6 +81,13 @@ time to first token and retries, which we do not need now.
 - **Waiting time.** In interactive sessions, `call-started` marks when an approved call began (within
   17 ms, 17 of 17). The gap since the request is time spent waiting for the user.
 - **Subagents.** The `.meta.json` beside each subagent file names the call that launched it.
+- **Server-side tools.** Tools that run on the model's server, such as the advisor, have their request and
+  their result as blocks inside replies. There is no `user` record with the result, and no approval.
+- **Old subagent progress.** Up to 2.1.84, the parent transcript also has `progress` records of type
+  `agent_progress`. They are skipped, because they only repeat the subagent's tool calls and results. A
+  scripted 2.1.84 session had the same call IDs in the subagent's own file, which LoopWatch reads. One in
+  2.1.85 no longer had the copies. If the subagent's file is lost, as in some public samples, its work is
+  not shown (LW-62).
 - **Unknown records.** Store the raw line for every record, so history can be mapped again after a
   parser fix. Most lines are Claude Code's own bookkeeping: list those types and skip them. Only what we
   do not recognise becomes `unmapped`. That is a record type, or something inside a known record, such as
