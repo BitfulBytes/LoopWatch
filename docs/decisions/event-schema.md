@@ -114,6 +114,8 @@ After a mapper fix, events are deleted and created again from the other three ta
   be deleted. Both are copied when first read, to `full_outputs` and `transcripts.launched_by_call_id`.
 - Rebuilt events get a new `position`, so an open page receives them again. It keeps one event per `id`,
   and the latest replaces the older one.
+- `bun run remap` does this for every transcript. If a new event is invalid, that transcript keeps its
+  old events.
 - An event that the fix no longer creates, or creates under another `id`, stays on an open page until it
   is refreshed.
 
@@ -137,6 +139,17 @@ again from the beginning, and the store compares each line with the one it has a
   would hold back every event after it.
 - An event is also invalid when `raw` points to a line that is not stored, because it could not be rebuilt.
 - The same invalid event is kept once, so repeating a batch changes nothing.
+
+### 10. A session belongs to the first Git repository it is in
+
+This was decided in LW-26. The main transcript decides, from the `cwd` of its lines, for all its lines and
+subagents.
+
+- Folders outside every repository are passed over. A session can start in a folder above a chosen
+  repository, and is then stored from its start once it moves inside. Until then nothing of it is stored.
+- A session that starts in a repository that was not chosen is never stored, also when it moves to a
+  chosen one. A folder that no longer exists counts as such a repository, unless it was inside a chosen one.
+- A stored session keeps its repository when it moves elsewhere.
 
 ## Left out because nothing can fill it
 

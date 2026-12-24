@@ -36,6 +36,16 @@ export function identifyTranscript(file: string): { sessionId: string; subagentI
   return { sessionId: basename(dirname(folder)), subagentId: name.replace(/^agent-/, "") };
 }
 
+/** The folder the session was in when this line was written. Not every line says so. */
+export function workingFolder(text: string): string | null {
+  if (!text.includes('"cwd"')) return null;
+  try {
+    return asString(asObject(JSON.parse(text))?.cwd);
+  } catch {
+    return null;
+  }
+}
+
 export function asObject(value: unknown): JsonObject | null {
   return typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as JsonObject)

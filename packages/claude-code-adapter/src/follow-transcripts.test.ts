@@ -207,3 +207,20 @@ it("delivers nothing after it is stopped", async () => {
   await Bun.sleep(60);
   expect(texts()).toEqual(["one"]);
 });
+
+it("asks for the start offset again after a restart, also from inside onLines", async () => {
+  // More than one chunk, so that the restart happens in the middle of the file.
+  const long = "x".repeat(1024 * 1024);
+  await write(session, `one\n${long}\nthree\n`);
+  let restarted = false;
+  const follower = follow({
+    onLines(lines) {
+      if (restarted) return void received.push(...lines);
+      restarted = true;
+      follower.restart((file) => file === session);
+    },
+    startOffset: () => (restarted ? 4 : undefined),
+  });
+  await follower.caughtUp;
+  expect(received.map((line) => line.offset)).toEqual([4, 4 + long.length + 1]);
+});

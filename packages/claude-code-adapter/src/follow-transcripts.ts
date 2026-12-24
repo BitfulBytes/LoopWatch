@@ -26,6 +26,11 @@ export interface FollowOptions {
 export interface Follower {
   /** Resolves when the first scan has delivered everything that was already written. */
   caughtUp: Promise<void>;
+  /**
+   * Forgets how far the matching files were read, and asks `startOffset` for them again. It can be
+   * called inside `onLines`: the rest of the current file is then not delivered from the old position.
+   */
+  restart: (matches: (file: string) => boolean) => void;
   /** Stops and waits for the current batch. Do not await it inside `onLines`. */
   stop: () => Promise<void>;
 }
@@ -66,7 +71,8 @@ export function followTranscripts(options: FollowOptions): Follower {
     const handle = await open(file, "r");
     try {
       if (size < state.offset || !(await isLineStart(handle, state.offset))) state.offset = 0;
-      while (!stopped) {
+      // A restart replaces the state, and then this position no longer counts.
+      while (!stopped && files.get(file) === state) {
         const lines = await readLines(handle, file, state.offset);
         const last = lines.at(-1);
         if (!last) break;
@@ -139,6 +145,14 @@ export function followTranscripts(options: FollowOptions): Follower {
 
   return {
     caughtUp,
+    restart(matches) {
+      if (stopped) return;
+      for (const file of [...files.keys()].filter(matches)) {
+        files.delete(file);
+        changed.add(file);
+      }
+      void wake();
+    },
     async stop() {
       stopped = true;
       clearInterval(timer);
