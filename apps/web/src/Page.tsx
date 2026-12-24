@@ -1,5 +1,14 @@
 import { type ReactNode, useContext } from "react";
 import { Link } from "wouter";
+import { Badge } from "@/components/ui/badge.tsx";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb.tsx";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx";
 import { MockDataContext } from "./mock-data.ts";
 import { repositoryName } from "./repository-name.ts";
 import { SESSION_LIST_ROUTE } from "./routes.ts";
@@ -18,41 +27,58 @@ export function Page({ title, repository, children }: PageProps) {
   return (
     <div className="flex h-screen flex-col">
       <title>{`${title} · LoopWatch`}</title>
-      <header className="flex min-h-11 flex-none items-center gap-[9px] border-line border-b px-5">
-        <Link
-          href={SESSION_LIST_ROUTE}
-          className="flex min-h-[43px] items-center gap-2 font-semibold hover:text-accent"
-        >
-          <Logo />
-          LoopWatch
-        </Link>
-        <Chevron />
-        {repository !== undefined && (
-          <nav aria-label="Breadcrumb" className="flex flex-none items-center gap-[9px]">
-            <Link
-              href={SESSION_LIST_ROUTE}
-              title={repository}
-              className="text-muted hover:text-accent"
-            >
-              {repositoryName(repository)}
-            </Link>
-            <Chevron />
-          </nav>
-        )}
-        <h1 className="min-w-0 truncate font-medium">{title}</h1>
-        {mockData && <span className="ml-auto flex-none text-muted">Mock data</span>}
+      <header className="flex h-11 flex-none items-center justify-between gap-3 border-b px-5">
+        <Breadcrumb className="min-w-0">
+          <BreadcrumbList className="flex-nowrap">
+            <BreadcrumbItem>
+              <Link
+                href={SESSION_LIST_ROUTE}
+                className="flex items-center gap-2 py-3 font-semibold text-foreground hover:text-primary"
+              >
+                <Logo />
+                LoopWatch
+              </Link>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            {repository !== undefined && (
+              <>
+                <BreadcrumbItem className="flex-none">
+                  <BreadcrumbLink render={<Link href={SESSION_LIST_ROUTE} />} title={repository}>
+                    {repositoryName(repository)}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+              </>
+            )}
+            <BreadcrumbItem className="min-w-0">
+              <h1 aria-current="page" className="truncate font-medium text-foreground">
+                {title}
+              </h1>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        {mockData && <Badge variant="secondary">Mock data</Badge>}
       </header>
       <main className="min-h-0 flex-1 overflow-auto">{children}</main>
     </div>
   );
 }
 
+interface PageMessageProps {
+  title: string;
+  /** What the user can do about it. */
+  children?: ReactNode;
+}
+
 /** For a page that has nothing else to show, such as while loading. */
-export function PageMessage({ children }: { children: ReactNode }) {
+export function PageMessage({ title, children }: PageMessageProps) {
   return (
-    <p role="status" className="px-5 py-3 text-muted">
-      {children}
-    </p>
+    <Empty role="status" className="h-full">
+      <EmptyHeader>
+        <EmptyTitle>{title}</EmptyTitle>
+        {children && <EmptyDescription>{children}</EmptyDescription>}
+      </EmptyHeader>
+    </Empty>
   );
 }
 
@@ -61,29 +87,11 @@ function Logo() {
     <svg aria-hidden="true" width="18" height="18" viewBox="0 0 22 22" fill="none">
       <path
         d="M12.4 3.1A8 8 0 1 0 19 11"
-        className="stroke-accent"
+        className="stroke-primary"
         strokeWidth="3.4"
         strokeLinecap="round"
       />
-      <circle cx="17.3" cy="6.1" r="2.6" className="fill-signal" />
-    </svg>
-  );
-}
-
-function Chevron() {
-  return (
-    <svg
-      aria-hidden="true"
-      width="8"
-      height="12"
-      viewBox="0 0 8 12"
-      fill="none"
-      className="flex-none stroke-faint"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M2.5 2.5L6 6l-3.5 3.5" />
+      <circle cx="17.3" cy="6.1" r="2.6" className="fill-logo-dot" />
     </svg>
   );
 }

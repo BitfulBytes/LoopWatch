@@ -19,7 +19,7 @@ export function App() {
         </Route>
         <Route>
           <Page title="Not found">
-            <PageMessage>There is no page at this address</PageMessage>
+            <PageMessage title="There is no page at this address" />
           </Page>
         </Route>
       </Switch>

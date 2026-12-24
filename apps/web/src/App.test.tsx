@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { fixtures } from "@loopwatch/fixtures";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "./App.tsx";
 import type { StoredEvent } from "./session-stream.ts";
 
@@ -62,8 +62,8 @@ function open(path: string) {
 }
 
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
-const eventTypes = async () =>
-  (await screen.findAllByRole("listitem")).map((item) => item.textContent);
+const rows = () => within(screen.getByRole("main")).findAllByRole("listitem");
+const eventTypes = async () => (await rows()).map((item) => item.textContent);
 
 beforeEach(() => {
   FakeEventSource.opened = [];
@@ -81,7 +81,7 @@ describe("session list", () => {
     open("/");
 
     expect(await screen.findByRole("heading", { name: "bookshop-api" })).toBeDefined();
-    const links = screen.getAllByRole("listitem").map((item) => item.querySelector("a"));
+    const links = (await rows()).map((item) => item.querySelector("a"));
     expect(links.map((link) => [link?.textContent, link?.getAttribute("href")])).toEqual([
       ["clean-run", "/sessions/clean-run"],
       ["Speed up the search", "/sessions/long-pause"],
