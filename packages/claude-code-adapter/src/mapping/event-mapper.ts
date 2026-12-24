@@ -1,14 +1,17 @@
-import type { AgentEvent } from "@loopwatch/shared";
+import type { AgentEvent, AgentEventType } from "@loopwatch/shared";
 import type { TranscriptRecord } from "./record.ts";
 
 type DraftOf<E extends AgentEvent> = E extends AgentEvent
   ? Pick<E, "type" | "payload" | "actor"> &
-      Partial<Pick<E, "inferred" | "callId" | "parentEventId" | "occurredAt">>
+      Partial<Pick<E, "inferred" | "callId" | "occurredAt">> & {
+        /** For a detail of another event from the same record: the type of that event. */
+        parentType?: AgentEventType;
+      }
   : never;
 
 /**
  * What a mapper decides about an event. The rest is filled in from the line. Left out, `inferred`
- * is false, `callId` and `parentEventId` are null, and `occurredAt` is the record's own time.
+ * is false, `callId` is null, there is no parent, and `occurredAt` is the record's own time.
  */
 export type EventDraft = DraftOf<AgentEvent>;
 
