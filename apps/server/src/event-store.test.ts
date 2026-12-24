@@ -62,7 +62,7 @@ function prompt(
 }
 
 function append(lines: NewLine[]) {
-  return store.append({ lines, events: lines.map((line) => prompt(line)) });
+  return store.append({ lines, events: lines.map((line) => prompt(line)) }).stored;
 }
 
 const texts = (file = FILE) => store.linesOf(file).map(({ text }) => text);
@@ -111,12 +111,44 @@ describe("append", () => {
 
   it("stores nothing of a batch that fails", () => {
     const lines = linesOf(["a", "b"]);
-    const events = lines.map((line) => prompt(line));
-    const invalid = { ...prompt(lines[1] as NewLine), sequence: -1 };
-    expect(() => store.append({ lines, events: [...events, invalid] })).toThrow();
-    expect(() => store.append({ lines: lines.slice(0, 1), events })).toThrow("FOREIGN KEY");
+    const [a, b] = lines.map((line) => prompt(line));
+    const invalid = { ...b, sequence: -1 };
+    const fullOutputs = [{ file: "/unknown.jsonl", offset: 0, content: "x" }];
+    expect(() => store.append({ lines, events: [a, invalid], fullOutputs })).toThrow("FOREIGN KEY");
     expect(store.transcripts()).toEqual([]);
     expect(timeline()).toEqual([]);
+    expect(store.quarantined()).toEqual([]);
+  });
+
+  it("quarantines invalid events once, and stores the rest with every line", () => {
+    const lines = linesOf(["a", "b", "c"]);
+    const [a, b, c] = lines.map((line) => prompt(line));
+    const invalid = { ...b, sequence: -1 };
+    const events = [a, invalid, "not an event", c];
+    const quarantined = [
+      { index: 1, error: expect.stringContaining("sequence") },
+      { index: 2, error: expect.any(String) },
+    ];
+    expect(store.append({ lines, events })).toMatchObject({
+      stored: [{ position: 1 }, { position: 2 }],
+      duplicates: 0,
+      quarantined,
+    });
+    expect(store.append({ lines, events })).toEqual({ stored: [], duplicates: 2, quarantined });
+
+    expect(timeline().map(([, text]) => text)).toEqual(["a", "c"]);
+    expect(texts()).toEqual(["a", "b", "c"]);
+    expect(store.quarantined().map(({ content }) => JSON.parse(content))).toEqual([
+      invalid,
+      "not an event",
+    ]);
+  });
+
+  it("quarantines an event whose line is not stored", () => {
+    const [a, b] = linesOf(["a", "b"]) as [NewLine, NewLine];
+    const result = store.append({ lines: [a], events: [prompt(a), prompt(b)] });
+    expect(result.stored).toHaveLength(1);
+    expect(result.quarantined).toEqual([{ index: 1, error: expect.stringContaining("raw") }]);
   });
 
   it("rejects lines of two transcripts in one batch", () => {

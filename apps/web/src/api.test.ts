@@ -11,6 +11,7 @@ it("infers every response from the server's routes", () => {
   expectTypeOf<InferResponseType<typeof api.events.$post, 200>>().toEqualTypeOf<{
     stored: number;
     duplicates: number;
+    quarantined: { index: number; error: string }[];
   }>();
 
   expectTypeOf<InferResponseType<typeof api.sessions.$get>>().toEqualTypeOf<{
