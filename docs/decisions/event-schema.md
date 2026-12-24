@@ -99,6 +99,9 @@ can be wrong. `test.completed` means only that the command reported no failure.
 - `id` is `<session>:<record>:<type>`, so reading a line twice cannot store an event twice. The record
   is its `uuid`, or `<main or subagent ID>@<byte offset>` without one. Further events of the same type
   from one record end in `.1`, `.2` and so on.
+- A tool result can be written before its request. It is stored at once, without a duration. When the
+  request arrives, the complete event takes its place, with the same `id`, a new `position`, and a
+  `sequence` after the request.
 - `position` is never reused. Clients resume from the last one they saw, so late events are not missed.
 - The timeline sorts by `occurred_at`, then `sequence`, which gives the order within one transcript.
 
@@ -178,6 +181,26 @@ to know about it, and listing sessions would have to compare all of them.
 - **End of a background command:** its call completes as soon as it is in the background, so it only has
   `command.started`.
 - **Deleted files:** changes made by shell commands are not visible.
+
+## What prompts record
+
+A prompt has an `attachments` list that names each `image` or `document` sent with it. The content itself
+is only in the raw line. The field is left out when nothing was attached, and in events from before LW-63
+until they are mapped again.
+
+## What relayed messages record
+
+Based on 15 relays in 3 sessions of 2.1.355 (LW-58).
+
+- A session that works for a project thread gets messages that another Claude passes on. One transcript
+  line can hold that Claude's note and quotes of several people, so each becomes a `message.relayed` event
+  of its own. `actor` is who wrote it: `user`, or `assistant` for another Claude.
+- What the user writes in the thread itself is a `prompt.submitted`, without the tags around it.
+- Later relays quote old messages again. Each has an ID, and only the first one in a transcript gives an
+  event. A note has no ID and is always kept.
+- `occurredAt` is when the message reached the session, not when it was written.
+- Text that the server adds around the messages is left out. A relay without any message we recognise
+  becomes `unmapped`.
 
 ## What approvals record
 

@@ -5,6 +5,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./calls": "./src/calls.ts",
+    "./prompt": "./src/prompt.ts",
     "./timeline": "./src/timeline.ts"
   },
   "scripts": {

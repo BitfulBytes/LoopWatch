@@ -62,7 +62,7 @@ export interface QuarantinedEvent {
 }
 
 export interface Appended {
-  /** The events that were new. */
+  /** The events that were new, or that replaced an earlier version of themselves. */
   stored: StoredEvent[];
   /** How many events were stored already. */
   duplicates: number;
@@ -108,7 +108,13 @@ export function openEventStore(folder: string) {
       throw new Error("Replacement events must come from the lines being replaced");
     }
     for (const ref of refs) events.deleteOfLine(ref);
-    return mapped.flatMap((event) => events.insert(agentEventSchema.parse(event)) ?? []);
+    const stored = new Map<string, StoredEvent>();
+    for (const event of mapped) {
+      const added = events.insert(agentEventSchema.parse(event));
+      // The same event can come twice, and then the later one has taken the place of the first.
+      if (added) stored.set(event.id, added);
+    }
+    return [...stored.values()];
   });
 
   return {
@@ -322,6 +328,14 @@ function toEvent(row: EventRow): AgentEvent {
   } as AgentEvent;
 }
 
+/** The line that a stored event is from, and the event's place in the order. */
+interface EventLine {
+  file: string | null;
+  offset: number | null;
+  content: string | null;
+  sequence: number;
+}
+
 function eventQueries(db: Database) {
   const insertEvent = db.query<{ position: number }, EventRow>(`
     INSERT INTO events (
@@ -335,8 +349,8 @@ function eventQueries(db: Database) {
       $payload
     ) RETURNING position
   `);
-  const selectLineOfEvent = db.query<{ file: string | null; content: string | null }, [string]>(`
-    SELECT raw_file AS file, content
+  const selectLineOfEvent = db.query<EventLine, [string]>(`
+    SELECT raw_file AS file, raw_offset AS offset, content, sequence
     FROM events LEFT JOIN raw_lines ON file = raw_file AND byte_offset = raw_offset
     WHERE id = ?
   `);
@@ -375,11 +389,21 @@ function eventQueries(db: Database) {
    * the line behind the new one says something else. IDs can hold a byte offset, so the two need not
    * even be about the same record.
    */
-  function isOutdated(stored: { file: string | null; content: string | null }, event: AgentEvent) {
+  function isOutdated(stored: EventLine, event: AgentEvent) {
     if (stored.file === null || event.raw === null) return false;
     if (versionOf(stored.file) >= versionOf(event.raw.file)) return false;
     const line = selectContent.get(event.raw.file, event.raw.offset);
     return line !== null && line.content !== stored.content;
+  }
+
+  /**
+   * True when a later line completed the event, such as the request of a tool result that was written
+   * first. It is still about the same line, but has its place in the order after the later one. So
+   * reading the lines again never brings the incomplete event back.
+   */
+  function isCompleted(stored: EventLine, event: AgentEvent) {
+    const isSameLine = stored.file === event.raw?.file && stored.offset === event.raw?.offset;
+    return isSameLine && event.sequence > stored.sequence;
   }
 
   return {
@@ -393,11 +417,11 @@ function eventQueries(db: Database) {
       return { event };
     },
 
-    /** Stores a valid event. Returns null when it is stored already. */
+    /** Stores a valid event. Returns null when it is stored already, and this one is not newer. */
     insert(event: AgentEvent): StoredEvent | null {
       const stored = selectLineOfEvent.get(event.id);
       if (stored) {
-        if (!isOutdated(stored, event)) return null;
+        if (!isOutdated(stored, event) && !isCompleted(stored, event)) return null;
         deleteEvent.run(event.id);
       }
       const row = insertEvent.get(toRow(event));

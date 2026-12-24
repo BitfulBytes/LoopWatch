@@ -4,6 +4,7 @@ import type { EventType, Row, StepRow } from "./rows.ts";
 export const ROW_TYPES = [
   "Session",
   "Prompt",
+  "Relayed",
   "Message",
   "Tool",
   "Command",
@@ -22,6 +23,7 @@ const EVENT_ROW_TYPES: Partial<Record<EventType, RowType>> = {
   "session.forked": "Session",
   "session.interrupted": "Session",
   "prompt.submitted": "Prompt",
+  "message.relayed": "Relayed",
   "assistant.message": "Message",
   "collector.warning": "Collector",
 };
