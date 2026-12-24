@@ -289,6 +289,18 @@ export function recordSession(options: SessionOptions) {
       });
     },
 
+    /** Another agent passes on messages from a project conversation, all in one transcript line. */
+    relay(...messages: { from: "user" | "agent"; text: string }[]) {
+      main.closeResponse();
+      const event = main.line();
+      for (const [index, { from, text }] of messages.entries()) {
+        const actor = from === "user" ? "user" : "assistant";
+        const relayed = event("message.relayed", actor);
+        const id = index === 0 ? relayed.id : `${relayed.id}.${index}`;
+        events.push({ ...relayed, actor, id, ...standalone, payload: { text } });
+      }
+    },
+
     /** Repeats the parent's main transcript under this session's ID. The fork starts at the prompt. */
     forkFrom(parent: readonly AgentEvent[], text: string) {
       const parentId = parent[0]?.sessionId ?? null;

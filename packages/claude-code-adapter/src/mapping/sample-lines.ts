@@ -76,6 +76,40 @@ export function attachment(uuid: string, parentUuid: string, content: JsonObject
   return { ...conversation(uuid, parentUuid), type: "attachment", attachment: content };
 }
 
+/** The origin of a message that another Claude passed on from a project conversation. */
+export const RELAY = { kind: "task-notification", subkind: "projects-relay" };
+
+/** The text of such a message. Every part is a line that `cited` or `note` made. */
+export function relayText(...parts: string[]): string {
+  const added = "  Added by the server, not said by anybody.";
+  const body = [added, ...parts, added].join("\n");
+  return `<relay from="coordinator" session="session-9" current-time="2026-01-02">\n${body}\n</relay>`;
+}
+
+export function cited(id: string, author: "user" | "coordinator", text: string): string {
+  return `  <cited id="${id}" author="${author}" where="timeline">\n${indented(text)}\n  </cited>`;
+}
+
+export function note(text: string): string {
+  return `  <note>\n${indented(text)}\n  </note>`;
+}
+
+function indented(text: string): string {
+  return text.replace(/^/gm, " ".repeat(6));
+}
+
+/** What the user wrote in a project thread, as the session of that thread gets it. */
+export function wakeText(...messages: string[]): string {
+  const thread = `<thread ts="t1">${messages.join("")}</thread>`;
+  const project = `<project id="c1" type="project">${thread}</project>`;
+  return `<wake reason="mention" current-time="2026-01-02">\n${project}\n</wake>`;
+}
+
+export function wakeMessage(id: string, text: string, from = "human"): string {
+  const trust = from === "human" ? "principal" : "relay";
+  return `<message trigger="true" from="${from}" trust="${trust}" author-id="u1" id="${id}">${text}</message>`;
+}
+
 /** Written when Claude Code leaves a session. */
 export const costState = { type: "cost-state", sessionId: SESSION, totalCostUSD: 0.01 };
 

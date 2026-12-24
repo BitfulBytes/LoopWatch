@@ -24,7 +24,9 @@ function summarize(events: readonly AgentEvent[], options: SummaryOptions = {}) 
 }
 const summarizeFixture = (name: FixtureName) => summarize(fixtures[name]);
 
-type Overrides = Partial<Pick<AgentEvent, "inferred" | "copiedByFork"> & { callId: string }>;
+type Overrides = Partial<
+  Pick<AgentEvent, "actor" | "inferred" | "copiedByFork"> & { callId: string }
+>;
 
 let sequence = 0;
 /** An invented event, `seconds` after the start. Events are in the order they are made. */
@@ -57,7 +59,8 @@ function event<T extends AgentEventType>(
   } as AgentEvent;
 }
 
-const prompt = (seconds: number, text = "Do it") => event(seconds, "prompt.submitted", { text });
+const prompt = (seconds: number, text = "Do it") =>
+  event(seconds, "prompt.submitted", { text }, { actor: "user" });
 const reply = (seconds: number, error: string | null = null) =>
   event(seconds, "assistant.message", { text: "All done!", modelResponse: null, error });
 
@@ -259,6 +262,18 @@ describe("prompt, failed steps and waiting time", () => {
     expect(summarizeFixture("clean-run").firstPrompt).toBe(
       "Let customers filter the book list by language.",
     );
+  });
+
+  it("is named by the user's own words, also when they were relayed", () => {
+    const relayed = (seconds: number, actor: "user" | "assistant", text: string) =>
+      event(seconds, "message.relayed", { text }, { actor });
+    const note = relayed(0, "assistant", "Start with the tests.");
+    expect(summarize([note, relayed(1, "user", "Fix it")]).firstPrompt).toBe("Fix it");
+    expect(summarize([note, prompt(1, "Fix it")]).firstPrompt).toBe("Fix it");
+
+    const onlyNote = summarize([note, reply(1)]);
+    expect(onlyNote.firstPrompt).toBe("Start with the tests.");
+    expect(onlyNote.outcomeReason).toBe("No commands were run");
   });
 
   it("counts a failed test as one failed step", () => {

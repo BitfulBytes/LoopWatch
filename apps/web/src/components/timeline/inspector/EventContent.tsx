@@ -11,6 +11,8 @@ function SingleEventContent({ row: { event } }: { row: EventRow }) {
   switch (event.type) {
     case "prompt.submitted":
       return <TextBlock title="Prompt" text={event.payload.text} prose />;
+    case "message.relayed":
+      return <TextBlock title="Message" text={event.payload.text} prose />;
     case "assistant.message":
       return (
         <>

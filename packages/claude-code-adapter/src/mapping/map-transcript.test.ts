@@ -4,14 +4,20 @@ import { createTranscriptMapper } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
 import {
   attachment,
+  cited,
   costState,
   FILE,
+  note,
   prompt,
+  RELAY,
+  relayText,
   reply,
   SESSION,
   sessionDetails,
   storedLines,
   userMessage,
+  wakeMessage,
+  wakeText,
 } from "./sample-lines.ts";
 
 /** Maps a whole transcript and checks every event against the schema. */
@@ -360,6 +366,115 @@ describe("prompts", () => {
   });
 });
 
+describe("messages from a project conversation", () => {
+  const relay = (uuid: string, text: string, more: JsonObject = {}) =>
+    userMessage(uuid, null, text, { origin: RELAY, ...more });
+
+  /** Who wrote each message that was said to the agent, and what. */
+  const said = (records: JsonObject[]) =>
+    map(records).flatMap(({ type, actor, payload }) =>
+      type === "prompt.submitted" || type === "message.relayed"
+        ? [[type, actor, payload.text]]
+        : [],
+    );
+
+  it("keep the user's words apart from those of another Claude, without what was added", () => {
+    const text = relayText(
+      cited("m1", "user", "Fix the clock\n\n  - and the alarm"),
+      cited("m2", "coordinator", "Shall I start?"),
+      cited("m3", "user", "Yes"),
+      note("Keep it small."),
+    );
+    const events = map([relay("u1", text, { isMeta: true }), reply("r1", "u1", "Done.")]);
+    expect(events.map(({ id, actor, payload }) => [id, actor, payload])).toEqual([
+      [`${SESSION}:u1:session.started`, "system", {}],
+      [`${SESSION}:u1:message.relayed`, "user", { text: "Fix the clock\n\n  - and the alarm" }],
+      [`${SESSION}:u1:message.relayed.1`, "assistant", { text: "Shall I start?" }],
+      [`${SESSION}:u1:message.relayed.2`, "user", { text: "Yes" }],
+      [`${SESSION}:u1:message.relayed.3`, "assistant", { text: "Keep it small." }],
+      [`${SESSION}:r1:assistant.message`, "assistant", expect.anything()],
+    ]);
+  });
+
+  it("can arrive while the agent is working, or inside another tag", () => {
+    const queued = { type: "queued_command", commandMode: "prompt", origin: RELAY };
+    const wrapped = `<project_claude_message session="s">\n${relayText(note("Two"))}\n</project_claude_message>\n`;
+    expect(
+      said([
+        ...conversation,
+        attachment("a1", "r1", { ...queued, prompt: relayText(note("One")) }),
+        relay("u1", wrapped),
+      ]).slice(1),
+    ).toEqual([
+      ["message.relayed", "assistant", "One"],
+      ["message.relayed", "assistant", "Two"],
+    ]);
+  });
+
+  it("are shown once, however often they are quoted", () => {
+    const quote = cited("m1", "user", "Fix the clock");
+    const wake = (...messages: string[]) => wakeText(...messages);
+    expect(
+      said([
+        relay("u1", relayText(quote, note("Start."))),
+        prompt("p1", "u1", wake(wakeMessage("m1", "Fix the clock"))),
+        prompt("p2", "p1", wake(wakeMessage("m2", "And the alarm"))),
+        relay("u2", relayText(quote, cited("m2", "user", "And the alarm"), note("Go on."))),
+        relay("u3", relayText(note("Go on."))),
+      ]),
+    ).toEqual([
+      ["message.relayed", "user", "Fix the clock"],
+      ["message.relayed", "assistant", "Start."],
+      ["prompt.submitted", "user", "And the alarm"],
+      ["message.relayed", "assistant", "Go on."],
+      ["message.relayed", "assistant", "Go on."],
+    ]);
+  });
+
+  it("are prompts when the user wrote them in the thread, without the tags around them", () => {
+    const text = wakeText(
+      wakeMessage("m1", "Isn&#39;t &lt;b&gt; bold &amp;amp; big?"),
+      wakeMessage("m2", "Deployed", "agent"),
+    );
+    expect(said([prompt("p1", null, text)])).toEqual([
+      ["prompt.submitted", "user", "Isn't <b> bold &amp; big?"],
+    ]);
+  });
+
+  it("are not escaped, and quotes are taken from the copy that Claude Code keeps", () => {
+    const text = relayText(
+      cited("m1", "user", "a &lt; b"),
+      cited("m2", "user", "?"),
+      note("&lt;b&gt;"),
+    );
+    const rows = [{ id: "m2", text: "Is &lt; an entity?" }];
+    expect(said([relay("u1", text, { hearthRelayRows: rows })]).map(([, , said]) => said)).toEqual([
+      "a < b",
+      "Is &lt; an entity?",
+      "<b>",
+    ]);
+  });
+
+  it("do not make a session look interrupted", () => {
+    const events = map([
+      relay("u1", relayText(note("Start."))),
+      prompt("p1", "u1", wakeText(wakeMessage("m1", "Go"))),
+      reply("r1", "p1", "Done."),
+      relay("u2", relayText(note("Thanks."))),
+    ]);
+    expect(outline(events)).not.toContain("session.interrupted (inferred)");
+  });
+
+  it("become unmapped when they are written in a way that is not known", () => {
+    const wake = wakeText(wakeMessage("m1", "Deployed", "agent"));
+    const events = map([...conversation, relay("u1", "Hello"), prompt("p2", "r1", wake)]);
+    expect(events.flatMap(({ type, payload }) => (type === "unmapped" ? [payload] : []))).toEqual([
+      { recordType: "message origin: projects-relay without a message" },
+      { recordType: "message origin: wake without a message" },
+    ]);
+  });
+});
+
 describe("assistant messages", () => {
   const usage = {
     input_tokens: 10,
@@ -535,12 +650,6 @@ describe("other lines", () => {
     expect(map([progress("agent_progress")])).toMatchObject([
       { type: "unmapped", payload: { recordType: "agent_progress" } },
     ]);
-  });
-
-  it("become unmapped when a message was relayed from a project conversation", () => {
-    const origin = { kind: "task-notification", subkind: "projects-relay" };
-    const events = map([...conversation, userMessage("u9", "a1", "Hello", { origin })]);
-    expect(events.at(-1)?.payload).toEqual({ recordType: "message origin: projects-relay" });
   });
 
   it.each(["{ half", "[]", "null", ""])("give a warning for %j and mapping goes on", (text) => {

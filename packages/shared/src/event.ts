@@ -112,6 +112,17 @@ const anyEvent = z.discriminatedUnion("type", [
   z.strictObject({
     ...envelope,
     ...standalone,
+    /**
+     * Another agent passed this on from a conversation outside the session. The actor is who wrote it:
+     * the user, or an agent (`assistant`) that is not the one in this session.
+     */
+    type: z.literal("message.relayed"),
+    actor: z.enum(["user", "assistant"]),
+    payload: z.strictObject({ text: z.string() }),
+  }),
+  z.strictObject({
+    ...envelope,
+    ...standalone,
     type: z.literal("assistant.message"),
     payload: z.strictObject({
       text: z.string(),

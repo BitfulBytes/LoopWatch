@@ -1,6 +1,6 @@
 import type { AgentEvent } from "@loopwatch/shared";
 import { collectCalls, runningCalls } from "@loopwatch/shared/calls";
-import { ownWork, toTimeline } from "@loopwatch/shared/timeline";
+import { firstRequest, ownWork, toTimeline } from "@loopwatch/shared/timeline";
 import { readIdleAfterMs } from "./idle-after.ts";
 import { buildRunStrip, type RunSegment } from "./run-strip.ts";
 import { findOutcome, type SessionOutcome } from "./session-outcome.ts";
@@ -17,7 +17,7 @@ export interface SessionSummary {
   outcome: SessionOutcome["outcome"];
   /** Such as the command that failed or, for an unknown outcome, what is known. */
   outcomeReason: string | null;
-  /** Null when no prompt was captured. */
+  /** Also one that was relayed to the session. Null when none was captured. */
   firstPrompt: string | null;
   /** Refused and interrupted calls do not count. */
   failedSteps: number;
@@ -63,7 +63,6 @@ export function summarizeSession(
   const endedAt = timeline.at(-1)?.at ?? null;
   const active = endedAt !== null && now - endedAt < idleAfterMs;
 
-  const firstPrompt = timeline.find(({ event }) => event.type === "prompt.submitted")?.event;
   const waits = calls.flatMap((call) => call.approvalWaitMs ?? []);
 
   return {
@@ -72,7 +71,7 @@ export function summarizeSession(
     startedAt: startedAt === null ? null : new Date(startedAt).toISOString(),
     durationMs: startedAt === null || endedAt === null ? null : endedAt - startedAt,
     ...findOutcome(timeline, calls, active),
-    firstPrompt: firstPrompt?.type === "prompt.submitted" ? firstPrompt.payload.text : null,
+    firstPrompt: firstRequest(timeline)?.payload.text ?? null,
     failedSteps: calls.filter((call) => call.result === "error").length,
     waitingMs: waits.length === 0 ? null : waits.reduce((sum, wait) => sum + wait, 0),
     segments:

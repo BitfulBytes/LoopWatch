@@ -75,6 +75,9 @@ function eventFacts({ event }: EventRow): Fact[] {
     ["Received", time(event.receivedAt)],
   ];
   if (event.inferred) facts.push(["Source", "Inferred by LoopWatch"]);
+  if (event.type === "message.relayed") {
+    facts.push(["Written by", event.actor === "user" ? "you" : "another agent"]);
+  }
   if (event.type === "unmapped") facts.push(["Record type", event.payload.recordType]);
   if (event.type === "session.forked") {
     facts.push(["Forked from", event.payload.parentSessionId]);
