@@ -440,6 +440,32 @@ describe("other lines", () => {
     expect(events[0]?.id).toBe(`${SESSION}:main@0:unmapped`);
   });
 
+  it("become unmapped when something inside a known record is not known", () => {
+    const events = map([
+      { type: "system", subtype: "new" },
+      { type: "attachment", attachment: { type: "new" } },
+      { type: "assistant", message: { content: [{ type: "new" }, { type: "new" }] } },
+    ]);
+    const unmapped = events.filter(({ type }) => type === "unmapped");
+    expect(unmapped.map(({ payload }) => payload)).toEqual([
+      { recordType: "system record: new" },
+      { recordType: "attachment: new" },
+      { recordType: "reply block: new" },
+    ]);
+  });
+
+  it("become unmapped when a stop hook failed, and not when it worked", () => {
+    const hooks = { type: "system", subtype: "stop_hook_summary", hookErrors: [] };
+    expect(map([hooks])).toEqual([]);
+    expect(map([{ ...hooks, hookErrors: ["failed"] }])).toMatchObject([{ type: "unmapped" }]);
+  });
+
+  it("become unmapped when a message was relayed from a project conversation", () => {
+    const origin = { kind: "task-notification", subkind: "projects-relay" };
+    const events = map([...conversation, userMessage("u9", "a1", "Hello", { origin })]);
+    expect(events.at(-1)?.payload).toEqual({ recordType: "message origin: projects-relay" });
+  });
+
   it.each(["{ half", "[]", "null", ""])("give a warning for %j and mapping goes on", (text) => {
     const events = map([text, ...conversation]);
     expect(events[0]?.payload).toMatchObject({ code: "unreadable-line" });

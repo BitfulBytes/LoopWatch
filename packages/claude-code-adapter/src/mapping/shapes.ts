@@ -7,20 +7,95 @@ import {
   type TranscriptRecord,
   textBlocks,
 } from "./record.ts";
-import { isKnownType } from "./unmapped.ts";
+
+/** Types that hold the conversation. Their own mappers decide what becomes an event. */
+const CONVERSATION = ["user", "assistant", "system", "attachment", "call-started"];
+
+/** Claude Code's own bookkeeping, which says nothing about what happened in the session. */
+const BOOKKEEPING = [
+  // Seen in 2.1.357.
+  "agent-name",
+  "api-request",
+  "api-request-blob",
+  "api-request-route",
+  "api-request-shape",
+  "atis-latch",
+  "cost-state",
+  "custom-title",
+  "file-history-snapshot",
+  "last-prompt",
+  "mode",
+  "permission-mode",
+  "queue-operation",
+  // Names the session's working folder. Repeated about once per model request, also when it stays the same.
+  "relocated",
+  "tools-used",
+  // Name where the session came from, and comments on artifacts.
+  "derived-from",
+  "artifact-autoreact-ledger",
+  // Holds only numeric codes. What they mean is not known.
+  "data-flow-incomplete",
+  // Seen in a browser session, but its contents were not checked. Assumed to belong to the `data_flow`
+  // field that the 2.1.358 program sends with API requests.
+  "data-flow-records",
+  // Named in the 2.1.357 program, but not seen in a transcript.
+  "agent-color",
+  "agent-setting",
+  "ai-title",
+  "api-request-resumed",
+  "content-replacement",
+  "file-history-delta",
+  "pr-link",
+  "summary",
+  "tag",
+  "worktree-state",
+];
 
 /**
  * The parts of a record that decide what it means, each with the values that somebody has looked at.
  * A value is known when a mapper uses it, or when it was left out on purpose.
  */
 const KNOWN = {
-  "system record": [],
-  attachment: ["queued_command"],
+  record: [...CONVERSATION, ...BOOKKEEPING],
+  "system record": [
+    // The output of a command that Claude Code handles itself, which is left out as well.
+    "local_command",
+    // Only when the hooks ran without errors. See `shapesOf`.
+    "stop_hook_summary",
+  ],
+  attachment: [
+    "queued_command",
+    // Context and instructions for the model, or facts about the session's setup.
+    "agent_listing_delta",
+    "auto_mode",
+    "credential_org",
+    "critical_system_reminder",
+    "date",
+    "deferred_tools_delta",
+    "deferred_tools_record",
+    "environment",
+    "instructions",
+    "mcp_instructions_delta",
+    "model",
+    "prompt_snapshot",
+    "remote_session_change",
+    "session_context",
+    "silent_turn_reminder",
+    "skill_listing",
+    "total_tokens_reminder",
+  ],
   "reply block": ["text", "thinking", "redacted_thinking", "tool_use"],
   "message block": ["text", "image", "document", "tool_result"],
-  "result block": ["text", "image"],
-  "message origin": ["human"],
-  "queued message": ["prompt"],
+  "result block": ["text", "image", "tool_reference"],
+  "message origin": [
+    "human",
+    // A background task that ended, and a subagent's report, which is in its own transcript too.
+    "task-notification",
+    "peer",
+    // A reminder from Claude Code.
+    "unclassified",
+  ],
+  "queued message": ["prompt", "task-notification"],
   "message tag": [
     "system-reminder",
     "task-notification",
@@ -32,6 +107,8 @@ const KNOWN = {
     "bash-input",
     "bash-stdout",
     "bash-stderr",
+    "ide_opened_file",
+    "ide_selection",
   ],
   "call ending": ["stopped_during_run", "stopped_before_run"],
   "denial kind": ["user-rejected", "cancelled", "permission-rule"],
@@ -39,7 +116,7 @@ const KNOWN = {
   "decision source": ["config", "hook"],
 } satisfies Record<string, string[]>;
 
-export type ShapeKind = "record" | "tool" | keyof typeof KNOWN;
+export type ShapeKind = "tool" | keyof typeof KNOWN;
 
 /** One thing found in a record, such as the attachment `queued_command`. */
 export interface Shape {
@@ -52,14 +129,19 @@ export interface Shape {
 /** Everything in a record that the mappers have to understand. Holds names only, never content. */
 export function shapesOf(record: TranscriptRecord): Shape[] {
   const { data, type } = record;
-  const shapes: Shape[] = [{ kind: "record", value: type, known: isKnownType(type) }];
+  const shapes: Shape[] = [];
   const add = (kind: keyof typeof KNOWN, value: unknown) => {
     const name = asString(value);
     const known = name !== null && (KNOWN[kind] as string[]).includes(name);
     shapes.push({ kind, value: name, known });
   };
 
-  if (type === "system") add("system record", data.subtype);
+  add("record", type);
+  if (type === "system") {
+    const failed = data.preventedContinuation === true || hasItems(data.hookErrors);
+    const isFailedHook = data.subtype === "stop_hook_summary" && failed;
+    add("system record", isFailedHook ? "stop_hook_summary with errors" : data.subtype);
+  }
   if (type === "attachment") {
     const attachment = asObject(data.attachment);
     add("attachment", attachment?.type);
@@ -96,7 +178,9 @@ export function shapesOf(record: TranscriptRecord): Shape[] {
 
   function addOrigin(from: JsonObject) {
     const origin = asObject(from.origin);
-    if (origin) add("message origin", origin.kind);
+    // Sent from a project conversation. It can hold what the user asked for, so it is not known yet.
+    const isRelay = origin?.subkind === "projects-relay";
+    if (origin) add("message origin", isRelay ? "projects-relay" : origin.kind);
   }
 }
 
@@ -104,4 +188,8 @@ export function shapesOf(record: TranscriptRecord): Shape[] {
 function blocks(content: unknown): JsonObject[] {
   if (!Array.isArray(content)) return [];
   return content.map(asObject).filter((block) => block !== null);
+}
+
+function hasItems(value: unknown): boolean {
+  return Array.isArray(value) && value.length > 0;
 }
