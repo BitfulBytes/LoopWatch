@@ -111,7 +111,8 @@ function findEnding(data: JsonObject, isError: boolean): Ending {
   const isDecided = decision === "reject" || data.toolDenialByPerson === true;
   // Older versions, such as 2.1.303, write the same for a call that the user refused and one that
   // the user stopped while it was running. Both interrupt the agent.
-  if (!isDecided && (kind === "user-rejected" || kind === "cancelled")) {
+  const isStopped = kind === "user-rejected" || kind === "cancelled" || kind === "interrupted";
+  if (!isDecided && isStopped) {
     return { failure: "interrupted", approval: null, hasRun: false };
   }
   if (isDecided || kind !== undefined) {

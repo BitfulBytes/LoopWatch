@@ -242,6 +242,12 @@ describe("a call that the user stopped", () => {
       null,
       null,
     ],
+    [
+      "without saying by whom",
+      [request(0), failure(9, "No", { toolDenialKind: "interrupted" })],
+      null,
+      null,
+    ],
   ])("%s is interrupted, not refused", (_, records, durationMs, approvalWaitMs) => {
     expect(results(records)).toEqual([
       { type: "tool.call.failed", reason: "interrupted", output: "No", durationMs, approvalWaitMs },

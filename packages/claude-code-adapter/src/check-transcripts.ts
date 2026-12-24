@@ -42,6 +42,8 @@ export function createTranscriptChecker() {
   const shapes = new Map<string, Shape & Tally>();
   const problems = new Map<string, Tally>();
   const versions = new Set<string>();
+  /** Where each record was first seen, and whether that one is marked as a copy. */
+  const records = new Map<string, { session: number; copied: boolean }>();
   const totals = { sessions: 0, transcripts: 0, lines: 0, events: 0, lastNewShapeIn: 0 };
 
   function addSession(transcripts: Transcript[]): void {
@@ -79,10 +81,19 @@ export function createTranscriptChecker() {
         if (recordSession !== null && recordSession !== sessionId && !fork.copiedByFork) {
           problem("line from another session, not marked as copied", at);
         }
+        const uuid = asString(data.uuid);
+        if (uuid !== null) {
+          const first = records.get(uuid);
+          if (first === undefined) {
+            records.set(uuid, { session: totals.sessions, copied: fork.copiedByFork });
+          } else if (first.session !== totals.sessions && !first.copied && !fork.copiedByFork) {
+            problem("record that is also in another session, not marked as copied", at);
+          }
+        }
         const record = {
           data,
           type: asString(data.type),
-          uuid: asString(data.uuid),
+          uuid,
           parentUuid: null,
           subagentId,
           fullOutput: null,

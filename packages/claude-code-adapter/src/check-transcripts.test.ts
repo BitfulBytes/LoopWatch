@@ -95,6 +95,24 @@ describe("the transcript checker", () => {
     ]);
   });
 
+  it("finds records that two sessions share, unless a fork marks them as copied", () => {
+    const shared = prompt("p1", null, "Hi");
+    const checkBoth = (copy: JsonObject) => {
+      const checker = createTranscriptChecker();
+      const other = FILE.replace(SESSION, "session-2");
+      checker.addSession([{ file: FILE, lines: storedLines([shared]), launchedByCallId: null }]);
+      checker.addSession([
+        { file: other, lines: storedLines([copy], other), launchedByCallId: null },
+      ]);
+      return checker.report().problems.map(({ problem }) => problem);
+    };
+    const copy = { ...shared, sessionId: "session-2" };
+    expect(checkBoth(copy)).toEqual([
+      "record that is also in another session, not marked as copied",
+    ]);
+    expect(checkBoth({ ...copy, forkedFrom: { sessionId: SESSION } })).toEqual([]);
+  });
+
   it("says when sessions stopped showing anything new", () => {
     const checker = createTranscriptChecker();
     const session = (records: JsonObject[]) => [

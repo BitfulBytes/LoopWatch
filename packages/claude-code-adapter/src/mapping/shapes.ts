@@ -87,6 +87,7 @@ const KNOWN = {
     "nested_memory",
     "prompt_snapshot",
     "remote_session_change",
+    "sandbox_instructions",
     "session_context",
     "silent_turn_reminder",
     "skill_listing",
@@ -125,7 +126,7 @@ const KNOWN = {
     "ide_selection",
   ],
   "call ending": ["stopped_during_run", "stopped_before_run"],
-  "denial kind": ["user-rejected", "cancelled", "permission-rule"],
+  "denial kind": ["user-rejected", "cancelled", "interrupted", "permission-rule"],
   decision: ["accept", "reject"],
   "decision source": ["config", "hook"],
 } satisfies Record<string, string[]>;
