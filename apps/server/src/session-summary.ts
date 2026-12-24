@@ -47,6 +47,12 @@ export interface SummaryOptions {
   now?: number;
 }
 
+/** When an active session becomes idle if nothing more happens, in milliseconds. Null when it is idle. */
+export function idleFrom({ status, startedAt, durationMs }: SessionSummary): number | null {
+  if (status === "idle" || startedAt === null || durationMs === null) return null;
+  return Date.parse(startedAt) + durationMs + IDLE_AFTER_MS;
+}
+
 /**
  * Works out a session's summary from its events alone, in any order, so it can always be rebuilt. The
  * result only changes with the events and, for the status and what depends on it, with the time.

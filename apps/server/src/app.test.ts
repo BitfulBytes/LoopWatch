@@ -154,33 +154,126 @@ describe.each([
   });
 });
 
-describe("streaming a session", () => {
-  /** Opens a stream, and reads one server-sent event at a time. */
-  async function open(app: ReturnType<typeof createApp>, query = "", lastEventId?: string) {
-    const response = await app.request(`/api/sessions/a/stream${query}`, {
-      headers: lastEventId === undefined ? {} : { "Last-Event-ID": lastEventId },
+/** Opens a stream, and reads one server-sent event at a time. */
+async function openStream(app: ReturnType<typeof createApp>, path: string, lastEventId?: string) {
+  const response = await app.request(path, {
+    headers: lastEventId === undefined ? {} : { "Last-Event-ID": lastEventId },
+  });
+  expect(response.headers.get("Content-Type")).toBe("text/event-stream");
+  const reader = (response.body as ReadableStream<Uint8Array>).getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  return {
+    close: () => reader.cancel(),
+    async next() {
+      while (!text.includes("\n\n")) {
+        const { done, value } = await reader.read();
+        if (done) return null;
+        text += decoder.decode(value, { stream: true });
+      }
+      const end = text.indexOf("\n\n");
+      const lines = text.slice(0, end).split("\n");
+      text = text.slice(end + 2);
+      const field = (name: string) =>
+        lines.find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2);
+      return { id: field("id"), data: JSON.parse(field("data") ?? "null") };
+    },
+  };
+}
+
+describe.each([
+  ["memory", setup],
+  ["SQLite", setupSqlite],
+])("streaming the session list from %s", (_, create) => {
+  const open = (app: ReturnType<typeof createApp>) => openStream(app, "/api/sessions/stream");
+  /** A prompt that was sent this long ago. */
+  const promptAgo = (sessionId: string, n: number, ms: number) => {
+    const at = new Date(Date.now() - ms).toISOString();
+    return samplePrompt(sessionId, n, { occurredAt: at, receivedAt: at });
+  };
+  const IDLE_AFTER_MS = 10 * 60 * 1000;
+
+  it("sends the whole list, then only new and changed sessions", async () => {
+    const { app, api, store } = create(samplePrompt("a", 2), samplePrompt("b", 1));
+    const stream = await open(app);
+    const { repositories } = await (await api.sessions.$get()).json();
+    expect((await stream.next())?.data).toEqual({ type: "all", repositories });
+
+    const next = stream.next();
+    store.append([samplePrompt("new", 3)]);
+    expect((await next)?.data).toMatchObject({
+      type: "changed",
+      sessions: [{ path: "/repos/tidepool", summary: { id: "new", firstPrompt: "Prompt 3" } }],
     });
-    expect(response.headers.get("Content-Type")).toBe("text/event-stream");
-    const reader = (response.body as ReadableStream<Uint8Array>).getReader();
-    const decoder = new TextDecoder();
-    let text = "";
-    return {
-      close: () => reader.cancel(),
-      async next() {
-        while (!text.includes("\n\n")) {
-          const { done, value } = await reader.read();
-          if (done) return null;
-          text += decoder.decode(value, { stream: true });
-        }
-        const end = text.indexOf("\n\n");
-        const lines = text.slice(0, end).split("\n");
-        text = text.slice(end + 2);
-        const field = (name: string) =>
-          lines.find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2);
-        return { id: field("id"), data: JSON.parse(field("data") ?? "null") };
-      },
-    };
-  }
+
+    store.append([samplePrompt("a", 5)]);
+    expect((await stream.next())?.data).toMatchObject({
+      type: "changed",
+      sessions: [{ summary: { id: "a", durationMs: 3000 } }],
+    });
+    await stream.close();
+  });
+
+  it("gathers what changes within a second into one message", async () => {
+    const { app, store } = create();
+    const stream = await open(app);
+    await stream.next();
+
+    const first = stream.next();
+    store.append([samplePrompt("a", 1)]);
+    await first;
+    const sentAt = performance.now();
+    store.append([samplePrompt("a", 2)]);
+    store.append([samplePrompt("b", 1)]);
+    store.append([samplePrompt("a", 4)]);
+    expect((await stream.next())?.data.sessions).toMatchObject([
+      { summary: { id: "a", durationMs: 3000 } },
+      { summary: { id: "b" } },
+    ]);
+    expect(performance.now() - sentAt).toBeGreaterThan(900);
+    await stream.close();
+  });
+
+  it("says when a session becomes idle, without a new event", async () => {
+    const { app } = create(
+      promptAgo("quiet", 1, IDLE_AFTER_MS - 300),
+      promptAgo("busy", 1, 0),
+      samplePrompt("old", 1),
+    );
+    const stream = await open(app);
+    expect((await stream.next())?.data.repositories[0].sessions).toMatchObject([
+      { id: "busy", status: "active" },
+      { id: "quiet", status: "active" },
+      { id: "old", status: "idle" },
+    ]);
+    const { data } = (await stream.next()) ?? {};
+    expect(data).toMatchObject({
+      type: "changed",
+      sessions: [{ summary: { id: "quiet", status: "idle" } }],
+    });
+    expect(data.sessions).toHaveLength(1);
+    await stream.close();
+  });
+
+  it("sends what was missed after a reconnect", async () => {
+    const { app, store } = create(samplePrompt("a", 1));
+    const before = await open(app);
+    await before.next();
+    await before.close();
+    store.append([samplePrompt("a", 2), samplePrompt("b", 3)]);
+
+    const after = await open(app);
+    expect((await after.next())?.data).toMatchObject({
+      type: "all",
+      repositories: [{ sessions: [{ id: "b" }, { id: "a", durationMs: 1000 }] }],
+    });
+    await after.close();
+  });
+});
+
+describe("streaming a session", () => {
+  const open = (app: ReturnType<typeof createApp>, query = "", lastEventId?: string) =>
+    openStream(app, `/api/sessions/a/stream${query}`, lastEventId);
 
   it("sends stored events, then new ones as they arrive", async () => {
     const { app, store } = setup(samplePrompt("a", 1), samplePrompt("a", 2));

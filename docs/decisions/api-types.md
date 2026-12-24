@@ -53,6 +53,9 @@ type to the route. The web app infers it like any other response, and parses the
 Each stored event is sent with its `position` as the SSE `id`. After a dropped connection the browser
 sends the last one back as `Last-Event-ID`, which takes priority over the cursor in the URL.
 
+The session list has no such cursor, because it is worked out and not stored. Its stream starts with the
+whole list on every connection, and then sends the sessions that changed (LW-68).
+
 ### 5. Mock data comes from the server
 
 The routes read through a store interface. An in-memory store holding fixture sessions serves the web app

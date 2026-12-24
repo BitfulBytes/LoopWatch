@@ -42,8 +42,8 @@ bun run dev:replay
 bun run replay clean-run --delay 1   # in another terminal
 ```
 
-`--delay` is in seconds. Without it, all events are sent at once. `bun run replay` lists the
-sessions. Replaying one again adds nothing, so restart the server to watch it again. A replay is
+`--delay` is in seconds. Without it, all events are sent at once. The session is moved in time so that it
+ends now, and becomes [idle](#active-and-idle-sessions) like any other. `bun run replay` lists the sessions. Replaying one again adds nothing, so restart the server to watch it again. A replay is
 refused when the server stores your own sessions.
 
 ```bash
