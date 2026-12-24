@@ -1,7 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { hookNotes } from "./hook-text.ts";
-import { OutputExcerpt } from "./OutputExcerpt.tsx";
 import type { StepRow } from "./rows.ts";
 import { stepStatus } from "./step-status.ts";
 import { TimelineRow } from "./TimelineRow.tsx";
@@ -30,21 +29,13 @@ export function StepFrame({ row, longestMs, icon, type, note, children }: StepFr
       type={type}
       tone={result === "error" ? "failed" : undefined}
       flag={flag}
-      details={
-        (lines.length > 0 || output !== null) && (
-          <>
-            {lines.map((line) => (
-              <div key={line}>{line}</div>
-            ))}
-            {output !== null && <OutputExcerpt text={output} />}
-          </>
-        )
-      }
+      details={lines.length > 0 && lines.map((line) => <div key={line}>{line}</div>)}
+      output={output}
       timing={
         hasTiming ? { waitedMs: approvalWaitMs ?? 0, ranMs: durationMs ?? 0, longestMs } : null
       }
     >
-      <span className="font-mono">{children}</span>
+      <div className="font-mono">{children}</div>
     </TimelineRow>
   );
 }
