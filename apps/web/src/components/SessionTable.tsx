@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import { memo, type ReactNode } from "react";
+import { memo, type ReactNode, useMemo } from "react";
 import { Link } from "wouter";
 import {
   Table,
@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/table.tsx";
 import { formatDuration } from "../lib/format-duration.ts";
 import { formatDateAndTime, formatStart } from "../lib/format-start.ts";
+import { useHighlightChanges } from "../lib/use-highlight-changes.ts";
 import { repositoryName } from "../repository-name.ts";
 import { sessionPath } from "../routes.ts";
 import type { Repository, SessionSummary } from "../use-session-list.ts";
@@ -24,6 +25,7 @@ export function SessionTable({ repositories }: { repositories: Repository[] }) {
   const names = repositories.map(({ path }) => repositoryName(path));
   // Nobody is asked in auto mode, so often there is nothing to show.
   const showWaited = repositories.some(({ sessions }) => sessions.some(hasWaited));
+  useHighlightChanges(useMemo(() => versionsOf(repositories), [repositories]));
 
   return (
     // The page scrolls, not the table's own container, or the sticky rows would not stick.
@@ -81,6 +83,18 @@ export function SessionTable({ repositories }: { repositories: Repository[] }) {
   );
 }
 
+/** Without the numbers, which change all the time while a session works. */
+function versionsOf(repositories: Repository[]): Map<string, string> {
+  return new Map(
+    repositories.flatMap(({ sessions }) =>
+      sessions.map(({ id, title, outcome, outcomeReason }) => [
+        id,
+        JSON.stringify([title, outcome, outcomeReason]),
+      ]),
+    ),
+  );
+}
+
 function hasWaited({ waitingMs }: SessionSummary): boolean {
   return waitingMs !== null && waitingMs > 0;
 }
@@ -103,14 +117,14 @@ const SessionRow = memo(function SessionRow({ session, showWaited }: SessionRowP
     .join("\n");
 
   return (
-    <TableRow title={tooltip} className="relative border-0 hover:bg-accent">
+    <TableRow id={id} title={tooltip} className="relative border-0 hover:bg-accent">
       <TableHead scope="row" className="h-[30px] pr-3 pl-5 text-base">
         <div className="flex items-center gap-2.5">
           <SessionStatusIcon outcome={outcome} />
           {/* Its ::after covers the row, so a click anywhere in the row opens the session. */}
           <Link
             href={sessionPath(id)}
-            className="scroll-mt-16 truncate after:absolute after:inset-0 hover:text-primary focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
+            className="scroll-mt-16 truncate after:absolute after:inset-0 transition-colors hover:text-primary focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
           >
             {title ?? id}
           </Link>

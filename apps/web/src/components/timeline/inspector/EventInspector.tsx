@@ -1,5 +1,6 @@
+import { Collapsible } from "@base-ui/react/collapsible";
 import { X } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { clearSelectedEvent, useSelectedEventId } from "@/use-selected-event.ts";
 import { eventsOf, type Row } from "../rows.ts";
@@ -9,7 +10,10 @@ import { RawEvent } from "./RawEvent.tsx";
 
 /** Everything known about the event that the address names, beside the timeline. */
 export function EventInspector({ rows }: { rows: Row[] }) {
-  const selectedId = useSelectedEventId();
+  const openId = useSelectedEventId();
+  /** Stays after closing, so that the panel keeps its content while it slides out. */
+  const [selectedId, setSelectedId] = useState(openId);
+  if (openId !== null && openId !== selectedId) setSelectedId(openId);
   const heading = useRef<HTMLHeadingElement>(null);
   const row = rows.find((candidate) => eventsOf(candidate).some(({ id }) => id === selectedId));
   const rowId = row?.id;
@@ -17,12 +21,10 @@ export function EventInspector({ rows }: { rows: Row[] }) {
   // Only when the selection changes, so that live events never move the focus or the timeline.
   // biome-ignore lint/correctness/useExhaustiveDependencies: see above.
   useEffect(() => {
-    if (rowId === undefined) return;
+    if (openId === null || rowId === undefined) return;
     heading.current?.focus({ preventScroll: true });
     document.getElementById(rowId)?.scrollIntoView({ block: "nearest" });
-  }, [selectedId, rowId === undefined]);
-
-  if (selectedId === null) return null;
+  }, [openId, rowId === undefined]);
 
   function close() {
     clearSelectedEvent();
@@ -30,28 +32,37 @@ export function EventInspector({ rows }: { rows: Row[] }) {
   }
 
   return (
-    <aside
-      aria-label="Event details"
-      className="absolute inset-y-0 right-0 flex w-full max-w-120 flex-none flex-col border-l bg-background lg:static"
-    >
-      <header className="flex flex-none items-center justify-between gap-3 border-b py-2 pr-3 pl-5">
-        <h2 ref={heading} tabIndex={-1} className="wrap-anywhere font-semibold outline-none">
-          {row ? title(row) : "Event not found"}
-        </h2>
-        <Button variant="ghost" size="icon-sm" aria-label="Close details" onClick={close}>
-          <X aria-hidden="true" />
-        </Button>
-      </header>
-      <div key={selectedId} className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto px-5 py-4">
-        {row ? (
-          <Details row={row} selectedId={selectedId} />
-        ) : (
-          <p className="wrap-anywhere text-muted-foreground">
-            This session has no event with the ID {selectedId}
-          </p>
-        )}
-      </div>
-    </aside>
+    <Collapsible.Root open={openId !== null} className="contents">
+      <Collapsible.Panel
+        render={<aside />}
+        aria-label="Event details"
+        inert={openId === null}
+        // Out of the way as soon as it closes, so that the timeline takes the space only once. Above the
+        // buttons in the timeline.
+        className="absolute inset-y-0 right-0 z-10 flex w-full max-w-120 flex-none flex-col border-l bg-background transition-transform duration-200 ease-out data-ending-style:translate-x-full data-starting-style:translate-x-full lg:data-open:static"
+      >
+        <header className="flex flex-none items-center justify-between gap-3 border-b py-2 pr-3 pl-5">
+          <h2 ref={heading} tabIndex={-1} className="wrap-anywhere font-semibold outline-none">
+            {row ? title(row) : "Event not found"}
+          </h2>
+          <Button variant="ghost" size="icon-sm" aria-label="Close details" onClick={close}>
+            <X aria-hidden="true" />
+          </Button>
+        </header>
+        <div
+          key={selectedId}
+          className="flex min-h-0 flex-1 flex-col gap-5 overflow-auto px-5 py-4"
+        >
+          {row && selectedId !== null ? (
+            <Details row={row} selectedId={selectedId} />
+          ) : (
+            <p className="wrap-anywhere text-muted-foreground">
+              This session has no event with the ID {selectedId}
+            </p>
+          )}
+        </div>
+      </Collapsible.Panel>
+    </Collapsible.Root>
   );
 }
 

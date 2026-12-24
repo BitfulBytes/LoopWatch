@@ -35,7 +35,7 @@ export function Page({ title, repository, status, children }: PageProps) {
             <BreadcrumbItem>
               <Link
                 href={SESSION_LIST_ROUTE}
-                className="flex items-center gap-2 py-3 font-semibold text-foreground hover:text-primary"
+                className="flex items-center gap-2 py-3 font-semibold text-foreground transition-colors hover:text-primary"
               >
                 <Logo />
                 LoopWatch

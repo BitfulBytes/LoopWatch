@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { type RefObject, useEffect, useState } from "react";
 import { PeriodBand } from "./PeriodBand.tsx";
 import type { Period } from "./period.ts";
@@ -12,30 +13,39 @@ interface ListPositionProps {
   scale: Period;
 }
 
+interface Position {
+  period: Period | null;
+  /** When other rows are shown. While scrolling it would lag behind. */
+  glides: boolean;
+}
+
 /** Marks when the rows started that the list shows now. Only this renders again while it scrolls. */
 export function ListPosition({ list, shown, scale }: ListPositionProps) {
-  const [period, setPeriod] = useState<Period | null>(null);
+  const [{ period, glides }, setPosition] = useState<Position>({ period: null, glides: false });
 
   // Not a layout effect, because the list comes later in the page and is not there yet then.
   useEffect(() => {
     const scroller = list.current;
     if (!scroller) return;
-    const measure = () => {
+    const measure = (glides: boolean) => {
       const visible = visibleRows(scroller);
       const next = visible && startsOf(shown.slice(visible.first, visible.last + 1));
-      setPeriod((current) =>
-        current?.from === next?.from && current?.to === next?.to ? current : next,
+      setPosition((current) =>
+        current.period?.from === next?.from && current.period?.to === next?.to
+          ? current
+          : { period: next, glides },
       );
     };
-    measure();
-    scroller.addEventListener("scroll", measure, { passive: true });
+    measure(true);
+    const follow = () => measure(false);
+    scroller.addEventListener("scroll", follow, { passive: true });
     // Opening a long text or the details changes which rows fit.
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(follow);
     observer.observe(scroller);
     const rows = scroller.querySelector("ol");
     if (rows) observer.observe(rows);
     return () => {
-      scroller.removeEventListener("scroll", measure);
+      scroller.removeEventListener("scroll", follow);
       observer.disconnect();
     };
   }, [list, shown]);
@@ -45,7 +55,10 @@ export function ListPosition({ list, shown, scale }: ListPositionProps) {
       <PeriodBand
         period={period}
         scale={scale}
-        className="border-primary/40 border-x bg-primary/8"
+        className={cn(
+          "border-primary/40 border-x bg-primary/8",
+          glides && "transition-[left,width]",
+        )}
       />
     )
   );

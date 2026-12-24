@@ -2,6 +2,7 @@ import { ownWork } from "@loopwatch/shared/timeline";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { PageMessage } from "@/components/Page.tsx";
+import { useHighlightChanges } from "@/lib/use-highlight-changes.ts";
 import type { StoredEvent } from "@/session-stream.ts";
 import { FilterBar } from "./FilterBar.tsx";
 import { filterRows, NO_FILTER } from "./filter.ts";
@@ -21,7 +22,7 @@ import { visibleRows } from "./visible-rows.ts";
  * left its parent.
  */
 export function Timeline({ events }: { events: StoredEvent[] }) {
-  const { allRows, rows, session, gaps, longestMs } = useMemo(() => {
+  const { allRows, rows, versions, session, gaps, longestMs } = useMemo(() => {
     const allRows = buildRows(events);
     // Not from the events, so that a call the parent started is left out with its result.
     const rows = ownWork(allRows);
@@ -30,8 +31,11 @@ export function Timeline({ events }: { events: StoredEvent[] }) {
     );
     // Not `Math.max(...durations)`, which fails on very long lists.
     const longestMs = durations.reduce((longest, ms) => Math.max(longest, ms), 0);
-    return { allRows, rows, session: summarize(rows), gaps: findGaps(rows), longestMs };
+    // A row changes when it gets another event, such as the result of a tool call.
+    const versions = new Map(rows.map((row) => [row.id, eventsOf(row).length]));
+    return { allRows, rows, versions, session: summarize(rows), gaps: findGaps(rows), longestMs };
   }, [events]);
+  useHighlightChanges(versions);
   // A name is recorded without the version and branch that the summary shows.
   const lastRow = rows.findLast((row) => row.kind === "step" || row.event.type !== "session.named");
   // By time, because an older event can arrive last.
@@ -82,7 +86,8 @@ export function Timeline({ events }: { events: StoredEvent[] }) {
           <FilterBar filter={filter} counts={counts} onChange={setFilter} />
         </>
       )}
-      <div className="relative flex min-h-0 flex-1">
+      {/* Clipped, because the details slide in from outside it. */}
+      <div className="relative flex min-h-0 flex-1 overflow-clip">
         <div ref={list} className="min-w-0 flex-1 overflow-auto">
           {rows.length > 0 && shown.length === 0 ? (
             <PageMessage
