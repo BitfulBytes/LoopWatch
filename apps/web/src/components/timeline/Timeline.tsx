@@ -20,9 +20,11 @@ export function Timeline({ events }: { events: StoredEvent[] }) {
     const longestMs = durations.reduce((longest, ms) => Math.max(longest, ms), 0);
     return { rows, summary: summarize(rows), longestMs };
   }, [events]);
+  const lastRow = rows.at(-1);
+  // By time, because an older event can arrive last.
+  const latest = lastRow?.kind === "step" ? lastRow.events.at(-1) : lastRow?.event;
   const [filter, setFilter] = useState(NO_FILTER);
   const { shown, counts } = useMemo(() => filterRows(rows, filter), [rows, filter]);
-  const latest = events.at(-1)?.event;
 
   return (
     <>

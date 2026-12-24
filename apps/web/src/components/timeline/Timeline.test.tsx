@@ -234,6 +234,15 @@ describe("summary", () => {
     expect(rows()).toHaveLength(3);
   });
 
+  it("takes the branch from the latest event by time, not the last to arrive", () => {
+    const on = (branch: string, seconds: number) => {
+      const prompt = event(seconds, "prompt.submitted", { text: branch });
+      return { ...prompt, repository: { ...prompt.repository, branch } };
+    };
+    show([on("new-branch", 2), on("old-branch", 1)]);
+    expect(screen.getByText("Claude Code on new-branch")).toBeDefined();
+  });
+
   it("shows nothing for a session without events", () => {
     show([]);
     expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
