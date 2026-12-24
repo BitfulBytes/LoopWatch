@@ -111,7 +111,8 @@ function findEnding(data: JsonObject, isError: boolean): Ending {
   const isDecided = decision === "reject" || data.toolDenialByPerson === true;
   // Older versions, such as 2.1.303, write the same for a call that the user refused and one that
   // the user stopped while it was running. Both interrupt the agent.
-  if (!isDecided && (kind === "user-rejected" || kind === "cancelled")) {
+  const isStopped = kind === "user-rejected" || kind === "cancelled" || kind === "interrupted";
+  if (!isDecided && isStopped) {
     return { failure: "interrupted", approval: null, hasRun: false };
   }
   if (isDecided || kind !== undefined) {
@@ -125,7 +126,11 @@ function findEnding(data: JsonObject, isError: boolean): Ending {
 function findDecidedBy(data: JsonObject): DecidedBy {
   if (data.toolDenialByPerson === true) return "user";
   const source = asString(asObject(data.permissionDecision)?.source);
-  if (source === null) return data.toolDenialKind === "permission-rule" ? "policy" : null;
+  if (source === null) {
+    const kind = asString(data.toolDenialKind);
+    // In auto mode a classifier decides. It also refuses when it cannot be reached or understood.
+    return kind === "permission-rule" || kind?.startsWith("automode-") ? "policy" : null;
+  }
   if (source.startsWith("user_")) return "user";
   return source === "config" || source === "hook" ? "policy" : null;
 }

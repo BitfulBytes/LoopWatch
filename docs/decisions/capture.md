@@ -52,8 +52,9 @@ time to first token and retries, which we do not need now.
 
 ## What the reader must handle
 
-- **Files.** `~/.claude/projects/<folder>/<session>.jsonl`, plus `<session>/subagents/*.jsonl` and
-  `<session>/tool-results/`. `CLAUDE_CONFIG_DIR` moves the root.
+- **Files.** `~/.claude/projects/<folder>/<session>.jsonl`, plus `<session>/subagents/*.jsonl`,
+  `<session>/subagents/workflows/<workflow>/agent-*.jsonl` and `<session>/tool-results/`.
+  `CLAUDE_CONFIG_DIR` moves the root.
 - **Scope.** Only ingest repositories the user has chosen. Match on the `cwd` field, because the
   folder name is a lossy form of the path.
 - **Following.** Files only ever grew (890 of 890 snapshots), so keep a byte offset per file and read
@@ -74,8 +75,10 @@ time to first token and retries, which we do not need now.
   17 ms, 17 of 17). The gap since the request is time spent waiting for the user.
 - **Subagents.** The `.meta.json` beside each subagent file names the call that launched it.
 - **Unknown records.** Store the raw line for every record, so history can be mapped again after a
-  parser fix. Most lines are Claude Code's own bookkeeping: list those types and skip them. Only a type
-  we do not recognise becomes `unmapped`.
+  parser fix. Most lines are Claude Code's own bookkeeping: list those types and skip them. Only what we
+  do not recognise becomes `unmapped`. That is a record type, or something inside a known record, such as
+  a kind of attachment or a way for a call to end. `mapping/shapes.ts` lists what is known, and
+  `bun run check-transcripts` compares it with real transcripts.
 
 ## What we give up
 

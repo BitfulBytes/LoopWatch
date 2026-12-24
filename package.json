@@ -19,6 +19,7 @@
     "replay": "bun apps/server/src/replay-cli.ts",
     "repos": "bun apps/server/src/repositories-cli.ts",
     "remap": "bun apps/server/src/remap-cli.ts",
+    "check-transcripts": "bun packages/claude-code-adapter/src/check-cli.ts",
     "check": "bun run lint && bun run typecheck && bun run test",
     "lint": "biome check .",
     "format": "biome check --write .",
