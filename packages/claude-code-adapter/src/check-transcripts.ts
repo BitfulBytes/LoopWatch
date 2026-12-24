@@ -2,6 +2,12 @@ import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
 import { createForkTracker } from "./mapping/fork.ts";
 import { createTranscriptMapper } from "./mapping/map-transcript.ts";
 import { asObject, asString, identifyTranscript, type StoredLine } from "./mapping/record.ts";
+import {
+  addRecords,
+  createSessionRecords,
+  findCopy,
+  type SessionRecords,
+} from "./mapping/repeated-records.ts";
 import { type Shape, shapesOf } from "./mapping/shapes.ts";
 
 export interface Transcript {
@@ -43,13 +49,18 @@ export function createTranscriptChecker() {
   const problems = new Map<string, Tally>();
   const versions = new Set<string>();
   /** Where each record was first seen, and whether that one is marked as a copy. */
-  const records = new Map<string, { session: number; copied: boolean }>();
+  const records = new Map<string, { session: SessionRecords; copied: boolean }>();
+  /** Unmarked records in two sessions. Which one is the copy is only known when both are complete. */
+  const shared = new Map<string, { sessions: [SessionRecords, SessionRecords]; tally: Tally }>();
   const totals = { sessions: 0, transcripts: 0, lines: 0, events: 0, lastNewShapeIn: 0 };
 
   function addSession(transcripts: Transcript[]): void {
     totals.sessions += 1;
     const requested = new Set<string>();
-    for (const transcript of transcripts) checkTranscript(transcript, requested);
+    const [first] = transcripts;
+    const session = createSessionRecords(first ? identifyTranscript(first.file).sessionId : "");
+    for (const { file, lines } of transcripts) addRecords(session, file, lines);
+    for (const transcript of transcripts) checkTranscript(transcript, requested, session);
 
     for (const { file, lines, launchedByCallId } of transcripts) {
       if (identifyTranscript(file).subagentId === null) continue;
@@ -60,7 +71,11 @@ export function createTranscriptChecker() {
     }
   }
 
-  function checkTranscript({ file, lines, launchedByCallId }: Transcript, requested: Set<string>) {
+  function checkTranscript(
+    { file, lines, launchedByCallId }: Transcript,
+    requested: Set<string>,
+    session: SessionRecords,
+  ) {
     totals.transcripts += 1;
     const { sessionId, subagentId } = identifyTranscript(file);
     const map = createTranscriptMapper(file, { repositoryPath: "/", launchedByCallId });
@@ -68,6 +83,8 @@ export function createTranscriptChecker() {
     const eventIds = new Set<string>();
     const open = new Map<string, Place>();
     const ended = new Set<string>();
+    /** Results whose request has not been seen. It can still follow. */
+    const unrequested = new Map<string, Place>();
 
     for (const line of lines) {
       totals.lines += 1;
@@ -85,9 +102,15 @@ export function createTranscriptChecker() {
         if (uuid !== null) {
           const first = records.get(uuid);
           if (first === undefined) {
-            records.set(uuid, { session: totals.sessions, copied: fork.copiedByFork });
-          } else if (first.session !== totals.sessions && !first.copied && !fork.copiedByFork) {
-            problem("record that is also in another session, not marked as copied", at);
+            records.set(uuid, { session, copied: fork.copiedByFork });
+          } else if (first.session !== session && !first.copied && !fork.copiedByFork) {
+            const key = `${first.session.sessionId}\0${session.sessionId}`;
+            const found = shared.get(key) ?? {
+              sessions: [first.session, session],
+              tally: createTally(at),
+            };
+            shared.set(key, found);
+            count(found.tally, at);
           }
         }
         const record = {
@@ -101,27 +124,32 @@ export function createTranscriptChecker() {
         };
         for (const shape of shapesOf(record)) addShape(shape, at);
       }
-      for (const event of map(line)) checkEvent(event, at);
+      for (const event of map(line)) checkEvent(event, at, event.raw?.offset !== line.offset);
     }
     for (const at of open.values()) problem("call without a result", at);
+    for (const at of unrequested.values()) problem("result without a request", at);
 
-    function checkEvent(event: AgentEvent, at: Place) {
-      totals.events += 1;
+    /** `isLate` is for an event of an earlier line, which this one completes. */
+    function checkEvent(event: AgentEvent, at: Place, isLate: boolean) {
       if (!agentEventSchema.safeParse(event).success) problem(`invalid ${event.type}`, at);
+      if (isLate && eventIds.has(event.id)) return;
+      totals.events += 1;
       if (eventIds.has(event.id)) problem("event with an id that was used before", at);
       eventIds.add(event.id);
 
       if (event.type === "collector.warning") {
         // Full outputs are not read here, so a cut one says nothing about the mapper.
         if (event.payload.code !== "missing-output") problem(event.payload.code, at);
-      } else if (event.type === "prompt.submitted" && event.payload.text.trim() === "") {
-        problem("empty prompt", at);
+      } else if (event.type === "prompt.submitted") {
+        const { text, attachments } = event.payload;
+        if (text.trim() === "" && attachments === undefined) problem("empty prompt", at);
       } else if (event.type === "tool.call.started") {
         requested.add(event.callId);
-        open.set(event.callId, at);
+        unrequested.delete(event.callId);
+        if (!ended.has(event.callId)) open.set(event.callId, at);
       } else if (event.type === "tool.call.completed" || event.type === "tool.call.failed") {
         if (ended.has(event.callId)) problem("call that ended twice", at);
-        else if (!open.has(event.callId)) problem("result without a request", at);
+        else if (!open.has(event.callId)) unrequested.set(event.callId, at);
         open.delete(event.callId);
         ended.add(event.callId);
       }
@@ -152,6 +180,24 @@ export function createTranscriptChecker() {
     if (version) tally.versions.add(version);
   }
 
+  /** Records in two sessions, when nothing tells which one repeats the other. */
+  function undecided(): CheckReport["problems"] {
+    const tallies = [...shared.values()].flatMap(({ sessions, tally }) =>
+      findCopy(...sessions) === null ? [tally] : [],
+    );
+    const [first] = tallies;
+    if (first === undefined) return [];
+    const total = {
+      ...first,
+      count: tallies.reduce((sum, tally) => sum + tally.count, 0),
+      sessions: tallies.length,
+      versions: new Set(tallies.flatMap((tally) => [...tally.versions])),
+    };
+    return [
+      { problem: "record in two sessions, unknown which one is the copy", ...finding(total) },
+    ];
+  }
+
   function report(): CheckReport {
     return {
       ...totals,
@@ -162,7 +208,10 @@ export function createTranscriptChecker() {
         known,
         ...finding(tally),
       })),
-      problems: [...problems].map(([problem, tally]) => ({ problem, ...finding(tally) })),
+      problems: [
+        ...[...problems].map(([problem, tally]) => ({ problem, ...finding(tally) })),
+        ...undecided(),
+      ],
     };
   }
 

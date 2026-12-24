@@ -6,7 +6,8 @@ import {
 } from "@loopwatch/shared";
 import { createAssistantMessageMapper } from "./assistant-message.ts";
 import { createCommandMapper } from "./command.ts";
-import type { CreateEventMapper, EventDraft } from "./event-mapper.ts";
+import { createEarlyResultTracker } from "./early-result.ts";
+import type { CreateEventMapper, EventDraft, EventMapper } from "./event-mapper.ts";
 import { createFileChangeMapper } from "./file-change.ts";
 import { createForkTracker } from "./fork.ts";
 import { createInterruptionMapper } from "./interruption.ts";
@@ -37,18 +38,29 @@ const MAPPERS: CreateEventMapper[] = [
   createUnmappedMapper,
 ];
 
+/** The mappers that need a call's request to describe its result. */
+const CALL_MAPPERS = new Set([createToolCallMapper, createCommandMapper, createFileChangeMapper]);
+
 /** What LoopWatch knows about a transcript besides its lines. */
 export interface TranscriptContext {
   /** Root of the repository the user chose to follow. */
   repositoryPath: string;
   /** From `readLaunchingCall`. Null for the main agent, or when it is not known. */
   launchedByCallId: string | null;
+  /**
+   * For records that this session repeats from another one: that session, by record `uuid`. Only needed
+   * for copies that the transcript itself does not mark. See `findCopy`.
+   */
+  repeatedFrom?: ReadonlyMap<string, string>;
 }
 
 /**
  * Starts mapping one transcript. Call the result with every line, in order and from the first one,
  * because some events depend on earlier lines. To continue after a restart or a failure, start again
  * and pass the stored lines first: the same lines always give the same events.
+ *
+ * A tool result can be written before its request. It is mapped at once with what is known, and again
+ * when the request arrives. Those events have the same IDs and a higher sequence, and replace the first.
  *
  * It only uses its arguments. Claude Code's own files may be gone when events are rebuilt.
  */
@@ -57,8 +69,11 @@ export function createTranscriptMapper(
   context: TranscriptContext,
 ): (line: StoredLine) => AgentEvent[] {
   const { sessionId, subagentId } = identifyTranscript(file);
-  const trackFork = createForkTracker(sessionId);
-  const mappers = MAPPERS.map((create) => create());
+  const trackFork = createForkTracker(sessionId, context.repeatedFrom);
+  const trackEarlyResults = createEarlyResultTracker<StoredLine>();
+  const mappers = MAPPERS.map((create) => ({ create, map: create() }));
+  const allMappers = mappers.map(({ map }) => map);
+  const callMappers = mappers.flatMap(({ create, map }) => (CALL_MAPPERS.has(create) ? [map] : []));
 
   return (line) => {
     const data = parse(line.text);
@@ -75,15 +90,27 @@ export function createTranscriptMapper(
       fullOutput: line.fullOutput ?? null,
       ...trackFork(data),
     };
-    const drafts = mappers.flatMap((map) => {
+    const events = toEvents(line, record, draft(allMappers, record));
+    for (const early of trackEarlyResults(line, record)) {
+      const mapped = toEvents(early.line, early.record, draft(callMappers, early.record));
+      // The line can also hold results of other calls, which this request says nothing about.
+      for (const event of mapped.filter(({ callId }) => callId === early.callId)) {
+        // After the request, whose line also has far more bytes than there are events.
+        events.push({ ...event, sequence: line.offset + events.length });
+      }
+    }
+    return events;
+  };
+
+  function draft(using: EventMapper[], record: TranscriptRecord): EventDraft[] {
+    return using.flatMap((map) => {
       try {
         return map(record);
       } catch (error) {
         return [warning("mapping-failed", String(error))];
       }
     });
-    return toEvents(line, record, drafts);
-  };
+  }
 
   function toEvents(
     line: StoredLine,

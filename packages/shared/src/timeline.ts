@@ -1,4 +1,4 @@
-import type { AgentEvent } from "./event.ts";
+import type { AgentEvent, AgentEventOf } from "./event.ts";
 
 export interface TimelineEntry {
   event: AgentEvent;
@@ -29,6 +29,19 @@ export function toTimeline(events: readonly AgentEvent[]): TimelineEntry[] {
         (a.event.subagent?.id ?? "").localeCompare(b.event.subagent?.id ?? "") ||
         a.event.sequence - b.event.sequence,
     );
+}
+
+/**
+ * What the session was first asked to do, which names it. The user's own words come first, also when
+ * another agent passed them on. Without any, it is what that agent wrote.
+ */
+export function firstRequest(
+  timeline: readonly TimelineEntry[],
+): AgentEventOf<"prompt.submitted" | "message.relayed"> | null {
+  const requests = timeline.flatMap(({ event }) =>
+    event.type === "prompt.submitted" || event.type === "message.relayed" ? [event] : [],
+  );
+  return requests.find(({ actor }) => actor === "user") ?? requests[0] ?? null;
 }
 
 /**

@@ -107,6 +107,24 @@ const anyEvent = z.discriminatedUnion("type", [
     ...envelope,
     ...standalone,
     type: z.literal("prompt.submitted"),
+    payload: z.strictObject({
+      text: z.string(),
+      /** What was sent along, in order. Left out when there was nothing, and in older events. */
+      attachments: z
+        .array(z.enum(["image", "document"]))
+        .min(1)
+        .optional(),
+    }),
+  }),
+  z.strictObject({
+    ...envelope,
+    ...standalone,
+    /**
+     * Another agent passed this on from a conversation outside the session. The actor is who wrote it:
+     * the user, or an agent (`assistant`) that is not the one in this session.
+     */
+    type: z.literal("message.relayed"),
+    actor: z.enum(["user", "assistant"]),
     payload: z.strictObject({ text: z.string() }),
   }),
   z.strictObject({

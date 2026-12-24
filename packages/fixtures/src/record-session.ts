@@ -280,13 +280,26 @@ export function recordSession(options: SessionOptions) {
       });
     },
 
-    prompt(text: string) {
+    /** Pass an empty text for a prompt that is only an attachment. */
+    prompt(text: string, attachments?: AgentEventOf<"prompt.submitted">["payload"]["attachments"]) {
       main.closeResponse();
       events.push({
         ...main.line()("prompt.submitted", "user"),
         ...standalone,
-        payload: { text },
+        payload: attachments ? { text, attachments } : { text },
       });
+    },
+
+    /** Another agent passes on messages from a project conversation, all in one transcript line. */
+    relay(...messages: { from: "user" | "agent"; text: string }[]) {
+      main.closeResponse();
+      const event = main.line();
+      for (const [index, { from, text }] of messages.entries()) {
+        const actor = from === "user" ? "user" : "assistant";
+        const relayed = event("message.relayed", actor);
+        const id = index === 0 ? relayed.id : `${relayed.id}.${index}`;
+        events.push({ ...relayed, actor, id, ...standalone, payload: { text } });
+      }
     },
 
     /** Repeats the parent's main transcript under this session's ID. The fork starts at the prompt. */
@@ -294,8 +307,7 @@ export function recordSession(options: SessionOptions) {
       const parentId = parent[0]?.sessionId ?? null;
       const own = (id: string) => id.replace(`${parentId}:`, `${sessionId}:`);
       for (const event of parent) {
-        // A fork gives one `session.forked` in place of the start.
-        if (event.subagent !== null || event.type === "session.started") continue;
+        if (event.subagent !== null) continue;
         events.push({
           ...event,
           id: own(event.id),

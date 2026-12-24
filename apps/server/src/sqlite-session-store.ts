@@ -36,6 +36,11 @@ export class SqliteSessionStore implements SessionStore {
     return result;
   }
 
+  /** Tells live streams about events that were replaced in the event store itself. */
+  notifyReplaced(sessionIds: string[]) {
+    this.#listeners.notify(sessionIds);
+  }
+
   append(events: unknown[]): AppendSummary {
     const { stored, duplicates, quarantined } = this.ingest({ lines: [], events });
     return { stored: stored.length, duplicates, quarantined };

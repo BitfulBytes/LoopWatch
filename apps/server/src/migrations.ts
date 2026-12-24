@@ -65,4 +65,9 @@ export const MIGRATIONS = [
     content TEXT NOT NULL UNIQUE
   ) STRICT;
   `,
+  `
+  ALTER TABLE raw_lines ADD COLUMN uuid TEXT
+    GENERATED ALWAYS AS (CASE WHEN json_valid(content) THEN content ->> '$.uuid' END) VIRTUAL;
+  CREATE INDEX raw_lines_by_uuid ON raw_lines (uuid) WHERE uuid IS NOT NULL;
+  `,
 ];

@@ -298,6 +298,27 @@ describe("a replaced transcript", () => {
   });
 });
 
+describe("filesSharing", () => {
+  it("finds other transcripts with the same records, also in an older database", () => {
+    const record = (uuid: string) => JSON.stringify({ uuid });
+    append(linesOf([record("a"), "{broken", record("b")]));
+    append(linesOf([record("b"), "nul \0"], { file: "/other.jsonl" }));
+    append(linesOf(["{broken", "{}", "[]"], { file: "/third.jsonl" }));
+    store.close();
+    const db = new Database(join(folder, "loopwatch.db"));
+    db.run("DROP INDEX raw_lines_by_uuid");
+    db.run("ALTER TABLE raw_lines DROP COLUMN uuid");
+    db.run("PRAGMA user_version = 2");
+    db.close();
+    store = openEventStore(folder);
+
+    expect(store.filesSharing(FILE)).toEqual(["/other.jsonl"]);
+    expect(store.filesSharing(FILE, store.linesOf(FILE)[2]?.offset)).toEqual(["/other.jsonl"]);
+    expect(store.filesSharing("/other.jsonl", 1)).toEqual([]);
+    expect(store.filesSharing("/third.jsonl")).toEqual([]);
+  });
+});
+
 describe("the database file", () => {
   it("keeps everything when opened again, and never reuses a position", () => {
     const [a, b] = linesOf(["a", "b"]) as [NewLine, NewLine];

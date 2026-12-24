@@ -66,10 +66,17 @@ time to first token and retries, which we do not need now.
   parent's `sessionId` on them. Other forks replace it: `/branch` marks them with `forkedFrom`.
   `--fork-session` does not, but its replies carry the original `requestSessionId` and its prompts keep
   their original ID in `turnPromptId`.
+- **Continued sessions.** A session can also go on in a new file that repeats records of the old one,
+  sometimes only from its middle. The copies carry the new session's ID and nothing marks them. A
+  `continued-in` record in the old file names the new session, but it is often missing, and the old file
+  can grow after it. So sessions are compared by `uuid`, and the copy is the one whose own work started
+  later. That fits all 8 such pairs in about 1,550 sessions (LW-60). LoopWatch shows it as a fork.
 - **Resumes.** Not recorded. `cost-state` is written when Claude Code leaves a session, so activity after
   it means a resume. Infer it and label it as inferred. A resume after a crash is missed.
 - **Tokens.** One model message can span several records that repeat its usage. Count each
   `message.id` once. Totals then matched Claude Code's own in 79 of 79 runs.
+- **Order.** A tool result can be a few lines before its request (373 calls in 113 of 1,478 public
+  sessions, 2.1.69 to 2.1.177). Match them by call ID, in either order.
 - **Large output.** `Bash` output is cut at 30,000 characters. The full text is in `tool-results/`.
 - **Waiting time.** In interactive sessions, `call-started` marks when an approved call began (within
   17 ms, 17 of 17). The gap since the request is time spent waiting for the user.

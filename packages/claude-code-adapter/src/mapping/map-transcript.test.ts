@@ -1,24 +1,35 @@
 import { describe, expect, it } from "bun:test";
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
-import { createTranscriptMapper } from "./map-transcript.ts";
+import { createTranscriptMapper, type TranscriptContext } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
 import {
   attachment,
+  cited,
   costState,
   FILE,
+  note,
   prompt,
+  RELAY,
+  relayText,
   reply,
   SESSION,
   sessionDetails,
   storedLines,
   userMessage,
+  wakeMessage,
+  wakeText,
 } from "./sample-lines.ts";
 
 /** Maps a whole transcript and checks every event against the schema. */
-function map(records: (JsonObject | string)[], file = FILE): AgentEvent[] {
+function map(
+  records: (JsonObject | string)[],
+  file = FILE,
+  more: Partial<TranscriptContext> = {},
+): AgentEvent[] {
   const mapLine = createTranscriptMapper(file, {
     repositoryPath: "/work/demo",
     launchedByCallId: file === FILE ? null : "call-1",
+    ...more,
   });
   const events = storedLines(records, file).flatMap(mapLine);
   for (const event of events) expect(agentEventSchema.parse(event)).toEqual(event);
@@ -112,6 +123,7 @@ describe("sessions", () => {
 
 describe("forks", () => {
   const forked = [
+    "session.started (copied)",
     "prompt.submitted (copied)",
     "assistant.message (copied)",
     "session.interrupted (copied)",
@@ -131,7 +143,7 @@ describe("forks", () => {
       reply("r2", "p2", "Done."),
     ]);
     expect(outline(events)).toEqual(forked);
-    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("made with --fork-session mark what they repeat", () => {
@@ -144,7 +156,7 @@ describe("forks", () => {
       reply("r2", "p2", "Done."),
     ]);
     expect(outline(events)).toEqual(forked);
-    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("made in the desktop app mark what they repeat", () => {
@@ -158,7 +170,7 @@ describe("forks", () => {
       reply("r2", "p2", "Done."),
     ]);
     expect(outline(events)).toEqual(forked);
-    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("made in the desktop app can hold their own session details between what they repeat", () => {
@@ -186,6 +198,25 @@ describe("forks", () => {
     });
   });
 
+  it("include continued sessions, whose repeated records are only known from a comparison", () => {
+    const repeatedFrom = new Map(["p1", "r1", "i1"].map((uuid) => [uuid, "session-0"]));
+    const events = map(
+      [
+        { type: "system", subtype: "compact_boundary", uuid: "b1", parentUuid: null },
+        prompt("p1", null, "Fix the clock"),
+        reply("r1", "p1", "Working on"),
+        { type: "file-history-snapshot" },
+        userMessage("i1", "r1", marker),
+        prompt("p2", "i1", "Try another way"),
+        reply("r2", "p2", "Done."),
+      ],
+      FILE,
+      { repeatedFrom },
+    ).filter(({ type }) => type !== "unmapped");
+    expect(outline(events)).toEqual(forked);
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
+  });
+
   it("are not assumed when another session's ID appears after the session's own messages", () => {
     const events = map([...conversation, prompt("p2", "r1", "Two", { sessionId: "session-0" })]);
     expect(events.some((event) => event.copiedByFork)).toBe(false);
@@ -210,7 +241,7 @@ describe("forks", () => {
       prompt("p1", null, "One", { promptId: "prompt-p2" }),
       prompt("p2", "p1", "Two"),
     ]);
-    expect(events[1]).toMatchObject({
+    expect(events[2]).toMatchObject({
       type: "session.forked",
       payload: { parentSessionId: null },
     });
@@ -300,7 +331,7 @@ describe("prompts", () => {
     expect(textOf(`${reminder}<task-notification>Done</task-notification>`)).toEqual([]);
   });
 
-  it("join the user's text blocks, without images or what an editor added", () => {
+  it("join the user's text blocks, without what an editor added", () => {
     const content = [
       { type: "text", text: "<ide_opened_file>notes.md</ide_opened_file>" },
       { type: "text", text: "What is this?" },
@@ -308,6 +339,28 @@ describe("prompts", () => {
       { type: "text", text: "And this?" },
     ];
     expect(prompts(map([prompt("p1", null, content)]))).toEqual(["What is this?\nAnd this?"]);
+  });
+
+  it("say which images and documents were sent along", () => {
+    const image = { type: "image", source: { type: "base64", data: "invented" } };
+    const document = { type: "document", source: { type: "base64", data: "invented" } };
+    const text = { type: "text", text: "Compare these" };
+    const queued = { type: "queued_command", commandMode: "prompt", prompt: [text, image] };
+    const events = map([
+      prompt("p1", null, [image]),
+      prompt("p2", "p1", [text, image, document, image]),
+      attachment("a1", "p2", queued),
+      prompt("p3", "a1", [text]),
+    ]);
+    const payloads = events.flatMap(({ type, payload }) =>
+      type === "prompt.submitted" ? [payload] : [],
+    );
+    expect(payloads).toEqual([
+      { text: "", attachments: ["image"] },
+      { text: "Compare these", attachments: ["image", "document", "image"] },
+      { text: "Compare these", attachments: ["image"] },
+      { text: "Compare these" },
+    ]);
   });
 
   it("show commands as they were typed", () => {
@@ -357,6 +410,115 @@ describe("prompts", () => {
     ["an attachment", attachment("x", "r1", { type: "date" })],
   ])("leave out %s", (_, record) => {
     expect(outline(map([...conversation, record]))).toEqual(outline(map(conversation)));
+  });
+});
+
+describe("messages from a project conversation", () => {
+  const relay = (uuid: string, text: string, more: JsonObject = {}) =>
+    userMessage(uuid, null, text, { origin: RELAY, ...more });
+
+  /** Who wrote each message that was said to the agent, and what. */
+  const said = (records: JsonObject[]) =>
+    map(records).flatMap(({ type, actor, payload }) =>
+      type === "prompt.submitted" || type === "message.relayed"
+        ? [[type, actor, payload.text]]
+        : [],
+    );
+
+  it("keep the user's words apart from those of another Claude, without what was added", () => {
+    const text = relayText(
+      cited("m1", "user", "Fix the clock\n\n  - and the alarm"),
+      cited("m2", "coordinator", "Shall I start?"),
+      cited("m3", "user", "Yes"),
+      note("Keep it small."),
+    );
+    const events = map([relay("u1", text, { isMeta: true }), reply("r1", "u1", "Done.")]);
+    expect(events.map(({ id, actor, payload }) => [id, actor, payload])).toEqual([
+      [`${SESSION}:u1:session.started`, "system", {}],
+      [`${SESSION}:u1:message.relayed`, "user", { text: "Fix the clock\n\n  - and the alarm" }],
+      [`${SESSION}:u1:message.relayed.1`, "assistant", { text: "Shall I start?" }],
+      [`${SESSION}:u1:message.relayed.2`, "user", { text: "Yes" }],
+      [`${SESSION}:u1:message.relayed.3`, "assistant", { text: "Keep it small." }],
+      [`${SESSION}:r1:assistant.message`, "assistant", expect.anything()],
+    ]);
+  });
+
+  it("can arrive while the agent is working, or inside another tag", () => {
+    const queued = { type: "queued_command", commandMode: "prompt", origin: RELAY };
+    const wrapped = `<project_claude_message session="s">\n${relayText(note("Two"))}\n</project_claude_message>\n`;
+    expect(
+      said([
+        ...conversation,
+        attachment("a1", "r1", { ...queued, prompt: relayText(note("One")) }),
+        relay("u1", wrapped),
+      ]).slice(1),
+    ).toEqual([
+      ["message.relayed", "assistant", "One"],
+      ["message.relayed", "assistant", "Two"],
+    ]);
+  });
+
+  it("are shown once, however often they are quoted", () => {
+    const quote = cited("m1", "user", "Fix the clock");
+    const wake = (...messages: string[]) => wakeText(...messages);
+    expect(
+      said([
+        relay("u1", relayText(quote, note("Start."))),
+        prompt("p1", "u1", wake(wakeMessage("m1", "Fix the clock"))),
+        prompt("p2", "p1", wake(wakeMessage("m2", "And the alarm"))),
+        relay("u2", relayText(quote, cited("m2", "user", "And the alarm"), note("Go on."))),
+        relay("u3", relayText(note("Go on."))),
+      ]),
+    ).toEqual([
+      ["message.relayed", "user", "Fix the clock"],
+      ["message.relayed", "assistant", "Start."],
+      ["prompt.submitted", "user", "And the alarm"],
+      ["message.relayed", "assistant", "Go on."],
+      ["message.relayed", "assistant", "Go on."],
+    ]);
+  });
+
+  it("are prompts when the user wrote them in the thread, without the tags around them", () => {
+    const text = wakeText(
+      wakeMessage("m1", "Isn&#39;t &lt;b&gt; bold &amp;amp; big?"),
+      wakeMessage("m2", "Deployed", "agent"),
+    );
+    expect(said([prompt("p1", null, text)])).toEqual([
+      ["prompt.submitted", "user", "Isn't <b> bold &amp; big?"],
+    ]);
+  });
+
+  it("are not escaped, and quotes are taken from the copy that Claude Code keeps", () => {
+    const text = relayText(
+      cited("m1", "user", "a &lt; b"),
+      cited("m2", "user", "?"),
+      note("&lt;b&gt;"),
+    );
+    const rows = [{ id: "m2", text: "Is &lt; an entity?" }];
+    expect(said([relay("u1", text, { hearthRelayRows: rows })]).map(([, , said]) => said)).toEqual([
+      "a < b",
+      "Is &lt; an entity?",
+      "<b>",
+    ]);
+  });
+
+  it("do not make a session look interrupted", () => {
+    const events = map([
+      relay("u1", relayText(note("Start."))),
+      prompt("p1", "u1", wakeText(wakeMessage("m1", "Go"))),
+      reply("r1", "p1", "Done."),
+      relay("u2", relayText(note("Thanks."))),
+    ]);
+    expect(outline(events)).not.toContain("session.interrupted (inferred)");
+  });
+
+  it("become unmapped when they are written in a way that is not known", () => {
+    const wake = wakeText(wakeMessage("m1", "Deployed", "agent"));
+    const events = map([...conversation, relay("u1", "Hello"), prompt("p2", "r1", wake)]);
+    expect(events.flatMap(({ type, payload }) => (type === "unmapped" ? [payload] : []))).toEqual([
+      { recordType: "message origin: projects-relay without a message" },
+      { recordType: "message origin: wake without a message" },
+    ]);
   });
 });
 
@@ -535,12 +697,6 @@ describe("other lines", () => {
     expect(map([progress("agent_progress")])).toMatchObject([
       { type: "unmapped", payload: { recordType: "agent_progress" } },
     ]);
-  });
-
-  it("become unmapped when a message was relayed from a project conversation", () => {
-    const origin = { kind: "task-notification", subkind: "projects-relay" };
-    const events = map([...conversation, userMessage("u9", "a1", "Hello", { origin })]);
-    expect(events.at(-1)?.payload).toEqual({ recordType: "message origin: projects-relay" });
   });
 
   it.each(["{ half", "[]", "null", ""])("give a warning for %j and mapping goes on", (text) => {

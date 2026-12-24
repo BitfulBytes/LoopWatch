@@ -23,6 +23,7 @@ erDiagram
     INTEGER byte_offset PK "where the line starts"
     TEXT received_at
     TEXT content "the line, unchanged"
+    TEXT uuid "of the record, computed from content, nullable"
   }
   full_outputs {
     TEXT file PK, FK
@@ -98,6 +99,9 @@ can be wrong. `test.completed` means only that the command reported no failure.
 - `id` is `<session>:<record>:<type>`, so reading a line twice cannot store an event twice. The record
   is its `uuid`, or `<main or subagent ID>@<byte offset>` without one. Further events of the same type
   from one record end in `.1`, `.2` and so on.
+- A tool result can be written before its request. It is stored at once, without a duration. When the
+  request arrives, the complete event takes its place, with the same `id`, a new `position`, and a
+  `sequence` after the request.
 - `position` is never reused. Clients resume from the last one they saw, so late events are not missed.
 - The timeline sorts by `occurred_at`, then `sequence`, which gives the order within one transcript.
 
@@ -151,6 +155,25 @@ subagents.
   chosen one. A folder that no longer exists counts as such a repository, unless it was inside a chosen one.
 - A stored session keeps its repository when it moves elsewhere.
 
+### 11. Sessions are compared in the database
+
+A session that continues another one repeats its records without marking them
+([capture decision](capture.md#what-the-reader-must-handle)). The mapper sees one transcript, so the server
+looks for the same `uuid` in the stored lines of other sessions, through an index on `raw_lines.uuid`.
+
+- The adapter decides which of the two is the copy. The server passes what that session repeats to the
+  mapper, which sets `copied_by_fork` and adds `session.forked`.
+- Either session can be read first, and new lines can change which one is the copy. Both are then mapped
+  again, in the same transaction as those lines. An open page gets the new events. If a session turns out
+  to be the original after all, the page shows its old `session.forked` until it is refreshed.
+- `bun run remap` compares them as well. The result only depends on stored lines.
+- When the original is not stored, nothing is marked.
+- Without a `continued-in` record, an original that stopped at the last shared record and goes on after
+  the new session did is taken for the copy. The work still counts once, but the link points the wrong way.
+
+Comparing when a page is read was the alternative. It needs no index, but every reader of events would have
+to know about it, and listing sessions would have to compare all of them.
+
 ## Left out because nothing can fill it
 
 - **`approval.required` events:** a pending approval is often not written until it is answered.
@@ -158,6 +181,26 @@ subagents.
 - **End of a background command:** its call completes as soon as it is in the background, so it only has
   `command.started`.
 - **Deleted files:** changes made by shell commands are not visible.
+
+## What prompts record
+
+A prompt has an `attachments` list that names each `image` or `document` sent with it. The content itself
+is only in the raw line. The field is left out when nothing was attached, and in events from before LW-63
+until they are mapped again.
+
+## What relayed messages record
+
+Based on 15 relays in 3 sessions of 2.1.355 (LW-58).
+
+- A session that works for a project thread gets messages that another Claude passes on. One transcript
+  line can hold that Claude's note and quotes of several people, so each becomes a `message.relayed` event
+  of its own. `actor` is who wrote it: `user`, or `assistant` for another Claude.
+- What the user writes in the thread itself is a `prompt.submitted`, without the tags around it.
+- Later relays quote old messages again. Each has an ID, and only the first one in a transcript gives an
+  event. A note has no ID and is always kept.
+- `occurredAt` is when the message reached the session, not when it was written.
+- Text that the server adds around the messages is left out. A relay without any message we recognise
+  becomes `unmapped`.
 
 ## What approvals record
 

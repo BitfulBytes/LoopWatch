@@ -126,6 +126,19 @@ describe("fixtures", () => {
     );
   });
 
+  it("says who wrote a relayed message", () => {
+    show(fixtures["relayed-request"]);
+    const shown = texts();
+    expect(shown).toContain(
+      "Relayed | Keep the ingredients on the first page. | You wrote this in the project conversation",
+    );
+    expect(shown).toContain(
+      "Relayed | The recipe card is merged, so you can use its new class names. | " +
+        "Another agent wrote this in the project conversation",
+    );
+    expect(shown).toContain("Prompt | Also leave out the comments.");
+  });
+
   it("does not state an inferred interruption as a fact", () => {
     show(fixtures["interrupted-session"]);
     expect(texts()).toContain(
@@ -202,6 +215,14 @@ describe("rows", () => {
     show([event(0, "prompt.submitted", { text: "<img src=x>" })]);
     expect(texts()).toEqual(["Prompt | <img src=x>"]);
     expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("says what was attached to a prompt, also when it has no text", () => {
+    show([
+      event(0, "prompt.submitted", { text: "Like this", attachments: ["image", "image"] }),
+      event(1, "prompt.submitted", { text: "", attachments: ["document"] }),
+    ]);
+    expect(texts()).toEqual(["Prompt | Like this2 images", "Prompt | 1 document"]);
   });
 
   it("shows a failed model request", () => {
