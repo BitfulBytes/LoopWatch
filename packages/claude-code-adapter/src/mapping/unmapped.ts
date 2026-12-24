@@ -38,8 +38,12 @@ const BOOKKEEPING = [
 
 const KNOWN = new Set([...CONVERSATION, ...BOOKKEEPING]);
 
+export function isKnownType(type: string | null): boolean {
+  return type !== null && KNOWN.has(type);
+}
+
 /** Reports record types that nobody has looked at yet, so that a format change is noticed. */
 export const createUnmappedMapper: CreateEventMapper = () => (record) =>
-  record.type !== null && KNOWN.has(record.type)
+  isKnownType(record.type)
     ? []
     : [{ type: "unmapped", actor: "collector", payload: { recordType: record.type } }];
