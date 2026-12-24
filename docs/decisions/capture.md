@@ -70,6 +70,8 @@ time to first token and retries, which we do not need now.
   it means a resume. Infer it and label it as inferred. A resume after a crash is missed.
 - **Tokens.** One model message can span several records that repeat its usage. Count each
   `message.id` once. Totals then matched Claude Code's own in 79 of 79 runs.
+- **Order.** A tool result can be a few lines before its request (373 calls in 113 of 1,478 public
+  sessions, 2.1.69 to 2.1.177). Match them by call ID, in either order.
 - **Large output.** `Bash` output is cut at 30,000 characters. The full text is in `tool-results/`.
 - **Waiting time.** In interactive sessions, `call-started` marks when an approved call began (within
   17 ms, 17 of 17). The gap since the request is time spent waiting for the user.
