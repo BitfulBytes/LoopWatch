@@ -16,8 +16,14 @@ bun install
 bun run dev
 ```
 
-Then open <http://127.0.0.1:5173>. The page calls the server's health endpoint
-(<http://127.0.0.1:4600/api/health>) and shows the result.
+Then open <http://127.0.0.1:5173>. The list is empty, because LoopWatch does not store your
+own sessions yet. To work with invented sessions from `packages/fixtures` instead, run:
+
+```bash
+bun run dev:fixtures
+```
+
+The server holds them in memory, and the page says "Mock data".
 
 ```bash
 bun run check
@@ -65,7 +71,7 @@ and how long it took to arrive. It never prints what was said, and it only reads
 | Path                           | Contents                                      |
 | ------------------------------ | --------------------------------------------- |
 | `apps/server`                  | Local service (Bun, Hono), owns the API types |
-| `apps/web`                     | Web UI (React, Vite, Tailwind)                |
+| `apps/web`                     | Web UI (React, Vite, Tailwind, shadcn/ui)     |
 | `packages/shared`              | Event schema and its validation               |
 | `packages/claude-code-adapter` | Claude Code capture and event mapping         |
 | `packages/fixtures`            | Invented sessions for tests and UI work       |
