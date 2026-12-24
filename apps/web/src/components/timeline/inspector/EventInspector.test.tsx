@@ -101,6 +101,19 @@ describe("selecting", () => {
   });
 });
 
+it("stays open when the filter hides the selected row", () => {
+  const events = fixtures["repeated-failing-command"];
+  openAt(
+    events,
+    events.find(({ type }) => type === "prompt.submitted"),
+  );
+  fireEvent.click(screen.getByRole("button", { name: /failures/i }));
+  expect(
+    screen.queryAllByRole("listitem").some((item) => item.textContent?.includes("Prompt")),
+  ).toBe(false);
+  expect(title()).toBe("prompt.submitted");
+});
+
 describe("direct link", () => {
   it("opens the event that the address names", () => {
     const events = failingCommand("1 fail");
