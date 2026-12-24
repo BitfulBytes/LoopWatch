@@ -1,5 +1,6 @@
 import type { CreateEventMapper, EventDraft } from "./event-mapper.ts";
 import { isInterruptionMarker } from "./interruption-marker.ts";
+import { type ProjectMessage, relayedMessages, wakeMessages } from "./project-message.ts";
 import { asObject, messageContent, type TranscriptRecord, textBlocks } from "./record.ts";
 import { createScheduleTracker } from "./scheduled-prompt.ts";
 
@@ -79,8 +80,19 @@ function promptAttachments(record: TranscriptRecord): ("image" | "document")[] {
 /** Sent by Claude Code when something happened to a pull request that it watches. */
 const PULL_REQUEST_EVENT = /^\s*<ci-monitor-event>([\s\S]*)<\/ci-monitor-event>\s*$/;
 
+/**
+ * What was said to the agent. A session that works for a project thread also gets messages through the
+ * project conversation. Those repeat earlier ones, so each is only used the first time.
+ */
 export const createPromptMapper: CreateEventMapper = () => {
   const trackSchedule = createScheduleTracker();
+  const seen = new Set<string>();
+  const isNew = ({ id }: ProjectMessage) => {
+    if (id === null) return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  };
 
   return (record) => {
     // See `promptText`.
@@ -94,11 +106,22 @@ export const createPromptMapper: CreateEventMapper = () => {
       return prompt(userText(messageContent(record)), attachments, "system");
     }
 
+    const relayed = relayedMessages(record).filter(isNew);
+    if (relayed.length > 0) {
+      return relayed.map(({ author, text }) => ({
+        type: "message.relayed",
+        actor: author === "user" ? "user" : "assistant",
+        payload: { text },
+      }));
+    }
+
     const text = promptText(record);
-    const event = PULL_REQUEST_EVENT.exec(text ?? "")?.[1];
-    return event === undefined
-      ? prompt(text, attachments, "user")
-      : prompt(event, attachments, "system");
+    if (text === null) return [];
+    const event = PULL_REQUEST_EVENT.exec(text)?.[1];
+    if (event !== undefined) return prompt(event, attachments, "system");
+    const fromThread = wakeMessages(text);
+    const texts = fromThread.length === 0 ? [text] : fromThread.filter(isNew).map((m) => m.text);
+    return texts.flatMap((text) => prompt(text, attachments, "user"));
   };
 };
 

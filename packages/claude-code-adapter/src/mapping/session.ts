@@ -1,4 +1,5 @@
 import type { CreateEventMapper, EventDraft } from "./event-mapper.ts";
+import { relayedMessages } from "./project-message.ts";
 import { promptText } from "./prompt.ts";
 
 /**
@@ -19,7 +20,11 @@ export const createSessionMapper: CreateEventMapper = () => {
       left = true;
       return [];
     }
-    if (record.type !== "assistant" && promptText(record) === null) return [];
+    const isActivity =
+      record.type === "assistant" ||
+      promptText(record) !== null ||
+      relayedMessages(record).length > 0;
+    if (!isActivity) return [];
 
     const drafts: EventDraft[] = [];
     if (record.copiedByFork) {

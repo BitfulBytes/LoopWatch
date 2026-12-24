@@ -7,6 +7,7 @@ import { legitimateRetry } from "./sessions/legitimate-retry.ts";
 import { longPause } from "./sessions/long-pause.ts";
 import { parallelCalls } from "./sessions/parallel-calls.ts";
 import { partialCapture } from "./sessions/partial-capture.ts";
+import { relayedRequest } from "./sessions/relayed-request.ts";
 import { repeatedFailingCommand } from "./sessions/repeated-failing-command.ts";
 import { repeatedToolCall } from "./sessions/repeated-tool-call.ts";
 
@@ -25,6 +26,7 @@ export const fixtures = {
   "parallel-calls": parallelCalls,
   "forked-session": forkedSession,
   "hooks-and-retries": hooksAndRetries,
+  "relayed-request": relayedRequest,
 } satisfies Record<string, readonly AgentEvent[]>;
 
 export type FixtureName = keyof typeof fixtures;

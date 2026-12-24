@@ -79,6 +79,9 @@ function eventFacts({ event }: EventRow): Fact[] {
   if (event.type === "prompt.submitted" && event.actor === "system") {
     facts.push(["Sent by", "Claude Code"]);
   }
+  if (event.type === "message.relayed") {
+    facts.push(["Written by", event.actor === "user" ? "you" : "another agent"]);
+  }
   if (event.type === "prompt.submitted" && event.payload.attachments) {
     facts.push(["Attached", describeAttachments(event.payload)]);
   }
