@@ -60,7 +60,7 @@ describe("a row", () => {
   });
 
   it("leaves out what is not known", () => {
-    renderSessions(unknown);
+    renderSessions(unknown, failed);
     expect(cellTexts("Explain the schedule")).toEqual(["No commands were run", "", "", "", "", ""]);
     expect(row("Explain the schedule").querySelector("rect[data-kind]")).toBeNull();
   });
@@ -88,6 +88,38 @@ describe("a row", () => {
       ["failed", "0", "500"],
       ["failed", "995", "5"],
     ]);
+  });
+});
+
+describe("the Waited column", () => {
+  const waited = () => screen.queryByRole("columnheader", { name: "Waited" });
+
+  it("is there for every session when one of them waited", () => {
+    const sessions = [{ ...unknown, id: "other" }];
+    render(
+      <SessionTable
+        repositories={[
+          { path: "/work/recipe-box", sessions },
+          { path: "/work/bookshop-api", sessions: [failed] },
+        ]}
+      />,
+    );
+    expect(waited()).not.toBeNull();
+    expect(cellTexts("Explain the schedule")).toHaveLength(6);
+  });
+
+  it.each([null, 0])("is left out when no session waited (%p)", (waitingMs) => {
+    renderSessions({ ...failed, waitingMs }, unknown);
+    expect(waited()).toBeNull();
+    expect(cellTexts("Fix the build")).toEqual([
+      "Failed on bun test",
+      "",
+      "2",
+      "1m 40s",
+      "18 Dec 2020",
+    ]);
+    const heading = screen.getByRole("rowheader", { name: /bookshop-api/ });
+    expect(heading.getAttribute("colspan")).toBe("6");
   });
 });
 

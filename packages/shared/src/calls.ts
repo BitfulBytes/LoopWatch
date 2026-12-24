@@ -56,6 +56,20 @@ export function collectCalls(timeline: readonly TimelineEntry[]): Call[] {
 }
 
 /**
+ * When a call began to wait for the user, ran and ended, or null when no event says. It is worked back
+ * from the result, because a call can also queue between its request and its start.
+ */
+export function callTimes({ requestedAt, resultAt, durationMs, approvalWaitMs }: Call) {
+  if (resultAt !== null && (durationMs !== null || approvalWaitMs !== null)) {
+    const ranAt = resultAt - (durationMs ?? 0);
+    return { waitedFrom: ranAt - (approvalWaitMs ?? 0), ranAt, endedAt: resultAt };
+  }
+  // Without a result it was lost or is not there yet, so nothing says how long it ran.
+  const from = requestedAt ?? resultAt;
+  return from === null ? null : { waitedFrom: from, ranAt: from, endedAt: resultAt ?? from };
+}
+
+/**
  * Calls that are still running in an active session, in the order they started. One from before the
  * last prompt or interruption cannot be running, so its result was lost. One without a captured request
  * is only known from what came after it.

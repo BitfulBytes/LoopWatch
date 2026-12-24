@@ -243,5 +243,16 @@ Checked against throwaway sessions in 2.1.303, 2.1.357 and 2.1.358 (LW-16).
   when the call has none.
 - A call that the user stopped is `interrupted`, not `refused`. Older versions write the same for both,
   so there it is always `interrupted`, without an approval event.
-- A wait is only reported when the user decided, or when a stopped call does not record who did.
-- With parallel calls, the wait can include the time another call was running.
+
+Checked again in 2.1.358 for LW-66, with approvals, refusals, questions, plans and calls that were stopped.
+
+- A wait is only reported when the user is known to have decided. A stopped call does not record who
+  allowed it, so it has no wait, also when the user did approve it first.
+- Calls in one reply that may change something run one after the other, and the user is asked about each
+  when its turn comes. So a wait starts when the previous call ended, not when the call was requested. The
+  rest is queueing, which is not reported.
+- An answered question (`AskUserQuestion`) has no `call-started`. All of its time is a wait.
+- Plan approval (`ExitPlanMode`) is recorded like any other approval.
+- `WebFetch` has no `call-started` either. Its duration includes the wait, because nothing tells them apart.
+- The time between the end of a turn and the next message is not a wait. The user may be away, and the
+  next message can come from another agent.

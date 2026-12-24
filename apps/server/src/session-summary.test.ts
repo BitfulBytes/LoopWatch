@@ -318,6 +318,27 @@ describe("run strip", () => {
     });
   });
 
+  it("leaves the time a call queued empty, before its wait", () => {
+    const result = { output: "", durationMs: 1000, approvalWaitMs: 7000 };
+    const events = [
+      prompt(0),
+      event(
+        0,
+        "tool.call.started",
+        { tool: "Bash", input: {}, modelResponse: null },
+        { callId: "queued" },
+      ),
+      event(26, "tool.call.completed", result, { callId: "queued" }),
+    ];
+    expect(summarize(events)).toMatchObject({
+      waitingMs: 7000,
+      segments: [
+        { startMs: 18_000, durationMs: 7000, kind: "waited" },
+        { startMs: 25_000, durationMs: 1000, kind: "step" },
+      ],
+    });
+  });
+
   it("draws a running command up to the last event", () => {
     const events = [
       prompt(0),
