@@ -159,6 +159,12 @@ subagents.
   `command.started`.
 - **Deleted files:** changes made by shell commands are not visible.
 
+## What prompts record
+
+A prompt has an `attachments` list that names each `image` or `document` sent with it. The content itself
+is only in the raw line. The field is left out when nothing was attached, and in events from before LW-63
+until they are mapped again.
+
 ## What relayed messages record
 
 Based on 15 relays in 3 sessions of 2.1.355 (LW-58).

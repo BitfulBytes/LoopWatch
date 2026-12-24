@@ -1,5 +1,6 @@
 import type { AgentEvent } from "@loopwatch/shared";
 import { collectCalls, runningCalls } from "@loopwatch/shared/calls";
+import { promptTitle } from "@loopwatch/shared/prompt";
 import { firstRequest, ownWork, toTimeline } from "@loopwatch/shared/timeline";
 import { readIdleAfterMs } from "./idle-after.ts";
 import { buildRunStrip, type RunSegment } from "./run-strip.ts";
@@ -17,7 +18,10 @@ export interface SessionSummary {
   outcome: SessionOutcome["outcome"];
   /** Such as the command that failed or, for an unknown outcome, what is known. */
   outcomeReason: string | null;
-  /** Also one that was relayed to the session. Null when none was captured. */
+  /**
+   * Only its text, also when something was attached. A prompt without text is named by its attachments,
+   * such as "1 image". It can also be a message that was relayed. Null when none was captured.
+   */
   firstPrompt: string | null;
   /** Refused and interrupted calls do not count. */
   failedSteps: number;
@@ -63,6 +67,7 @@ export function summarizeSession(
   const endedAt = timeline.at(-1)?.at ?? null;
   const active = endedAt !== null && now - endedAt < idleAfterMs;
 
+  const request = firstRequest(timeline);
   const waits = calls.flatMap((call) => call.approvalWaitMs ?? []);
 
   return {
@@ -71,7 +76,7 @@ export function summarizeSession(
     startedAt: startedAt === null ? null : new Date(startedAt).toISOString(),
     durationMs: startedAt === null || endedAt === null ? null : endedAt - startedAt,
     ...findOutcome(timeline, calls, active),
-    firstPrompt: firstRequest(timeline)?.payload.text ?? null,
+    firstPrompt: request && promptTitle(request.payload),
     failedSteps: calls.filter((call) => call.result === "error").length,
     waitingMs: waits.length === 0 ? null : waits.reduce((sum, wait) => sum + wait, 0),
     segments:

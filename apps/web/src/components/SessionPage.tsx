@@ -1,3 +1,4 @@
+import { promptTitle } from "@loopwatch/shared/prompt";
 import { firstRequest, ownWork, toTimeline } from "@loopwatch/shared/timeline";
 import { useMemo } from "react";
 import { Timeline } from "@/components/timeline/Timeline.tsx";
@@ -26,7 +27,8 @@ export function SessionPage({ sessionId }: { sessionId: string }) {
 function firstPrompt(events: StoredEvent[]): string | undefined {
   // By time, because an earlier prompt can arrive later.
   const timeline = toTimeline(ownWork(events.map(({ event }) => event)));
-  return firstRequest(timeline)?.payload.text;
+  const request = firstRequest(timeline);
+  return request ? promptTitle(request.payload) : undefined;
 }
 
 function SessionContent({ session }: { session: SessionEvents }) {

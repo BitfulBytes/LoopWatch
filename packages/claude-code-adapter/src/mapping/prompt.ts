@@ -65,6 +65,17 @@ function asTyped(text: string): string {
   return args ? `${name} ${args}` : name;
 }
 
+/** The kinds of files sent with a prompt, in order. Their content stays in the raw line. */
+function promptAttachments(record: TranscriptRecord): ("image" | "document")[] {
+  const queued = asObject(record.data.attachment);
+  const content = record.type === "attachment" ? queued?.prompt : messageContent(record);
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((block) => {
+    const type = asObject(block)?.type;
+    return type === "image" || type === "document" ? [type] : [];
+  });
+}
+
 /**
  * What was said to the agent. A session that works for a project thread also gets messages through the
  * project conversation. Those repeat earlier ones, so each is only used the first time.
@@ -92,6 +103,11 @@ export const createPromptMapper: CreateEventMapper = () => {
     if (text === null) return [];
     const fromThread = wakeMessages(text);
     const texts = fromThread.length === 0 ? [text] : fromThread.filter(isNew).map((m) => m.text);
-    return texts.map((text) => ({ type: "prompt.submitted", actor: "user", payload: { text } }));
+    const attachments = promptAttachments(record);
+    return texts.map((text) => ({
+      type: "prompt.submitted",
+      actor: "user",
+      payload: attachments.length === 0 ? { text } : { text, attachments },
+    }));
   };
 };
