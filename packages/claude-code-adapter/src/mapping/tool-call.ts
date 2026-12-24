@@ -9,6 +9,7 @@ import {
   type JsonObject,
   type TranscriptRecord,
 } from "./record.ts";
+import { CALL_BLOCKS, SERVER_RESULT_BLOCKS } from "./reply-blocks.ts";
 
 type Json = AgentEventOf<"tool.call.started">["payload"]["input"];
 type FailureReason = AgentEventOf<"tool.call.failed">["payload"]["reason"];
@@ -32,6 +33,8 @@ interface Ending {
 /**
  * Reports each tool call when it is requested, and again when its result is written. The result also
  * says whether the call was approved, and by whom. A call without a result only has its request.
+ *
+ * A tool that runs on the model's server has its result in a reply too, and needs no approval.
  */
 export const createToolCallMapper: CreateEventMapper = () => {
   const requestedAt = new Map<string, number>();
@@ -48,11 +51,23 @@ export const createToolCallMapper: CreateEventMapper = () => {
     }
 
     if (record.type === "assistant") {
-      return toolUses(record).map(({ callId, tool, input }) => {
-        if (!Number.isNaN(time)) requestedAt.set(callId, time);
-        const payload = { tool, input: input as Json, modelResponse: modelResponse(record) };
-        return { type: "tool.call.started", actor: "assistant", callId, payload };
+      const blocks = contentBlocks(record, ...CALL_BLOCKS, ...SERVER_RESULT_BLOCKS);
+      const drafts = blocks.flatMap((block): EventDraft[] => {
+        const isCall = CALL_BLOCKS.includes(String(block.type));
+        if (!isCall)
+          return serverResult(block, requestedAt.get(asString(block.tool_use_id) ?? ""), time);
+        return toolUse(block).map(({ callId, tool, input }) => {
+          const payload = { tool, input: input as Json, modelResponse: modelResponse(record) };
+          return { type: "tool.call.started", actor: "assistant", callId, payload };
+        });
       });
+      // Only now, because a result in the same record has the same time, which says nothing.
+      for (const { type, callId } of drafts) {
+        if (type === "tool.call.started" && callId && !Number.isNaN(time)) {
+          requestedAt.set(callId, time);
+        }
+      }
+      return drafts;
     }
 
     const results = toolResults(record);
@@ -172,20 +187,51 @@ function findTiming(
   };
 }
 
-/** Null when either time is missing, or when the clock was set back in between. */
+/** Null when either time is missing or not a time, or when the clock was set back in between. */
 function elapsed(from: number | undefined, to: number | undefined): number | null {
   if (from === undefined || to === undefined) return null;
   const ms = to - from;
   return ms >= 0 ? ms : null;
 }
 
+/** Most kinds of result hold one object, which names an error in its type. Others are like any result. */
+function serverResult(
+  block: JsonObject,
+  requested: number | undefined,
+  ended: number,
+): EventDraft[] {
+  const callId = asString(block.tool_use_id);
+  if (callId === null) return [];
+  const content = asObject(block.content);
+  const hasFailed =
+    block.is_error === true || asString(content?.type)?.endsWith("_tool_result_error") === true;
+  // An advisor can answer the model in a form that nobody else can read.
+  const { encrypted_content: _, ...readable } = content ?? {};
+  // In a list, like the output of other tools, so that its text is found.
+  const output = (content ? [readable] : (block.content ?? null)) as Json;
+  const durationMs = elapsed(requested, ended);
+  const payload = { output, durationMs, approvalWaitMs: null };
+  return [
+    hasFailed
+      ? {
+          type: "tool.call.failed",
+          actor: "tool",
+          callId,
+          payload: { reason: "error", ...payload },
+        }
+      : { type: "tool.call.completed", actor: "tool", callId, payload },
+  ];
+}
+
 export function toolUses(record: TranscriptRecord) {
-  return contentBlocks(record, "tool_use").flatMap((block) => {
-    const callId = asString(block.id);
-    const tool = asString(block.name);
-    if (callId === null || tool === null) return [];
-    return [{ callId, tool, input: block.input ?? null }];
-  });
+  return contentBlocks(record, ...CALL_BLOCKS).flatMap(toolUse);
+}
+
+function toolUse(block: JsonObject) {
+  const callId = asString(block.id);
+  const tool = asString(block.name);
+  if (callId === null || tool === null) return [];
+  return [{ callId, tool, input: block.input ?? null }];
 }
 
 export function toolResults(record: TranscriptRecord) {

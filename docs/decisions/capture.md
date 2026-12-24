@@ -66,6 +66,11 @@ time to first token and retries, which we do not need now.
   parent's `sessionId` on them. Other forks replace it: `/branch` marks them with `forkedFrom`.
   `--fork-session` does not, but its replies carry the original `requestSessionId` and its prompts keep
   their original ID in `turnPromptId`.
+- **Continued sessions.** A session can also go on in a new file that repeats records of the old one,
+  sometimes only from its middle. The copies carry the new session's ID and nothing marks them. A
+  `continued-in` record in the old file names the new session, but it is often missing, and the old file
+  can grow after it. So sessions are compared by `uuid`, and the copy is the one whose own work started
+  later. That fits all 8 such pairs in about 1,550 sessions (LW-60). LoopWatch shows it as a fork.
 - **Resumes.** Not recorded. `cost-state` is written when Claude Code leaves a session, so activity after
   it means a resume. Infer it and label it as inferred. A resume after a crash is missed.
 - **Tokens.** One model message can span several records that repeat its usage. Count each
@@ -76,6 +81,13 @@ time to first token and retries, which we do not need now.
 - **Waiting time.** In interactive sessions, `call-started` marks when an approved call began (within
   17 ms, 17 of 17). The gap since the request is time spent waiting for the user.
 - **Subagents.** The `.meta.json` beside each subagent file names the call that launched it.
+- **Server-side tools.** Tools that run on the model's server, such as the advisor, have their request and
+  their result as blocks inside replies. There is no `user` record with the result, and no approval.
+- **Old subagent progress.** Up to 2.1.84, the parent transcript also has `progress` records of type
+  `agent_progress`. They are skipped, because they only repeat the subagent's tool calls and results. A
+  scripted 2.1.84 session had the same call IDs in the subagent's own file, which LoopWatch reads. One in
+  2.1.85 no longer had the copies. If the subagent's file is lost, as in some public samples, its work is
+  not shown (LW-62).
 - **Unknown records.** Store the raw line for every record, so history can be mapped again after a
   parser fix. Most lines are Claude Code's own bookkeeping: list those types and skip them. Only what we
   do not recognise becomes `unmapped`. That is a record type, or something inside a known record, such as
