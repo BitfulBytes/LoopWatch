@@ -2,6 +2,7 @@ import { appendFile } from "node:fs/promises";
 import { COMMENT_MARKER, renderComment } from "./comment.ts";
 import { decide } from "./decision.ts";
 import { env, GitHubError, github, githubList, type PullRequest } from "./github.ts";
+import { changesOnlyOwnPackages } from "./lockfile.ts";
 import { parseVerdict } from "./verdict.ts";
 
 const LABELS = {
@@ -56,6 +57,26 @@ async function setComment(body: string): Promise<void> {
   else await github(`/issues/${number}/comments`, "POST", { body });
 }
 
+async function readFile(path: string, ref: string): Promise<string> {
+  const file = await github<{ content: string }>(`/contents/${path}?ref=${ref}`);
+  return Buffer.from(file.content, "base64").toString();
+}
+
+/** Drops the lockfile from the changed paths when no outside dependency changed. */
+async function withoutHarmlessLockfile(paths: string[], pull: PullRequest): Promise<string[]> {
+  if (!paths.includes("bun.lock")) return paths;
+  const { merge_base_commit: base } = await github<{ merge_base_commit: { sha: string } }>(
+    `/compare/${pull.base.sha}...${sha}`,
+  );
+  const [before, after] = await Promise.all([
+    readFile("bun.lock", base.sha),
+    readFile("bun.lock", sha),
+  ]);
+  return changesOnlyOwnPackages(before, after)
+    ? paths.filter((path) => path !== "bun.lock")
+    : paths;
+}
+
 if (merging) await requireApprovalStep();
 const pull = await readPullRequest();
 const files = await githubList<{ filename: string; previous_filename?: string }>(
@@ -66,8 +87,11 @@ await readPullRequest();
 const decision = decide({
   paths:
     files.length === pull.changed_files
-      ? files.flatMap(({ filename, previous_filename: old }) =>
-          old ? [filename, old] : [filename],
+      ? await withoutHarmlessLockfile(
+          files.flatMap(({ filename, previous_filename: old }) =>
+            old ? [filename, old] : [filename],
+          ),
+          pull,
         )
       : null,
   body: pull.body ?? "",

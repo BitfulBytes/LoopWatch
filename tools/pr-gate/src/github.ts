@@ -7,6 +7,10 @@ export function env(name: string): string {
 export interface PullRequest {
   body: string | null;
   changed_files: number;
+  state: "open" | "closed";
+  /** Null while GitHub is still working it out. */
+  mergeable: boolean | null;
+  base: { sha: string };
   head: { sha: string };
 }
 

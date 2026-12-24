@@ -15,10 +15,10 @@ describe("decide", () => {
     expect(decide(input)).toMatchObject({ door: "two-way", ready: true });
   });
 
-  it("holds back a two-way door with problems", () => {
+  it.each(["one-way", "two-way"] as const)("holds back a %s door with problems", (door) => {
     const problems = [{ kind: "bug" as const, location: "a.ts:1", description: "Wrong" }];
-    expect(decide({ ...input, verdict: { ...twoWay, problems } })).toMatchObject({
-      door: "two-way",
+    expect(decide({ ...input, verdict: { ...twoWay, door, problems } })).toMatchObject({
+      door,
       ready: false,
     });
   });
@@ -32,6 +32,6 @@ describe("decide", () => {
     ["the reviewer is unsure", { verdict: { ...twoWay, door: "unsure" as const } }],
     ["there is no review", { verdict: null }],
   ])("is one-way when %s", (_, change) => {
-    expect(decide({ ...input, ...change })).toMatchObject({ door: "one-way", ready: false });
+    expect(decide({ ...input, ...change })).toMatchObject({ door: "one-way" });
   });
 });

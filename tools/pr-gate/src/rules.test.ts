@@ -14,6 +14,7 @@ describe("matchRules", () => {
     "package.json",
     "bun.lock",
     ".gitignore",
+    "apps/web/screenshots/list.png",
     "packages/shared/src/event.ts",
     "apps/server/src/db/schema.ts",
     "apps/server/src/db/migrations/0001_init.sql",

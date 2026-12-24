@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # tools/pr-gate starts this after it merges
 
 permissions:
   contents: read

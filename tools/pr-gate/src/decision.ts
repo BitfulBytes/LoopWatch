@@ -3,7 +3,7 @@ import type { Problem, Verdict } from "./verdict.ts";
 
 export interface Decision {
   door: "one-way" | "two-way";
-  /** True when the pull request may merge without a person. */
+  /** False while the review has open findings. Nothing merges and nobody is asked to approve then. */
   ready: boolean;
   reasons: string[];
   problems: Problem[];
@@ -37,7 +37,7 @@ export function decide({ paths, body, verdict }: Input): Decision {
   if (door === "two-way" && verdict) reasons.push(verdict.reason);
   return {
     door,
-    ready: door === "two-way" && problems.length === 0,
+    ready: problems.length === 0,
     reasons,
     problems,
     blastRadius: verdict?.blastRadius ?? null,

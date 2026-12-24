@@ -26,5 +26,7 @@ See `README.md` for commands and layout.
   Without a way to upload images, commit them on the branch, link them as
   `https://raw.githubusercontent.com/BitfulBytes/LoopWatch/<full commit SHA>/<path>`, and delete them in
   the next commit. The links keep working and `main` stays free of images.
+- Open pull requests as drafts, and mark them ready only when everything is pushed. A ready two-way door
+  can merge by itself within minutes. If `tools/pr-gate` lists problems, fix them and push again.
 - `tools/pr-gate` runs by itself in GitHub Actions and labels pull requests as one-way or two-way doors.
   Do not run it or set its labels by hand. Its README explains the rules.

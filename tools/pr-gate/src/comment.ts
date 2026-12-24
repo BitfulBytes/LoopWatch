@@ -10,10 +10,10 @@ function clean(text: string): string {
 
 function outcome({ door, ready }: Decision, merging: boolean): string {
   if (!merging) return "Trial mode: this is only a label. Merging is still up to you.";
-  if (door === "one-way") return "Waiting for approval. Approving merges this commit.";
-  return ready
-    ? "Merges by itself once CI passes."
-    : "Will not merge until the problems below are fixed.";
+  if (!ready) return "Will not merge until a new push fixes the problems below.";
+  return door === "one-way"
+    ? "Waiting for approval. Approving merges this commit once CI passes."
+    : "Merges by itself once CI passes.";
 }
 
 export function renderComment(decision: Decision, sha: string, merging: boolean): string {

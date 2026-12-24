@@ -31,6 +31,7 @@ export const ONE_WAY_RULES: Rule[] = [
   },
   {
     // A dependency change always changes the lockfile, because CI installs with --frozen-lockfile.
+    // decide-cli.ts leaves the lockfile out when only links between our own packages changed.
     reason: "Adds or changes a dependency or the Bun version",
     paths: ["bun.lock", ".bun-version", "**/.npmrc", "patches/**"],
   },
@@ -49,6 +50,10 @@ export const ONE_WAY_RULES: Rule[] = [
     paths: ["apps/server/src/serve.ts", "apps/server/src/main.ts", "apps/web/vite.config.ts"],
   },
   { reason: "Could let private files into the repository", paths: ["**/.gitignore"] },
+  {
+    reason: "Adds an image, which stays in the history of `main`",
+    paths: ["**/*.{png,jpg,jpeg,gif,webp}"],
+  },
   { reason: "Records a project decision", paths: ["docs/decisions/**"] },
 ];
 

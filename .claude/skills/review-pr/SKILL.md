@@ -40,7 +40,8 @@ Ask: if this exact commit merges and turns out to be wrong, does reverting it pu
 - It changes a stored data format, the event schema or a migration.
 - It deletes data, or writes to or deletes Claude Code's own files.
 - It affects privacy or secrets, or lets the server listen beyond this machine.
-- It adds or changes a dependency.
+- It adds or changes an outside dependency. Our own workspaces using each other does not count, even when
+  it changes `bun.lock`.
 - It changes what CI checks, or how pull requests are reviewed or classified. Documentation about the gate
   does not count.
 - It records a project decision, asks for one, or settles something it should have asked about.

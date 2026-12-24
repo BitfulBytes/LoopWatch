@@ -100,7 +100,10 @@ jobs:
 
   approve:
     needs: decide
-    if: ${{ !cancelled() && vars.PR_GATE_MERGE == 'on' && needs.decide.outputs.door == 'one-way' }}
+    # Does not ask while the review has open findings.
+    if: >-
+      !cancelled() && vars.PR_GATE_MERGE == 'on' &&
+      needs.decide.outputs.door == 'one-way' && needs.decide.outputs.ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: one-way-door # GitHub asks the required reviewer before this job starts
@@ -115,9 +118,9 @@ jobs:
     timeout-minutes: 5
     steps:
       - run: |
-          if [ "$DOOR" = two-way ] && [ "$READY" = true ]; then exit 0; fi
-          if [ "$DOOR" = one-way ] && [ "$APPROVAL" = success ]; then exit 0; fi
-          echo "::error::Not ready to merge (door: ${DOOR:-unknown}, approval: $APPROVAL)."
+          if [ "$READY" = true ] && [ "$DOOR" = two-way ]; then exit 0; fi
+          if [ "$READY" = true ] && [ "$DOOR" = one-way ] && [ "$APPROVAL" = success ]; then exit 0; fi
+          echo "::error::Not ready to merge (door: ${DOOR:-unknown}, no findings: ${READY:-unknown}, approval: $APPROVAL)."
           exit 1
         env:
           DOOR: ${{ needs.decide.outputs.door }}
@@ -130,6 +133,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
+      actions: write # starts CI on main after merging
       checks: read
       contents: write
       pull-requests: write

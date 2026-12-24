@@ -33,18 +33,24 @@ loosen its own review.
 
 ## When it merges
 
-For now the gate only adds a label and a comment. It merges once the repository variable `PR_GATE_MERGE` is
-`on`:
+The gate only labels and comments until the repository variable `PR_GATE_MERGE` is `on`. It does not touch
+drafts. With the variable on, every ready pull request gets one of these:
 
-- A two-way door with no problems merges once CI passes. With problems, it waits for a new push.
-- A one-way door waits for approval on GitHub or in the mobile app. Approving it merges that commit, even
-  if the comment lists problems. A new push asks again.
+- **The review found problems:** nothing merges and nobody is asked. A new push starts a new review.
+- **Two-way door:** squash-merges once CI passes.
+- **One-way door:** GitHub asks the reviewer of the `one-way-door` environment. Approving squash-merges that
+  commit once CI passes. A new push needs a new approval.
+
+A pull request that was already open when the variable was turned on is left alone until its next push.
+
+If the merge fails, for example because of a conflict, the gate says why in a comment.
+
+To overrule the gate, merge by hand. To stop it, delete the variable.
 
 ## Limits
 
-- A pull request behind `main` is not merged. Update its branch, which reviews it again.
+- A pull request can merge while it is behind `main`, as long as it does not conflict. CI then runs on
+  `main`, but nothing undoes the merge if it fails.
 - Approved changes to workflow files have to be merged by hand, because GitHub does not let a workflow
   do it.
-- Merges made by the gate do not start CI on `main`. The up-to-date rule means the same code was
-  already checked.
 - The gate guards against mistakes. It does not stop someone who can change the repository's settings.
