@@ -6,17 +6,27 @@ A local-first playground for understanding coding-agent sessions and improving t
 
 [Bun](https://bun.sh) 1.5 or later (the version CI uses is in `.bun-version`). Node.js is not needed.
 
-## Install, run, check
+## Install and run
 
 ```bash
 bun install
+bun run start
 ```
+
+Then open <http://127.0.0.1:4600>. The list is empty until you [choose a repository](#choose-repositories).
+Stop it with Ctrl+C. Your sessions are still there the next time, and it catches up with what it missed.
+
+After `git pull`, run both commands again. `start` builds the web app each time, which takes about a second.
+
+## Develop
 
 ```bash
 bun run dev
 ```
 
-Then open <http://127.0.0.1:5173>. The list is empty until you [choose a repository](#choose-repositories).
+Then open <http://127.0.0.1:5173>. The server and the web app reload when you change the code. It shows
+the same sessions as `bun run start`, so stop that first: both use port 4600.
+
 To work with invented sessions from `packages/fixtures` instead, run:
 
 ```bash
@@ -46,9 +56,11 @@ plain `bun test` at the root does not give the web tests a DOM.
 
 ## Ports
 
-Both listen on loopback only. To run a second copy (for example from another worktree), change them:
+`bun run start` uses only 4600. `bun run dev` uses 4600 for the server and 5173 for the web app. All
+listen on loopback only. To use others (for example for a second copy from another worktree):
 
 ```bash
+LOOPWATCH_PORT=4601 bun run start
 LOOPWATCH_PORT=4601 LOOPWATCH_WEB_PORT=5174 bun run dev
 ```
 
@@ -57,7 +69,7 @@ LOOPWATCH_PORT=4601 LOOPWATCH_WEB_PORT=5174 bun run dev
 A session is idle after 10 minutes without activity. To change that:
 
 ```bash
-LOOPWATCH_IDLE_MINUTES=30 bun run dev
+LOOPWATCH_IDLE_MINUTES=30 bun run start
 ```
 
 ## Choose repositories
