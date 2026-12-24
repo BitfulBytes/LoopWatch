@@ -107,19 +107,16 @@ function findEnding(data: JsonObject, isError: boolean): Ending {
     return { failure: "interrupted", approval: null, hasRun: false };
   }
 
-  if (
-    decision === "reject" ||
-    data.toolDenialByPerson === true ||
-    data.toolDenialKind === "permission-rule"
-  ) {
-    const denied = { granted: false, decidedBy: findDecidedBy(data) };
-    return { failure: "refused", approval: denied, hasRun: false };
-  }
-
+  const kind = data.toolDenialKind;
+  const isDecided = decision === "reject" || data.toolDenialByPerson === true;
   // Older versions, such as 2.1.303, write the same for a call that the user refused and one that
   // the user stopped while it was running. Both interrupt the agent.
-  if (data.toolDenialKind !== undefined) {
+  if (!isDecided && (kind === "user-rejected" || kind === "cancelled")) {
     return { failure: "interrupted", approval: null, hasRun: false };
+  }
+  if (isDecided || kind !== undefined) {
+    const denied = { granted: false, decidedBy: findDecidedBy(data) };
+    return { failure: "refused", approval: denied, hasRun: false };
   }
   return { failure: "error", approval: granted, hasRun: true };
 }

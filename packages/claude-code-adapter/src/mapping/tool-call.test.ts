@@ -181,6 +181,7 @@ describe("a refused call", () => {
       null,
     ],
     ["something unknown", decision("reject", "from-the-future"), null, null],
+    ["a kind of denial we do not know", { toolDenialKind: "from-the-future" }, null, null],
   ])("by %s never ran", (_, more, decidedBy, approvalWaitMs) => {
     expect(results([request(0), failure(5, "No", more)])).toEqual([
       { type: "approval.denied", decidedBy },
