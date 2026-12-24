@@ -14,6 +14,8 @@
   "scripts": {
     "dev": "bun run --parallel --filter '*' dev",
     "dev:fixtures": "LOOPWATCH_FIXTURES=1 bun run dev",
+    "dev:replay": "LOOPWATCH_FIXTURES=empty bun run dev",
+    "replay": "bun apps/server/src/replay-cli.ts",
     "repos": "bun apps/server/src/repositories-cli.ts",
     "remap": "bun apps/server/src/remap-cli.ts",
     "check": "bun run lint && bun run typecheck && bun run test",

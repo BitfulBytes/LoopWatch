@@ -3,6 +3,7 @@ import {
   followTranscripts,
   identifyTranscript,
   readFullOutput,
+  readLaunchingCall,
   type TranscriptLine,
   workingFolder,
 } from "@loopwatch/claude-code-adapter";
@@ -106,7 +107,10 @@ export function captureTranscripts(options: CaptureOptions): Capture {
     const repositoryPath = repositoryFor(file, lines);
     if (repositoryPath === null) return;
 
-    const launchedByCallId = events.transcript(file)?.launchedByCallId ?? null;
+    const before = events.transcript(file);
+    // Claude Code can still be writing it at first. Once stored it is kept, as the file gets deleted.
+    const launchedByCallId =
+      before?.launchedByCallId ?? (await readBeside(readLaunchingCall(file), file));
     const complete: StoredLine[] = [];
     const fullOutputs = [];
     for (const line of lines) {
@@ -116,7 +120,7 @@ export function captureTranscripts(options: CaptureOptions): Capture {
         complete.push(stored);
         continue;
       }
-      const fullOutput = await readOutput(line);
+      const fullOutput = await readBeside(readFullOutput(line), file);
       complete.push({ ...line, fullOutput });
       if (fullOutput !== null) fullOutputs.push({ file, offset: line.offset, content: fullOutput });
     }
@@ -125,22 +129,35 @@ export function captureTranscripts(options: CaptureOptions): Capture {
     // Only kept again once the batch is stored. After a failure it has seen lines that are not.
     mappers.delete(file);
     let map = mapper?.map;
-    if (!map || mapper?.nextOffset !== first.offset) {
+    const callFound = before !== null && before.launchedByCallId !== launchedByCallId;
+    if (!map || mapper?.nextOffset !== first.offset || callFound) {
       map = createTranscriptMapper(file, { repositoryPath, launchedByCallId });
-      for (const line of events.linesOf(file)) if (line.offset < first.offset) map(line);
+      const earlier = events.linesOf(file).filter(({ offset }) => offset < first.offset);
+      const remapped = earlier.flatMap(map);
+      if (callFound) replaceEarlier(earlier, remapped);
     }
     sessions.ingest({ lines, events: complete.flatMap(map), fullOutputs, launchedByCallId });
     mappers.set(file, { nextOffset: last.nextOffset, map });
     reported.delete(file);
   }
 
-  /** An output that cannot be read must not hold back the transcript. Mapping adds a warning. */
-  async function readOutput(line: TranscriptLine): Promise<string | null> {
+  /** A file beside the transcript that cannot be read must not hold back the transcript. */
+  async function readBeside(reading: Promise<string | null>, file: string) {
     try {
-      return await readFullOutput(line);
+      return await reading;
     } catch (error) {
-      report(error, `an output of ${line.file}`);
+      report(error, `a file that belongs to ${file}`);
       return null;
+    }
+  }
+
+  /** Adds the launching call to events that were stored before it was known. */
+  function replaceEarlier(lines: StoredLine[], remapped: AgentEvent[]) {
+    try {
+      events.replaceEvents(lines, remapped);
+    } catch (error) {
+      // They are still correct without it, so continue with the new lines.
+      report(error, `the launching call of ${lines[0]?.file}`);
     }
   }
 

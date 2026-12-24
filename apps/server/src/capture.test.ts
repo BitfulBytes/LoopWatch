@@ -183,6 +183,29 @@ describe("capture", () => {
     expect(stored()).toEqual(before);
   });
 
+  it("links a subagent to its call, also in events stored before the call was known", async () => {
+    const subagent = join(root, "folder", SESSION, "subagents", "agent-1.jsonl");
+    const meta = subagent.replace(".jsonl", ".meta.json");
+    const calls = () =>
+      stored().flatMap(({ subagent }) => (subagent ? [subagent.launchedByCallId] : []));
+    write([prompt("a")]);
+    write([call("b")], subagent);
+    writeFileSync(meta, '{"toolUs');
+    await start();
+    expect(calls()).toEqual([null]);
+
+    writeFileSync(meta, JSON.stringify({ toolUseId: "call-1" }));
+    write([result("c", "b", "found")], subagent);
+    await until(() => calls().length === 2);
+    expect(calls()).toEqual(["call-1", "call-1"]);
+
+    await restart(() => {
+      rmSync(meta);
+      write([call("d")], subagent);
+    });
+    expect(calls()).toEqual(["call-1", "call-1", "call-1"]);
+  });
+
   it("turns lines that cannot be read into warnings and continues", async () => {
     write([prompt("a"), '{"cut', "", "nul \0 and \ud800", prompt("b")]);
     await start();
@@ -399,7 +422,7 @@ describe("mapping again", () => {
   });
 });
 
-it("neither opens the database nor follows transcripts with mock data", async () => {
+it.each(["1", "empty"])("does not store or follow anything with mock data %p", async (fixtures) => {
   write([prompt("a")]);
   const home = join(temp, "home");
   mkdirSync(home);
@@ -408,7 +431,7 @@ it("neither opens the database nor follows transcripts with mock data", async ()
     HOME: home,
     CLAUDE_CONFIG_DIR: join(temp, "claude"),
     LOOPWATCH_PORT: "0",
-    LOOPWATCH_FIXTURES: "1",
+    LOOPWATCH_FIXTURES: fixtures,
   };
   const server = Bun.spawn(["bun", join(import.meta.dir, "main.ts")], { env, stdout: "pipe" });
   const { value } = await server.stdout.getReader().read();

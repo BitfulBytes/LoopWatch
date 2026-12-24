@@ -1,7 +1,8 @@
 import { existsSync, type FSWatcher, watch } from "node:fs";
 import { open, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { findTranscripts, hasCode, isTranscript, transcriptRoot } from "./find-transcripts.ts";
+import { findTranscripts, isTranscript, transcriptRoot } from "./find-transcripts.ts";
+import { hasCode } from "./has-code.ts";
 import { isLineStart, readLines, type TranscriptLine } from "./read-lines.ts";
 
 export interface FollowOptions {

@@ -39,7 +39,7 @@ const MAPPERS: CreateEventMapper[] = [
 export interface TranscriptContext {
   /** Root of the repository the user chose to follow. */
   repositoryPath: string;
-  /** Call that launched the subagent. Null for the main agent, or when it is not known. */
+  /** From `readLaunchingCall`. Null for the main agent, or when it is not known. */
   launchedByCallId: string | null;
 }
 

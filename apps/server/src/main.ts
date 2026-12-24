@@ -3,22 +3,31 @@ import { captureTranscripts } from "./capture.ts";
 import { dataFolder } from "./data-folder.ts";
 import { openEventStore } from "./event-store.ts";
 import { createFixtureStore } from "./fixture-store.ts";
+import { MemorySessionStore } from "./memory-session-store.ts";
 import { listRepositories } from "./repositories.ts";
 import { serve } from "./serve.ts";
+import type { SessionStore } from "./session-store.ts";
 import { SqliteSessionStore } from "./sqlite-session-store.ts";
 
-const port = Number(process.env.LOOPWATCH_PORT ?? 4600);
+// With mock data the database stays closed and nothing is followed, so invented and real sessions
+// never mix. "1" starts with every invented session, "empty" with none, so that they can be replayed.
+const fixtures = process.env.LOOPWATCH_FIXTURES;
+if (fixtures === "1") start(createFixtureStore(), true);
+else if (fixtures === "empty") start(new MemorySessionStore(), true);
+else startCapturing();
 
-if (process.env.LOOPWATCH_FIXTURES === "1") {
-  // The database stays closed and nothing is followed, so invented and real sessions never mix.
-  const server = serve(port, createApp(createFixtureStore(), { mockData: true }));
-  console.log(`LoopWatch server listening on ${server.url} with mock data`);
-} else {
+function start(store: SessionStore, mockData: boolean) {
+  const port = Number(process.env.LOOPWATCH_PORT ?? 4600);
+  const server = serve(port, createApp(store, { mockData }));
+  console.log(`LoopWatch server listening on ${server.url}${mockData ? " with mock data" : ""}`);
+}
+
+function startCapturing() {
   const folder = dataFolder();
   const events = openEventStore(folder);
   const sessions = new SqliteSessionStore(events);
-  const server = serve(port, createApp(sessions));
-  console.log(`LoopWatch server listening on ${server.url}`);
+  // First, because it fails when the port is taken.
+  start(sessions, false);
   // Stopping needs no care: each batch is stored completely or not at all.
   captureTranscripts({ dataFolder: folder, events, sessions });
   if (listRepositories(folder).every(({ removed }) => removed)) {
