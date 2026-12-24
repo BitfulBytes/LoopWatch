@@ -474,6 +474,14 @@ describe("other lines", () => {
     expect(map([{ ...hooks, hookErrors: ["failed"] }])).toMatchObject([{ type: "unmapped" }]);
   });
 
+  it("become unmapped when the progress of a tool holds the work of a subagent", () => {
+    const progress = (type: string) => ({ type: "progress", data: { type } });
+    expect(map([progress("hook_progress")])).toEqual([]);
+    expect(map([progress("agent_progress")])).toMatchObject([
+      { type: "unmapped", payload: { recordType: "agent_progress" } },
+    ]);
+  });
+
   it("become unmapped when a message was relayed from a project conversation", () => {
     const origin = { kind: "task-notification", subkind: "projects-relay" };
     const events = map([...conversation, userMessage("u9", "a1", "Hello", { origin })]);

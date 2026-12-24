@@ -126,7 +126,11 @@ function findEnding(data: JsonObject, isError: boolean): Ending {
 function findDecidedBy(data: JsonObject): DecidedBy {
   if (data.toolDenialByPerson === true) return "user";
   const source = asString(asObject(data.permissionDecision)?.source);
-  if (source === null) return data.toolDenialKind === "permission-rule" ? "policy" : null;
+  if (source === null) {
+    const kind = asString(data.toolDenialKind);
+    // In auto mode a classifier decides. It also refuses when it cannot be reached or understood.
+    return kind === "permission-rule" || kind?.startsWith("automode-") ? "policy" : null;
+  }
   if (source.startsWith("user_")) return "user";
   return source === "config" || source === "hook" ? "policy" : null;
 }

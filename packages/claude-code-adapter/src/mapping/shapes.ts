@@ -33,6 +33,13 @@ const BOOKKEEPING = [
   // Name where the session came from, and comments on artifacts.
   "derived-from",
   "artifact-autoreact-ledger",
+  // Links to a published page, to the parent of a fork, and to a session's remote control.
+  "frame-link",
+  "fork-context-ref",
+  "bridge-session",
+  "artifact-comment-monitor",
+  // Repeated while a tool runs, up to 2.1.84. That of a subagent is reported. See `shapesOf`.
+  "progress",
   // Holds only numeric codes. What they mean is not known.
   "data-flow-incomplete",
   // Seen in a browser session, but its contents were not checked. Assumed to belong to the `data_flow`
@@ -64,37 +71,67 @@ const KNOWN = {
     "stop_hook_summary",
     // How long a turn took, and a recap for a user who was away.
     "turn_duration",
+    "bridge_status",
     "away_summary",
   ],
   attachment: [
     "queued_command",
+    // Hooks that worked, and what they told the model. Failed ones are not known yet.
+    "hook_success",
+    "async_hook_response",
+    "hook_additional_context",
+    "hook_system_message",
+    // A background task's state. Its end is left out as well.
+    "task_status",
     // Context and instructions for the model, or facts about the session's setup.
     "agent_listing_delta",
+    "agent_mention",
+    "already_read_file",
     "auto_mode",
+    "auto_mode_exit",
+    "bash_output_audience_note",
+    "batching_reminder_sent",
+    "budget_usd",
     "command_permissions",
+    "companion_intro",
     "compact_file_reference",
+    "context_tip",
     "credential_org",
     "critical_system_reminder",
     "date",
     "date_change",
     "deferred_tools_delta",
     "deferred_tools_record",
+    "diagnostics",
+    "directory",
+    "dynamic_skill",
     "environment",
     "instructions",
     "invoked_skills",
     "mcp_instructions_delta",
     "model",
     "nested_memory",
+    "opened_file_in_ide",
+    "output_style",
+    "plan_file_reference",
+    "plan_mode",
+    "plan_mode_exit",
+    "plan_mode_reentry",
     "prompt_snapshot",
+    "read_truncation_notice",
     "remote_session_change",
     "sandbox_instructions",
+    "selected_lines_in_ide",
     "session_context",
     "silent_turn_reminder",
     "skill_listing",
     "task_reminder",
+    "todo_reminder",
     "total_tokens_reminder",
     "ultra_effort_enter",
     "ultra_effort_exit",
+    "ultrathink_effort",
+    "workflow_keyword_request",
     // Text of a file that the user mentioned, or that changed outside the session.
     "file",
     "edited_text_file",
@@ -126,7 +163,15 @@ const KNOWN = {
     "ide_selection",
   ],
   "call ending": ["stopped_during_run", "stopped_before_run"],
-  "denial kind": ["user-rejected", "cancelled", "interrupted", "permission-rule"],
+  "denial kind": [
+    "user-rejected",
+    "cancelled",
+    "interrupted",
+    "permission-rule",
+    "automode-blocked",
+    "automode-unavailable",
+    "automode-parsing-error",
+  ],
   decision: ["accept", "reject"],
   "decision source": ["config", "hook"],
 } satisfies Record<string, string[]>;
@@ -151,11 +196,13 @@ export function shapesOf(record: TranscriptRecord): Shape[] {
     shapes.push({ kind, value: name, known });
   };
 
-  add("record", type);
+  // This can hold work that later versions write to the subagent's own transcript.
+  const isAgentProgress = type === "progress" && asObject(data.data)?.type === "agent_progress";
+  add("record", isAgentProgress ? "agent_progress" : type);
   if (type === "system") {
     const failed = data.preventedContinuation === true || hasItems(data.hookErrors);
     const isFailedHook = data.subtype === "stop_hook_summary" && failed;
-    add("system record", isFailedHook ? "stop_hook_summary with errors" : data.subtype);
+    add("system record", isFailedHook ? "failed_stop_hook" : data.subtype);
   }
   if (type === "attachment") {
     const attachment = asObject(data.attachment);

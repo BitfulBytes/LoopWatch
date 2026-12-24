@@ -197,6 +197,7 @@ describe("a refused call", () => {
       null,
     ],
     ["a rule, without details", { toolDenialKind: "permission-rule" }, "policy", null],
+    ["auto mode", { toolDenialKind: "automode-blocked" }, "policy", null],
     [
       "nobody being there to ask",
       { toolDenialKind: "user-rejected", ...decision("reject", "config") },
