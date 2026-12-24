@@ -381,6 +381,8 @@ describe("assistant messages", () => {
       error: "rate_limit",
     });
     expect(failed({})?.payload.error).toBe("unknown");
+    const namesModel = { ...message, model: "some-model" };
+    expect(failed({ message: namesModel })?.payload.modelResponse).toBeNull();
   });
 
   it.each<[string, JsonObject]>([

@@ -11,12 +11,11 @@ export const NO_MODEL = "<synthetic>";
  * each repeats the response's ID and its full usage.
  */
 export function modelResponse(record: TranscriptRecord): ModelResponse | null {
+  if (record.type !== "assistant" || record.data.isApiErrorMessage === true) return null;
   const message = asObject(record.data.message);
   const id = asString(message?.id);
   const model = asString(message?.model);
-  if (record.type !== "assistant" || id === null || model === null || model === NO_MODEL) {
-    return null;
-  }
+  if (id === null || model === null || model === NO_MODEL) return null;
   return { id, model, usage: usage(message?.usage) };
 }
 
