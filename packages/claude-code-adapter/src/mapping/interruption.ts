@@ -1,5 +1,6 @@
 import type { CreateEventMapper, EventDraft } from "./event-mapper.ts";
 import { isInterruptionMarker } from "./interruption-marker.ts";
+import { NO_MODEL } from "./model-response.ts";
 import { promptText } from "./prompt.ts";
 import { asObject, messageContent, type TranscriptRecord, textBlocks } from "./record.ts";
 
@@ -48,9 +49,10 @@ export const createInterruptionMapper: CreateEventMapper = () => {
   };
 };
 
-function isFilledInReply(record: TranscriptRecord): boolean {
+/** Written by Claude Code when a session is resumed after a prompt without a reply. */
+export function isFilledInReply(record: TranscriptRecord): boolean {
   return (
-    asObject(record.data.message)?.model === "<synthetic>" &&
+    asObject(record.data.message)?.model === NO_MODEL &&
     textBlocks(messageContent(record)).join() === "No response requested."
   );
 }

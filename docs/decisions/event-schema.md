@@ -53,6 +53,12 @@ erDiagram
     INTEGER raw_offset FK "raw.offset, nullable"
     TEXT payload "payload, as JSON"
   }
+  quarantined_events {
+    INTEGER id PK
+    TEXT received_at
+    TEXT error "why it is invalid"
+    TEXT content UK "the event as received, as JSON"
+  }
 ```
 
 ## Decisions
@@ -122,6 +128,15 @@ again from the beginning, and the store compares each line with the one it has a
   event.
 - An `id` can hold a byte offset, so an old and a new line can lead to the same one. The event from the
   newer line then takes the place of the old one, with a new `position`.
+
+### 9. An invalid event is set aside, and the rest of its batch is stored
+
+- It goes to `quarantined_events` as it was received, with the reason. The sender is told which events
+  were invalid, and the server logs why, without quoting their content.
+- The batch still counts as received. Otherwise the sender would repeat it forever, and one bad event
+  would hold back every event after it.
+- An event is also invalid when `raw` points to a line that is not stored, because it could not be rebuilt.
+- The same invalid event is kept once, so repeating a batch changes nothing.
 
 ## Left out because nothing can fill it
 
