@@ -19,6 +19,8 @@ const BOOKKEEPING = [
   "mode",
   "permission-mode",
   "queue-operation",
+  // Names the session's working folder. Repeated about once per model request, also when it stays the same.
+  "relocated",
   "tools-used",
   // Seen in a browser session, but its contents were not checked. Assumed to belong to the `data_flow`
   // field that the 2.1.358 program sends with API requests.

@@ -79,6 +79,14 @@ export function attachment(uuid: string, parentUuid: string, content: JsonObject
 /** Written when Claude Code leaves a session. */
 export const costState = { type: "cost-state", sessionId: SESSION, totalCostUSD: 0.01 };
 
+/** Session details that Claude Code repeats around each model request, also when none of them changed. */
+export const sessionDetails = [
+  { type: "last-prompt", sessionId: SESSION, lastPrompt: "Fix the clock" },
+  { type: "custom-title", sessionId: SESSION, customTitle: "Fix the clock" },
+  { type: "relocated", relocatedCwd: "/work/demo", sessionId: SESSION },
+  { type: "agent-name", sessionId: SESSION, agentName: "Fix the clock" },
+];
+
 /** Lines of one transcript, with the offsets they would have in a file. Text is kept as it is. */
 export function storedLines(records: (JsonObject | string)[], file = FILE): StoredLine[] {
   let offset = 0;
