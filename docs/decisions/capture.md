@@ -60,10 +60,11 @@ time to first token and retries, which we do not need now.
   complete lines only. On start, scan for anything missed, then watch.
 - **Identity.** Use the session ID plus the record `uuid`. Some record types have no `uuid`, so use
   the byte offset for those.
-- **Forks.** A forked session repeats its parent's records with the same `uuid`s under its own session
-  ID. Count those once when comparing sessions, or a fork looks like a recurring problem.
-  `/branch` marks them with `forkedFrom`. `--fork-session` does not, but its replies carry the original
-  `requestSessionId` and its prompts keep their original ID in `turnPromptId`.
+- **Forks.** A forked session repeats its parent's records with the same `uuid`s. Count those once when
+  comparing sessions, or a fork looks like a recurring problem. A fork made in the desktop app keeps the
+  parent's `sessionId` on them. Other forks replace it: `/branch` marks them with `forkedFrom`.
+  `--fork-session` does not, but its replies carry the original `requestSessionId` and its prompts keep
+  their original ID in `turnPromptId`.
 - **Resumes.** Not recorded. `cost-state` is written when Claude Code leaves a session, so activity after
   it means a resume. Infer it and label it as inferred. A resume after a crash is missed.
 - **Tokens.** One model message can span several records that repeat its usage. Count each
