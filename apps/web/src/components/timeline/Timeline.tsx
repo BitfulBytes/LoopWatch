@@ -1,5 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { PageMessage } from "@/components/Page.tsx";
 import type { StoredEvent } from "@/session-stream.ts";
+import { FilterBar } from "./FilterBar.tsx";
+import { filterRows, NO_FILTER } from "./filter.ts";
 import { RowRenderer } from "./RowRenderer.tsx";
 import { buildRows } from "./rows.ts";
 import { SummaryBar } from "./SummaryBar.tsx";
@@ -19,16 +22,27 @@ export function Timeline({ events }: { events: StoredEvent[] }) {
   const lastRow = rows.at(-1);
   // By time, because an older event can arrive last.
   const latest = lastRow?.kind === "step" ? lastRow.events.at(-1) : lastRow?.event;
+  const [filter, setFilter] = useState(NO_FILTER);
+  const { shown, counts } = useMemo(() => filterRows(rows, filter), [rows, filter]);
 
   return (
     <>
-      {latest && <SummaryBar summary={summary} latest={latest} />}
+      {latest && (
+        <>
+          <SummaryBar summary={summary} latest={latest} shown={shown} />
+          <FilterBar filter={filter} counts={counts} onChange={setFilter} />
+        </>
+      )}
       <div className="min-h-0 flex-1 overflow-auto">
-        <ol aria-label="Timeline" className="min-w-240 py-1">
-          {rows.map((row) => (
-            <RowRenderer key={row.id} row={row} longestMs={longestMs} />
-          ))}
-        </ol>
+        {rows.length > 0 && shown.length === 0 ? (
+          <PageMessage title="Nothing matches this filter" />
+        ) : (
+          <ol aria-label="Timeline" className="min-w-240 py-1">
+            {shown.map((row) => (
+              <RowRenderer key={row.id} row={row} longestMs={longestMs} />
+            ))}
+          </ol>
+        )}
       </div>
     </>
   );

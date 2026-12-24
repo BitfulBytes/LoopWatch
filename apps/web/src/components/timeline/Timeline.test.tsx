@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { fixtures } from "@loopwatch/fixtures";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { ROW_TYPES } from "./row-type.ts";
 import type { EventOf, EventType, SessionEvent } from "./rows.ts";
 import { Timeline } from "./Timeline.tsx";
 
@@ -245,5 +246,102 @@ describe("summary", () => {
   it("shows nothing for a session without events", () => {
     show([]);
     expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
+  });
+});
+
+describe("filter", () => {
+  /** A filter button, whose name ends in the number of rows it shows. */
+  const toggle = (name: string) =>
+    screen.getByRole("button", { name: new RegExp(`^${name} \\d+$`) });
+  const press = (name: string) => fireEvent.click(toggle(name));
+  const isPressed = (name: string) => toggle(name).getAttribute("aria-pressed") === "true";
+  const shownTypes = () => new Set(texts().map((text) => text.split(" | ")[0]));
+  const overviewLinks = () =>
+    within(screen.getByRole("navigation", { name: "Run overview" })).queryAllByRole("link");
+
+  it.each(Object.entries(fixtures))("shows the rows each button of %s counts", (_name, events) => {
+    show(events);
+    const total = rows().length;
+    const types = ROW_TYPES.filter((type) => screen.queryByText(type, { selector: "button" }));
+    let counted = 0;
+    for (const type of types) {
+      press(type);
+      expect([...shownTypes()]).toEqual([type]);
+      expect(toggle(type).textContent).toBe(`${type} ${rows().length}`);
+      counted += rows().length;
+      press(type);
+    }
+    expect(counted).toBe(total);
+    expect(rows()).toHaveLength(total);
+  });
+
+  it("combines types, and All shows everything again", () => {
+    show(fixtures["clean-run"]);
+    const total = rows().length;
+    expect(isPressed("All")).toBe(true);
+    press("Prompt");
+    press("Test");
+    expect(shownTypes()).toEqual(new Set(["Prompt", "Test"]));
+    expect(isPressed("All")).toBe(false);
+    press("All");
+    expect(rows()).toHaveLength(total);
+    expect(isPressed("Prompt")).toBe(false);
+  });
+
+  it("shows only failures, also within a type", () => {
+    show([
+      event(0, "prompt.submitted", { text: "Go" }),
+      event(1, "assistant.message", { text: "Fine", modelResponse: null, error: null }),
+      event(2, "assistant.message", { text: "", modelResponse: null, error: "overloaded_error" }),
+      ...push(),
+      failed({}),
+    ]);
+    press("Failures only");
+    expect(texts()).toEqual([
+      "Command | git push | Failed",
+      "Message | The model request failed | Failedoverloaded_error",
+    ]);
+    expect(toggle("Prompt").textContent).toBe("Prompt 0");
+    press("Message");
+    expect(rows()).toHaveLength(1);
+    press("Failures only");
+    expect(rows()).toHaveLength(2);
+  });
+
+  it("does not count refused or interrupted calls as failures", () => {
+    show([...push(), failed({ reason: "refused" })]);
+    press("Failures only");
+    expect(screen.getByText("Nothing matches this filter")).toBeDefined();
+    cleanup();
+    show([...push(), failed({ reason: "interrupted" })]);
+    expect(toggle("Failures only").textContent).toBe("Failures only 0");
+  });
+
+  it("only links to rows that are shown, and keeps the summary of the whole session", () => {
+    show(fixtures["repeated-failing-command"]);
+    press("Failures only");
+    const ids = rows().map((row) => `#${encodeURIComponent(row.id)}`);
+    expect(overviewLinks().length).toBeGreaterThan(0);
+    expect(overviewLinks().every((link) => ids.includes(link.getAttribute("href") ?? ""))).toBe(
+      true,
+    );
+    expect(screen.getByText("4 of 5 steps failed")).toBeDefined();
+    press("Failures only");
+    press("Prompt");
+    expect(overviewLinks()).toHaveLength(0);
+  });
+
+  it("keeps the filter when events arrive", () => {
+    const stored = (events: SessionEvent[]) =>
+      events.map((event, index) => ({ position: index + 1, event }));
+    const first = event(0, "prompt.submitted", { text: "First" });
+    const { rerender } = render(<Timeline events={stored([first])} />);
+    press("Prompt");
+    const more = [
+      event(1, "session.resumed", {}),
+      event(2, "prompt.submitted", { text: "Second" }),
+    ];
+    rerender(<Timeline events={stored([first, ...more])} />);
+    expect(texts()).toEqual(["Prompt | First", "Prompt | Second"]);
   });
 });
