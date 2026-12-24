@@ -197,6 +197,7 @@ describe("a refused call", () => {
       null,
     ],
     ["a rule, without details", { toolDenialKind: "permission-rule" }, "policy", null],
+    ["auto mode", { toolDenialKind: "automode-blocked" }, "policy", null],
     [
       "nobody being there to ask",
       { toolDenialKind: "user-rejected", ...decision("reject", "config") },
@@ -239,6 +240,12 @@ describe("a call that the user stopped", () => {
     [
       "in a version that does not say if it ran",
       [request(0), failure(9, "No", { toolDenialKind: "user-rejected" })],
+      null,
+      null,
+    ],
+    [
+      "without saying by whom",
+      [request(0), failure(9, "No", { toolDenialKind: "interrupted" })],
       null,
       null,
     ],

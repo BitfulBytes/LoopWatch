@@ -1,6 +1,11 @@
 import { basename, dirname, join } from "node:path";
 import { savedOutputPath } from "./mapping/cut-output.ts";
-import { asObject, identifyTranscript, type StoredLine } from "./mapping/record.ts";
+import {
+  asObject,
+  identifyTranscript,
+  type StoredLine,
+  subagentSessionFolder,
+} from "./mapping/record.ts";
 
 /**
  * Reads the full text of an output that is cut in this line. Null when nothing is cut, or when the
@@ -15,8 +20,8 @@ export async function readFullOutput({
 
   // The path is part of the session's text, so only its name is used. That also finds the file when
   // the transcripts were moved. Subagents share the folder of their session.
-  const { sessionId, subagentId } = identifyTranscript(file);
-  const session = subagentId === null ? join(dirname(file), sessionId) : dirname(dirname(file));
+  const session =
+    subagentSessionFolder(file) ?? join(dirname(file), identifyTranscript(file).sessionId);
   const saved = Bun.file(join(session, "tool-results", basename(path)));
   return (await saved.exists()) ? await saved.text() : null;
 }

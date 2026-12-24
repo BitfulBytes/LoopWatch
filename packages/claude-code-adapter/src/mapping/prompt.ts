@@ -2,8 +2,11 @@ import type { CreateEventMapper } from "./event-mapper.ts";
 import { isInterruptionMarker } from "./interruption-marker.ts";
 import { asObject, messageContent, type TranscriptRecord, textBlocks } from "./record.ts";
 
-/** Blocks that Claude Code or an editor puts beside what the user wrote. */
-const ADDED_BLOCK = /^\s*<(system-reminder|ide_opened_file|ide_selection)>/;
+/**
+ * What Claude Code or an editor puts before what the user wrote, in a block of its own or in the same
+ * text. Without a closing tag, the whole text counts as added.
+ */
+const ADDED_TEXT = /^(\s*<(system-reminder|ide_opened_file|ide_selection)>[\s\S]*?(<\/\2>\s*|$))+/;
 
 /**
  * Whole messages that are not prompts. A command that Claude Code handles itself, such as `/clear`,
@@ -44,7 +47,8 @@ function userText(content: unknown): string | null {
   if (!isMessage) return null;
 
   const text = textBlocks(content)
-    .filter((block) => !ADDED_BLOCK.test(block))
+    .map((block) => block.replace(ADDED_TEXT, ""))
+    .filter((block) => block !== "")
     .join("\n");
   return NOT_A_PROMPT.test(text) ? null : asTyped(text);
 }

@@ -289,6 +289,17 @@ describe("prompts", () => {
     expect(prompts(map([prompt("p1", null, text)]))).toEqual([text]);
   });
 
+  it("keep what the user wrote after something that was added to the same text", () => {
+    const reminder = "<system-reminder>\nBe nice\n</system-reminder>\n";
+    const selection = "<ide_selection>a.ts</ide_selection>";
+    const textOf = (content: string | JsonObject[]) => prompts(map([prompt("p1", null, content)]));
+
+    expect(textOf(`${reminder}${selection}\nFix the bug`)).toEqual(["Fix the bug"]);
+    expect(textOf([{ type: "text", text: `${reminder}Fix the bug` }])).toEqual(["Fix the bug"]);
+    expect(textOf(`Why is ${selection} here?`)).toEqual([`Why is ${selection} here?`]);
+    expect(textOf(`${reminder}<task-notification>Done</task-notification>`)).toEqual([]);
+  });
+
   it("join the user's text blocks, without images or what an editor added", () => {
     const content = [
       { type: "text", text: "<ide_opened_file>notes.md</ide_opened_file>" },
@@ -460,6 +471,20 @@ describe("subagents", () => {
   });
 });
 
+describe("a workflow's subagent", () => {
+  it("belongs to the session that ran the workflow, and is not a copy", () => {
+    const file = `/transcripts/-work-demo/${SESSION}/subagents/workflows/wf_1/agent-a1.jsonl`;
+    const mapLine = createTranscriptMapper(file, {
+      repositoryPath: "/work/demo",
+      launchedByCallId: null,
+    });
+    const events = storedLines([reply("s1", "s0", "Done")], file).flatMap(mapLine);
+    expect(events).toMatchObject([
+      { sessionId: SESSION, subagent: { id: "a1" }, copiedByFork: false },
+    ]);
+  });
+});
+
 describe("other lines", () => {
   it("give no event for known bookkeeping", () => {
     expect(map([{ type: "mode", mode: "normal" }, { type: "file-history-snapshot" }])).toEqual([]);
@@ -482,6 +507,40 @@ describe("other lines", () => {
       { recordType: null },
     ]);
     expect(events[0]?.id).toBe(`${SESSION}:main@0:unmapped`);
+  });
+
+  it("become unmapped when something inside a known record is not known", () => {
+    const events = map([
+      { type: "system", subtype: "new" },
+      { type: "attachment", attachment: { type: "new" } },
+      { type: "assistant", message: { content: [{ type: "new" }, { type: "new" }] } },
+    ]);
+    const unmapped = events.filter(({ type }) => type === "unmapped");
+    expect(unmapped.map(({ payload }) => payload)).toEqual([
+      { recordType: "system record: new" },
+      { recordType: "attachment: new" },
+      { recordType: "reply block: new" },
+    ]);
+  });
+
+  it("become unmapped when a stop hook failed, and not when it worked", () => {
+    const hooks = { type: "system", subtype: "stop_hook_summary", hookErrors: [] };
+    expect(map([hooks])).toEqual([]);
+    expect(map([{ ...hooks, hookErrors: ["failed"] }])).toMatchObject([{ type: "unmapped" }]);
+  });
+
+  it("become unmapped when the progress of a tool holds the work of a subagent", () => {
+    const progress = (type: string) => ({ type: "progress", data: { type } });
+    expect(map([progress("hook_progress")])).toEqual([]);
+    expect(map([progress("agent_progress")])).toMatchObject([
+      { type: "unmapped", payload: { recordType: "agent_progress" } },
+    ]);
+  });
+
+  it("become unmapped when a message was relayed from a project conversation", () => {
+    const origin = { kind: "task-notification", subkind: "projects-relay" };
+    const events = map([...conversation, userMessage("u9", "a1", "Hello", { origin })]);
+    expect(events.at(-1)?.payload).toEqual({ recordType: "message origin: projects-relay" });
   });
 
   it.each(["{ half", "[]", "null", ""])("give a warning for %j and mapping goes on", (text) => {
