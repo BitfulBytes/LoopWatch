@@ -181,6 +181,20 @@ A prompt has an `attachments` list that names each `image` or `document` sent wi
 is only in the raw line. The field is left out when nothing was attached, and in events from before LW-63
 until they are mapped again.
 
+## What relayed messages record
+
+Based on 15 relays in 3 sessions of 2.1.355 (LW-58).
+
+- A session that works for a project thread gets messages that another Claude passes on. One transcript
+  line can hold that Claude's note and quotes of several people, so each becomes a `message.relayed` event
+  of its own. `actor` is who wrote it: `user`, or `assistant` for another Claude.
+- What the user writes in the thread itself is a `prompt.submitted`, without the tags around it.
+- Later relays quote old messages again. Each has an ID, and only the first one in a transcript gives an
+  event. A note has no ID and is always kept.
+- `occurredAt` is when the message reached the session, not when it was written.
+- Text that the server adds around the messages is left out. A relay without any message we recognise
+  becomes `unmapped`.
+
 ## What approvals record
 
 Checked against throwaway sessions in 2.1.303, 2.1.357 and 2.1.358 (LW-16).

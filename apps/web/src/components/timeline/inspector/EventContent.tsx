@@ -13,6 +13,8 @@ function SingleEventContent({ row: { event } }: { row: EventRow }) {
       // Without text, the facts already say what the prompt was.
       if (event.payload.text === "" && event.payload.attachments) return null;
       return <TextBlock title="Prompt" text={event.payload.text} prose />;
+    case "message.relayed":
+      return <TextBlock title="Message" text={event.payload.text} prose />;
     case "assistant.message":
       return (
         <>

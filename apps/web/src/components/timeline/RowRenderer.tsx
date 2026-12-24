@@ -7,6 +7,7 @@ import { MessageRow } from "./renderers/message.tsx";
 import { ModelRow } from "./renderers/model.tsx";
 import { NoticeRow } from "./renderers/notice.tsx";
 import { PromptRow } from "./renderers/prompt.tsx";
+import { RelayedRow } from "./renderers/relayed.tsx";
 import { SessionRow } from "./renderers/session.tsx";
 import { TestRow } from "./renderers/test.tsx";
 import { ToolRow } from "./renderers/tool.tsx";
@@ -47,6 +48,8 @@ function renderEvent(row: EventRow) {
       return <SessionRow row={{ ...row, event }} />;
     case "prompt.submitted":
       return <PromptRow row={{ ...row, event }} />;
+    case "message.relayed":
+      return <RelayedRow row={{ ...row, event }} />;
     case "assistant.message":
       return <MessageRow row={{ ...row, event }} />;
     case "context.compacted":

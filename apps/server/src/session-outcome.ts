@@ -1,5 +1,5 @@
 import { type Call, runningCalls } from "@loopwatch/shared/calls";
-import type { TimelineEntry } from "@loopwatch/shared/timeline";
+import { firstRequest, type TimelineEntry } from "@loopwatch/shared/timeline";
 
 export interface SessionOutcome {
   /** `unknown` unless there is a reliable signal. */
@@ -56,6 +56,7 @@ export function findOutcome(
 function isActivity(type: TimelineEntry["event"]["type"]): boolean {
   return (
     type === "prompt.submitted" ||
+    type === "message.relayed" ||
     type === "assistant.message" ||
     type === "session.interrupted" ||
     type.startsWith("tool.call.")
@@ -99,7 +100,7 @@ function whatIsKnown(timeline: readonly TimelineEntry[], calls: readonly Call[])
 
 function isIncomplete(timeline: readonly TimelineEntry[]): boolean {
   return (
-    !timeline.some(({ event }) => event.type === "prompt.submitted") ||
+    firstRequest(timeline) === null ||
     timeline.some(
       ({ event }) => event.type === "collector.warning" && event.payload.code !== "missing-output",
     )

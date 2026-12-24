@@ -82,6 +82,12 @@ const examples: { [T in AgentEventType]: AgentEventOf<T> } = {
     actor: "user",
     payload: { text: "Fix the failing test" },
   },
+  "message.relayed": {
+    ...envelope("message.relayed", "r0"),
+    ...standalone,
+    actor: "user",
+    payload: { text: "Fix the failing test" },
+  },
   "assistant.message": {
     ...envelope("assistant.message", "r0"),
     ...standalone,
