@@ -5,12 +5,16 @@ import { defineConfig, type ProxyOptions } from "vite";
 const serverPort = process.env.LOOPWATCH_PORT ?? "4600";
 
 /**
- * Passes a lost server connection on to the browser, so that a live stream reconnects by itself. By
- * default the proxy keeps the browser's side open, or answers with an error, and then `EventSource`
- * gives up.
+ * Lets the browser see when a live stream opens and when it is lost.
+ *
+ * By default the proxy holds back the headers until the first event, so a quiet stream never opens.
+ * After losing the server it keeps the browser's side open, or answers with an error, and then
+ * `EventSource` gives up instead of reconnecting.
  */
-const passOnLostConnection: ProxyOptions["configure"] = (proxy) => {
+const passOnConnectionChanges: ProxyOptions["configure"] = (proxy) => {
   proxy.on("proxyRes", (fromServer, _request, toBrowser) => {
+    // The proxy copies the headers right after this handler.
+    process.nextTick(() => toBrowser.flushHeaders());
     fromServer.on("close", () => {
       if (!fromServer.complete) toBrowser.destroy();
     });
@@ -31,7 +35,7 @@ export default defineConfig({
       "/api": {
         target: `http://127.0.0.1:${serverPort}`,
         changeOrigin: true,
-        configure: passOnLostConnection,
+        configure: passOnConnectionChanges,
       },
     },
   },

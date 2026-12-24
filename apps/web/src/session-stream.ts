@@ -5,17 +5,26 @@ const { stream } = api.sessions[":sessionId"];
 
 export type StoredEvent = InferResponseType<typeof stream.$get, 200>;
 
+/**
+ * The browser reconnects by itself after a lost connection, and gets what it missed. It gives up when
+ * the server refuses the stream, and then nothing more arrives.
+ */
+export type Connection = "connecting" | "connected" | "reconnecting" | "disconnected";
+
 interface Handlers {
   onEvent: (stored: StoredEvent) => void;
-  /** The browser gave up, so nothing more will arrive. It reconnects by itself after a lost connection. */
-  onClosed: () => void;
+  onConnection: (connection: Connection) => void;
 }
 
 /**
  * Follows a session from after the given position, until the returned function is called. This is the
  * only place that opens the live stream and parses its messages.
  */
-export function followSession(sessionId: string, after: number, { onEvent, onClosed }: Handlers) {
+export function followSession(
+  sessionId: string,
+  after: number,
+  { onEvent, onConnection }: Handlers,
+) {
   const source = new EventSource(
     stream.$path({
       param: { sessionId: encodeURIComponent(sessionId) },
@@ -23,8 +32,8 @@ export function followSession(sessionId: string, after: number, { onEvent, onClo
     }),
   );
   source.onmessage = ({ data }) => onEvent(JSON.parse(data) as StoredEvent);
-  source.onerror = () => {
-    if (source.readyState === EventSource.CLOSED) onClosed();
-  };
+  source.onopen = () => onConnection("connected");
+  source.onerror = () =>
+    onConnection(source.readyState === EventSource.CLOSED ? "disconnected" : "reconnecting");
   return () => source.close();
 }
