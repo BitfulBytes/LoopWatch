@@ -52,7 +52,19 @@ it.each(Object.entries(fixtures))("replays %s, and twice adds nothing", async (n
     code: 0,
     text: `Replayed ${name}: 0 new events, ${count} already stored`,
   });
-  expect(storedEvents(name)).toEqual([...sample]);
+
+  // Moved to the present, with the same time between events.
+  const replayed = storedEvents(name);
+  const shift = Date.parse(replayed[0]?.receivedAt ?? "") - Date.parse(sample[0]?.receivedAt ?? "");
+  const move = (time: string) => new Date(Date.parse(time) + shift).toISOString();
+  expect(replayed).toEqual(
+    sample.map((event) => ({
+      ...event,
+      occurredAt: event.occurredAt && move(event.occurredAt),
+      receivedAt: move(event.receivedAt),
+    })),
+  );
+  expect(Date.now() - Date.parse(replayed.at(-1)?.receivedAt ?? "")).toBeLessThan(10_000);
 });
 
 it("sends events one at a time with a delay, and continues where it stopped", async () => {

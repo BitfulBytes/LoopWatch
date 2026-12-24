@@ -2,10 +2,10 @@ import { promptTitle } from "@loopwatch/shared/prompt";
 import { firstRequest, ownWork, toTimeline } from "@loopwatch/shared/timeline";
 import { useMemo } from "react";
 import { Timeline } from "@/components/timeline/Timeline.tsx";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import type { StoredEvent } from "../session-stream.ts";
 import { type SessionEvents, useSessionEvents } from "../use-session-events.ts";
 import { ConnectionStatus } from "./ConnectionStatus.tsx";
+import { LiveUpdatesStopped } from "./LiveUpdatesStopped.tsx";
 import { Page, PageMessage } from "./Page.tsx";
 
 export function SessionPage({ sessionId }: { sessionId: string }) {
@@ -45,12 +45,7 @@ function SessionContent({ session }: { session: SessionEvents }) {
   }
   return (
     <div className="flex h-full flex-col">
-      {session.connection === "disconnected" && (
-        <Alert className="m-3 w-auto flex-none">
-          <AlertTitle>Live updates stopped</AlertTitle>
-          <AlertDescription>Reload the page to continue.</AlertDescription>
-        </Alert>
-      )}
+      {session.connection === "disconnected" && <LiveUpdatesStopped />}
       <Timeline events={session.events} />
     </div>
   );

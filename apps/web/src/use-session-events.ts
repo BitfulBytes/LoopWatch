@@ -23,7 +23,7 @@ export function useSessionEvents(sessionId: string): SessionEvents {
 
       setState({ status: "ready", events: mergeEvents([], stored), connection: "connecting" });
       const stop = followSession(sessionId, stored.at(-1)?.position ?? 0, {
-        onEvent: (event) =>
+        onMessage: (event) =>
           setState((now) =>
             now.status === "ready" ? { ...now, events: mergeEvents(now.events, [event]) } : now,
           ),

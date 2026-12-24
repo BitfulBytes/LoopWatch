@@ -6,28 +6,43 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty.tsx";
-import { type SessionList, useSessionList } from "../use-session-list.ts";
+import { type LiveSessionList, useLiveSessionList } from "../use-live-session-list.ts";
+import { ConnectionStatus } from "./ConnectionStatus.tsx";
+import { KeepScrollPosition } from "./KeepScrollPosition.tsx";
+import { LiveUpdatesStopped } from "./LiveUpdatesStopped.tsx";
 import { Page, PageMessage } from "./Page.tsx";
 import { DashedCircle } from "./SessionStatusIcon.tsx";
 import { SessionTable } from "./SessionTable.tsx";
 
 export function SessionListPage() {
+  const list = useLiveSessionList();
   return (
-    <Page title="Sessions">
-      <SessionListContent list={useSessionList()} />
+    <Page
+      title="Sessions"
+      status={list.status === "ready" && <ConnectionStatus connection={list.connection} />}
+    >
+      <SessionListContent list={list} />
     </Page>
   );
 }
 
-function SessionListContent({ list }: { list: SessionList }) {
+function SessionListContent({ list }: { list: LiveSessionList }) {
   if (list.status === "loading") return <PageMessage title="Loading sessions…" />;
   if (list.status === "failed") {
     return (
       <PageMessage title="Could not load sessions">Is the LoopWatch server running?</PageMessage>
     );
   }
-  if (list.repositories.length === 0) return <NoSessions />;
-  return <SessionTable repositories={list.repositories} />;
+  return (
+    <KeepScrollPosition>
+      {list.connection === "disconnected" && <LiveUpdatesStopped />}
+      {list.repositories.length === 0 ? (
+        <NoSessions />
+      ) : (
+        <SessionTable repositories={list.repositories} />
+      )}
+    </KeepScrollPosition>
+  );
 }
 
 function NoSessions() {
@@ -52,8 +67,7 @@ function NoSessions() {
           bun run repos add &lt;folder&gt;
         </code>
         <p className="text-muted-foreground">
-          Still empty after a session? Reload this page, and check that Claude Code’s transcripts
-          aren’t turned off.
+          Still empty after a session? Check that Claude Code’s transcripts aren’t turned off.
         </p>
       </EmptyContent>
     </Empty>

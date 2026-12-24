@@ -60,6 +60,9 @@ it("infers every stream message", () => {
   expectTypeOf<Message["position"]>().toEqualTypeOf<number>();
   type Failure = Extract<Message["event"], { type: "command.failed" }>;
   expectTypeOf<Failure["payload"]["exitCode"]>().toEqualTypeOf<number | null>();
+
+  type ListMessage = InferResponseType<typeof api.sessions.stream.$get, 200>;
+  expectTypeOf<ListMessage["type"]>().toEqualTypeOf<"all" | "changed">();
 });
 
 it("infers errors and requests", () => {

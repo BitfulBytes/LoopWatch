@@ -1,7 +1,8 @@
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
+import { groupByRepository } from "@loopwatch/shared/group-by-repository";
 import { z } from "zod";
 import type { QuarantinedEvent, StoredEvent } from "./event-store.ts";
-import { groupByRepository, toListed } from "./group-by-repository.ts";
+import { toListed } from "./listed-session.ts";
 import { SessionListeners } from "./session-listeners.ts";
 import type { SessionStore } from "./session-store.ts";
 
@@ -37,6 +38,10 @@ export class MemorySessionStore implements SessionStore {
     );
   }
 
+  listedSession(sessionId: string) {
+    return toListed(sessionId, this.#sessions.get(sessionId) ?? []);
+  }
+
   hasSession(sessionId: string) {
     return this.#sessions.has(sessionId);
   }
@@ -49,6 +54,10 @@ export class MemorySessionStore implements SessionStore {
 
   subscribe(sessionId: string, onChange: () => void) {
     return this.#listeners.subscribe(sessionId, onChange);
+  }
+
+  subscribeAll(onChange: (sessionId: string) => void) {
+    return this.#listeners.subscribeAll(onChange);
   }
 
   #insert(event: AgentEvent) {
