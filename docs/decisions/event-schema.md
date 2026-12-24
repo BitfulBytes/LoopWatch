@@ -163,7 +163,8 @@ This was decided in LW-61, with counts from 1,478 public sessions.
 - A hook on a tool call has its `call_id`. Any other hook has none, and stands on its own.
 - When a hook refuses a call, or allows one, the call also gets its `approval.*` event, with `decidedBy`
   `policy`.
-- `hook.failed` with the reason `cancelled` can be a timeout. Older versions do not tell them apart.
+- A hook that timed out has the reason `timed-out`. Older versions of Claude Code do not record why a hook was
+  stopped, so there a timeout has the reason `cancelled`.
 - `model.request.failed` is a request that was tried again. The one that the agent gave up on is still an
   `assistant.message` with an `error`. Retries are stored one by one, and the timeline shows them as one.
 - `prompt.submitted` with the actor `system` was sent by a schedule, a pull request monitor, or Claude Code
