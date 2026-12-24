@@ -92,7 +92,7 @@ interface SessionRowProps {
 
 /** Only rendered again when its session changed, because the list can change every second. */
 const SessionRow = memo(function SessionRow({ session, showWaited }: SessionRowProps) {
-  const { id, outcome, outcomeReason, outcomeDetail, firstPrompt } = session;
+  const { id, outcome, outcomeReason, outcomeDetail, title } = session;
   const { failedSteps, waitingMs, durationMs, startedAt, segments } = session;
   // On the row, because the link covers the cells. The outcome can be cut off, and the start is short.
   const tooltip = [
@@ -112,7 +112,7 @@ const SessionRow = memo(function SessionRow({ session, showWaited }: SessionRowP
             href={sessionPath(id)}
             className="scroll-mt-16 truncate after:absolute after:inset-0 hover:text-primary focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
           >
-            {firstPrompt ?? id}
+            {title ?? id}
           </Link>
         </div>
       </TableHead>

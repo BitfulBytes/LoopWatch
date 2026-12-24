@@ -206,6 +206,21 @@ This was decided in LW-57.
   every other hook that worked.
 - `subagents.stopped` does not say which subagents, because the transcript does not.
 
+### 14. A session's title is worked out when it is read
+
+This was decided in LW-65. `sessionTitle` in `packages/shared` is used for the list, the page and the browser
+tab. It takes the first of these that is there, and shows its first line, up to 80 characters:
+
+1. The latest `session.named`, from Claude Code's `custom-title` records. Those are repeated around each
+   model request, so only a change gives an event. An empty one takes the name away.
+2. The note (`isNote`) that the session started with, when another agent started it. Several sessions can
+   start from one message of the user and all quote it, but each has its own note.
+3. The first request.
+
+- The title of a project thread would be better than a note, but no stored line holds it.
+- A `custom-title` record has no time, version or branch, so `session.named` has none either.
+- Sessions stored before LW-65 keep the first request as their title until `bun run remap`.
+
 ## Left out because nothing can fill it
 
 - **`approval.required` events:** a pending approval is often not written until it is answered.
@@ -233,6 +248,7 @@ Based on 15 relays in 3 sessions of 2.1.355 (LW-58).
 - `occurredAt` is when the message reached the session, not when it was written.
 - Text that the server adds around the messages is left out. A relay without any message we recognise
   becomes `unmapped`.
+- `isNote` marks the note, which the other Claude wrote for this session. Quotes do not have the field.
 
 ## What approvals record
 

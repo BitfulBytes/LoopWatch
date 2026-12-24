@@ -1,7 +1,7 @@
 import type { AgentEvent } from "@loopwatch/shared";
 import { collectCalls, runningCalls } from "@loopwatch/shared/calls";
-import { promptTitle } from "@loopwatch/shared/prompt";
-import { firstRequest, ownWork, toTimeline } from "@loopwatch/shared/timeline";
+import { sessionTitle } from "@loopwatch/shared/session-title";
+import { ownWork, toTimeline } from "@loopwatch/shared/timeline";
 import { readIdleAfterMs } from "./idle-after.ts";
 import { buildRunStrip, type RunSegment } from "./run-strip.ts";
 import { findOutcome, type SessionOutcome } from "./session-outcome.ts";
@@ -17,11 +17,8 @@ export interface SessionSummary {
   outcome: SessionOutcome["outcome"];
   outcomeReason: SessionOutcome["outcomeReason"];
   outcomeDetail: SessionOutcome["outcomeDetail"];
-  /**
-   * Only its text, also when something was attached. A prompt without text is named by its attachments,
-   * such as "1 image". It can also be a message that was relayed. Null when none was captured.
-   */
-  firstPrompt: string | null;
+  /** One short line, from `sessionTitle`. Null when nothing names it. */
+  title: string | null;
   /** Refused and interrupted calls do not count. */
   failedSteps: number;
   /** Time spent waiting for the user. Null when no wait was recorded, which is not the same as 0. */
@@ -72,7 +69,6 @@ export function summarizeSession(
   const endedAt = timeline.at(-1)?.at ?? null;
   const active = endedAt !== null && now - endedAt < idleAfterMs;
 
-  const request = firstRequest(timeline);
   const waits = calls.flatMap((call) => call.approvalWaitMs ?? []);
 
   return {
@@ -81,7 +77,7 @@ export function summarizeSession(
     startedAt: startedAt === null ? null : new Date(startedAt).toISOString(),
     durationMs: startedAt === null || endedAt === null ? null : endedAt - startedAt,
     ...findOutcome(timeline, calls, active),
-    firstPrompt: request && promptTitle(request.payload),
+    title: sessionTitle(events),
     failedSteps: calls.filter((call) => call.result === "error").length,
     waitingMs: waits.length === 0 ? null : waits.reduce((sum, wait) => sum + wait, 0),
     segments:

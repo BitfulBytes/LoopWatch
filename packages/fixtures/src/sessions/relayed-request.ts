@@ -16,7 +16,7 @@ session.relay(
   { from: "user", text: "Let people print a recipe without the photos." },
   { from: "user", text: "Keep the ingredients on the first page." },
   {
-    from: "agent",
+    from: "note",
     text: "Only change the print styles. Another thread is working on the recipe card itself.",
   },
 );
@@ -28,7 +28,7 @@ session.complete(read, "1\t@media print {\n2\t  nav { display: none; }\n3\t}");
 session.wait(4);
 session.edit("src/print.css", 2, "  nav { display: none; }", "  nav, .photo { display: none; }");
 session.relay({
-  from: "agent",
+  from: "note",
   text: "The recipe card is merged, so you can use its new class names.",
 });
 session.wait(6);

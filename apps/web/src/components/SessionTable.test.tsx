@@ -11,7 +11,7 @@ const failed: SessionSummary = {
   outcome: "failed",
   outcomeReason: "Failed on bun test",
   outcomeDetail: "1 file changed, +3 −1",
-  firstPrompt: "Fix the build",
+  title: "Fix the build",
   failedSteps: 2,
   waitingMs: 21_000,
   segments: [
@@ -29,7 +29,7 @@ const answered: SessionSummary = {
   outcome: "answered",
   outcomeReason: "Answered",
   outcomeDetail: null,
-  firstPrompt: "Explain the schedule",
+  title: "Explain the schedule",
   failedSteps: 0,
   waitingMs: null,
   segments: [],

@@ -108,10 +108,10 @@ export const createPromptMapper: CreateEventMapper = () => {
 
     const relayed = relayedMessages(record).filter(isNew);
     if (relayed.length > 0) {
-      return relayed.map(({ author, text }) => ({
+      return relayed.map(({ author, isNote, text }) => ({
         type: "message.relayed",
         actor: author === "user" ? "user" : "assistant",
-        payload: { text },
+        payload: isNote ? { text, isNote } : { text },
       }));
     }
 

@@ -221,6 +221,23 @@ describe("rows", () => {
     ]);
   });
 
+  it("shows a name, which does not hide the branch", () => {
+    show([
+      event(0, "session.started", {}),
+      {
+        ...event(null, "session.named", { name: "Clock" }),
+        repository: { path: "/w", branch: null },
+      },
+      { ...event(null, "session.named", { name: null }), repository: { path: "/w", branch: null } },
+    ]);
+    expect(texts()).toEqual([
+      "Session | Session started",
+      "Session | Session named “Clock”",
+      "Session | The session’s name was removed",
+    ]);
+    expect(screen.getByText("Claude Code on main")).toBeDefined();
+  });
+
   it("sorts by time, whatever order events arrive in", () => {
     const early = event(1, "prompt.submitted", { text: "First" });
     const late = event(2, "prompt.submitted", { text: "Second" });

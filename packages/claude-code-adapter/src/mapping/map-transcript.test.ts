@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
+import { sessionTitle } from "@loopwatch/shared/session-title";
 import { createTranscriptMapper, type TranscriptContext } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
 import {
@@ -121,6 +122,52 @@ describe("sessions", () => {
   });
 });
 
+describe("names", () => {
+  const title = (customTitle: string, sessionId = SESSION) => ({
+    type: "custom-title",
+    customTitle,
+    sessionId,
+  });
+  const names = (events: AgentEvent[]) =>
+    events.flatMap((event) => (event.type === "session.named" ? [event.payload.name] : []));
+
+  it("are only recorded when they change, and can be removed", () => {
+    const events = map([
+      ...conversation,
+      title("Clock"),
+      title("Clock"),
+      title("Alarm"),
+      title(""),
+      title(""),
+    ]);
+    expect(names(events)).toEqual(["Clock", "Alarm", null]);
+  });
+
+  it("name the session, also when it was renamed", () => {
+    const records = [...conversation, title("Clock")];
+    expect(sessionTitle(map(conversation))).toBe("Fix the clock");
+    expect(sessionTitle(map(records))).toBe("Clock");
+    expect(sessionTitle(map([...records, title("Alarm")]))).toBe("Alarm");
+  });
+
+  it("do not make a session of a transcript without any activity", () => {
+    expect(map([title("Clock")])).toEqual([]);
+  });
+
+  it("of a fork are kept apart from the one it repeats", () => {
+    const sessionId = "session-0";
+    const repeated = [
+      prompt("p1", null, "Fix the clock", { sessionId }),
+      title("Clock", sessionId),
+      reply("r1", "p1", "Done.", { sessionId }),
+    ];
+    const own = [prompt("p2", "r1", "Try another way"), title("")];
+    expect(sessionTitle(map(repeated))).toBe("Clock");
+    expect(sessionTitle(map([...repeated, ...own]))).toBe("Try another way");
+    expect(sessionTitle(map([...repeated, ...own, title("Clock")]))).toBe("Clock");
+  });
+});
+
 describe("forks", () => {
   const forked = [
     "session.started (copied)",
@@ -184,7 +231,11 @@ describe("forks", () => {
       prompt("p2", "i1", "Try another way"),
       reply("r2", "p2", "Done."),
     ]);
-    expect(outline(events)).toEqual(forked);
+    expect(outline(events)).toEqual([
+      "session.started (copied)",
+      "session.named (copied)",
+      ...forked.slice(1),
+    ]);
   });
 
   it("made in the desktop app from such a fork name the closest parent", () => {
@@ -448,9 +499,23 @@ describe("messages from a project conversation", () => {
       [`${SESSION}:u1:message.relayed`, "user", { text: "Fix the clock\n\n  - and the alarm" }],
       [`${SESSION}:u1:message.relayed.1`, "assistant", { text: "Shall I start?" }],
       [`${SESSION}:u1:message.relayed.2`, "user", { text: "Yes" }],
-      [`${SESSION}:u1:message.relayed.3`, "assistant", { text: "Keep it small." }],
+      [`${SESSION}:u1:message.relayed.3`, "assistant", { text: "Keep it small.", isNote: true }],
       [`${SESSION}:r1:assistant.message`, "assistant", expect.anything()],
     ]);
+  });
+
+  it("give sessions that were started from the same message their own title", () => {
+    const quote = cited("m1", "user", "Fix the clock and the alarm");
+    const titleWith = (text: string) =>
+      sessionTitle(
+        map([
+          relay("u1", relayText(quote, note(text))),
+          prompt("p1", "u1", wakeText(wakeMessage("m1", "Fix the clock and the alarm"))),
+          reply("r1", "p1", "Done."),
+        ]),
+      );
+    expect(titleWith("Only do the clock.\n\nIt is late.")).toBe("Only do the clock.");
+    expect(titleWith("Only do the alarm.")).toBe("Only do the alarm.");
   });
 
   it("can arrive while the agent is working, or inside another tag", () => {
@@ -667,9 +732,14 @@ describe("other lines", () => {
     expect(map(records)).toEqual(map(conversation));
   });
 
-  it("give no event for session details repeated around every request", () => {
+  it("only give the session's name for details repeated around every request", () => {
     const records = conversation.flatMap((record) => [...sessionDetails, record]);
-    expect(outline(map(records))).toEqual(outline(map(conversation)));
+    expect(outline(map(records))).toEqual([
+      "session.started",
+      "session.named",
+      "prompt.submitted",
+      "assistant.message",
+    ]);
   });
 
   it("become unmapped when the type is not known", () => {

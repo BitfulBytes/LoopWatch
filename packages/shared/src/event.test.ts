@@ -70,6 +70,11 @@ const examples: { [T in AgentEventType]: AgentEventOf<T> } = {
     ...standalone,
     payload: { parentSessionId: "session-0" },
   },
+  "session.named": {
+    ...envelope("session.named", "r0"),
+    ...standalone,
+    payload: { name: "Fix the clock" },
+  },
   "session.interrupted": {
     ...envelope("session.interrupted", "r0"),
     ...standalone,

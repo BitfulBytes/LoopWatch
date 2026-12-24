@@ -26,6 +26,7 @@ const EVENT_ROW_TYPES: Partial<Record<EventType, RowType>> = {
   "session.started": "Session",
   "session.resumed": "Session",
   "session.forked": "Session",
+  "session.named": "Session",
   "session.interrupted": "Session",
   "prompt.submitted": "Prompt",
   "message.relayed": "Relayed",

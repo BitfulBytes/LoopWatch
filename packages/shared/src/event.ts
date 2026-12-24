@@ -103,6 +103,13 @@ const anyEvent = z.discriminatedUnion("type", [
   z.strictObject({
     ...envelope,
     ...standalone,
+    /** The session got a name, or another one. Null when its name was taken away. */
+    type: z.literal("session.named"),
+    payload: z.strictObject({ name: id.nullable() }),
+  }),
+  z.strictObject({
+    ...envelope,
+    ...standalone,
     type: z.literal("session.interrupted"),
     payload: empty,
   }),
@@ -132,7 +139,14 @@ const anyEvent = z.discriminatedUnion("type", [
      */
     type: z.literal("message.relayed"),
     actor: z.enum(["user", "assistant"]),
-    payload: z.strictObject({ text: z.string() }),
+    payload: z.strictObject({
+      text: z.string(),
+      /**
+       * The agent wrote this for the session, instead of quoting it from the conversation. Left out for
+       * quotes, and in older events.
+       */
+      isNote: z.literal(true).optional(),
+    }),
   }),
   z.strictObject({
     ...envelope,

@@ -32,7 +32,8 @@ export function Timeline({ events }: { events: StoredEvent[] }) {
     const longestMs = durations.reduce((longest, ms) => Math.max(longest, ms), 0);
     return { allRows, rows, session: summarize(rows), gaps: findGaps(rows), longestMs };
   }, [events]);
-  const lastRow = rows.at(-1);
+  // A name is recorded without the version and branch that the summary shows.
+  const lastRow = rows.findLast((row) => row.kind === "step" || row.event.type !== "session.named");
   // By time, because an older event can arrive last.
   const latest = lastRow && eventsOf(lastRow).at(-1);
   const [filter, setFilter] = useState(NO_FILTER);
