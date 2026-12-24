@@ -43,6 +43,11 @@ export interface TranscriptContext {
   repositoryPath: string;
   /** From `readLaunchingCall`. Null for the main agent, or when it is not known. */
   launchedByCallId: string | null;
+  /**
+   * For records that this session repeats from another one: that session, by record `uuid`. Only needed
+   * for copies that the transcript itself does not mark. See `findCopy`.
+   */
+  repeatedFrom?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -57,7 +62,7 @@ export function createTranscriptMapper(
   context: TranscriptContext,
 ): (line: StoredLine) => AgentEvent[] {
   const { sessionId, subagentId } = identifyTranscript(file);
-  const trackFork = createForkTracker(sessionId);
+  const trackFork = createForkTracker(sessionId, context.repeatedFrom);
   const mappers = MAPPERS.map((create) => create());
 
   return (line) => {

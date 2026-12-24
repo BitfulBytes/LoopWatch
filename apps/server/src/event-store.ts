@@ -118,6 +118,9 @@ export function openEventStore(folder: string) {
     transcripts: lines.transcripts,
     line: lines.line,
     linesOf: lines.linesOf,
+    filesSharing: lines.filesSharing,
+    /** Runs everything in it completely or not at all. */
+    atomically: <T>(work: () => T): T => db.transaction(work).immediate(),
     eventsOf: events.ofSession,
     hasSession: events.hasSession,
     repositoryOf: events.repositoryOf,
@@ -188,6 +191,11 @@ function lineQueries(db: Database) {
   const selectLines = db.query<StoredLine, [string]>(
     `${storedLines} WHERE file = ? ORDER BY byte_offset`,
   );
+  const selectSharing = db.query<{ file: string }, [string, number]>(`
+    SELECT DISTINCT other.file
+    FROM raw_lines AS mine JOIN raw_lines AS other ON other.uuid = mine.uuid
+    WHERE mine.file = ? AND mine.byte_offset >= ? AND other.file <> mine.file
+  `);
 
   /** Keeps the lines from `offset` on, with their outputs and events, under another name. */
   function setAside({ file, nextOffset, launchedByCallId }: StoredTranscript, offset: number) {
@@ -231,6 +239,10 @@ function lineQueries(db: Database) {
 
     /** All stored lines of one transcript, in order, with what is needed to map them again. */
     linesOf: (file: string) => selectLines.all(file),
+
+    /** Other transcripts that hold a record with the same `uuid` as this one has from `offset` on. */
+    filesSharing: (file: string, offset = 0) =>
+      selectSharing.all(file, offset).map((other) => other.file),
   };
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
-import { createTranscriptMapper } from "./map-transcript.ts";
+import { createTranscriptMapper, type TranscriptContext } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
 import {
   attachment,
@@ -15,10 +15,15 @@ import {
 } from "./sample-lines.ts";
 
 /** Maps a whole transcript and checks every event against the schema. */
-function map(records: (JsonObject | string)[], file = FILE): AgentEvent[] {
+function map(
+  records: (JsonObject | string)[],
+  file = FILE,
+  more: Partial<TranscriptContext> = {},
+): AgentEvent[] {
   const mapLine = createTranscriptMapper(file, {
     repositoryPath: "/work/demo",
     launchedByCallId: file === FILE ? null : "call-1",
+    ...more,
   });
   const events = storedLines(records, file).flatMap(mapLine);
   for (const event of events) expect(agentEventSchema.parse(event)).toEqual(event);
@@ -184,6 +189,25 @@ describe("forks", () => {
     expect(events.find((event) => event.type === "session.forked")?.payload).toEqual({
       parentSessionId: "session-b",
     });
+  });
+
+  it("include continued sessions, whose repeated records are only known from a comparison", () => {
+    const repeatedFrom = new Map(["p1", "r1", "i1"].map((uuid) => [uuid, "session-0"]));
+    const events = map(
+      [
+        { type: "system", subtype: "compact_boundary", uuid: "b1", parentUuid: null },
+        prompt("p1", null, "Fix the clock"),
+        reply("r1", "p1", "Working on"),
+        { type: "file-history-snapshot" },
+        userMessage("i1", "r1", marker),
+        prompt("p2", "i1", "Try another way"),
+        reply("r2", "p2", "Done."),
+      ],
+      FILE,
+      { repeatedFrom },
+    ).filter(({ type }) => type !== "unmapped");
+    expect(outline(events)).toEqual(forked);
+    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("are not assumed when another session's ID appears after the session's own messages", () => {

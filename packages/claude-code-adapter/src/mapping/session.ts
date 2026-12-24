@@ -3,7 +3,7 @@ import { promptText } from "./prompt.ts";
 
 /**
  * Every session has one `session.started`, or one `session.forked` after the records it repeats from
- * its parent.
+ * its parent. A session that continues another one is like a fork of it.
  *
  * A resume is not recorded. Claude Code writes `cost-state` when it leaves a session, so activity
  * after that means it was resumed. A resume after a crash is missed.
