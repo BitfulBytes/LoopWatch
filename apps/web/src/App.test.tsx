@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { fixtures } from "@loopwatch/fixtures";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "./App.tsx";
-import type { StoredEvent } from "./session-stream.ts";
+import type { SessionListMessage, StoredEvent } from "./session-stream.ts";
 import type { SessionSummary } from "./use-session-list.ts";
 
 /** Stands in for the browser's own, which the test DOM lacks. */
@@ -29,7 +29,7 @@ function openedStream(): FakeEventSource {
   return stream;
 }
 
-function receive(message: StoredEvent) {
+function receive(message: StoredEvent | SessionListMessage) {
   act(() => openedStream().onmessage?.({ data: JSON.stringify(message) }));
 }
 
@@ -55,17 +55,21 @@ function summary(known: Partial<SessionSummary> & { id: string }): SessionSummar
   };
 }
 
-const list = {
-  repositories: [
-    {
-      path: "/work/bookshop-api",
-      sessions: [
-        summary({ id: "clean-run" }),
-        summary({ id: "long-pause", firstPrompt: "Speed up the search" }),
-      ],
-    },
-  ],
-};
+const allSessions = (...sessions: SessionSummary[]): SessionListMessage => ({
+  type: "all",
+  repositories: sessions.length === 0 ? [] : [{ path: "/work/bookshop-api", sessions }],
+});
+
+const list = allSessions(
+  summary({ id: "clean-run" }),
+  summary({ id: "long-pause", firstPrompt: "Speed up the search" }),
+);
+
+/** Opens the page with the session list, and answers its stream. */
+function openList(message: SessionListMessage) {
+  open("/");
+  receive(message);
+}
 
 /** Answers by path and query. Anything else is a 404, as on the server. */
 function serve(responses: Record<string, unknown>) {
@@ -102,43 +106,136 @@ afterEach(() => {
 });
 
 describe("session list", () => {
-  it("links to each session, named by its first prompt when known", async () => {
-    serve({ "/api/sessions": list });
-    open("/");
+  const links = () => within(screen.getByRole("main")).getAllByRole("link");
+  const names = () => links().map((link) => link.textContent);
 
-    expect(await screen.findByRole("heading", { name: "bookshop-api" })).toBeDefined();
-    const links = within(screen.getByRole("main")).getAllByRole("link");
-    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+  it("links to each session, named by its first prompt when known", async () => {
+    serve({});
+    openList(list);
+
+    expect(openedStream().url).toBe("/api/sessions/stream");
+    expect(screen.getByRole("heading", { name: "bookshop-api" })).toBeDefined();
+    expect(links().map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["clean-run", "/sessions/clean-run"],
       ["Speed up the search", "/sessions/long-pause"],
     ]);
   });
 
   it("says what to do when there are none", async () => {
-    serve({ "/api/sessions": { repositories: [] } });
-    open("/");
+    serve({});
+    openList(allSessions());
     expect(await screen.findByRole("heading", { name: "No sessions yet" })).toBeDefined();
     expect(screen.getByText("bun run repos add <folder>")).toBeDefined();
   });
 
-  it("says when the server cannot be reached", async () => {
-    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+  it("says when the server cannot be reached, and loads once it can", () => {
+    serve({});
     open("/");
-    expect(await screen.findByText(/Could not load sessions/)).toBeDefined();
+    expect(screen.getByText("Loading sessions…")).toBeDefined();
+    const stream = openedStream();
+    stream.readyState = 0;
+    act(() => stream.onerror?.());
+    expect(screen.getByText(/Could not load sessions/)).toBeDefined();
+
+    stream.readyState = 1;
+    act(() => stream.onopen?.());
+    receive(list);
+    expect(names()).toEqual(["clean-run", "Speed up the search"]);
+  });
+
+  it("adds a new session in its place, and shows the first one of all", () => {
+    serve({});
+    openList(allSessions());
+    const at = (hour: number) => new Date(2026, 0, 1, hour).toISOString();
+    const added = (path: string, id: string, hour: number) =>
+      receive({
+        type: "changed",
+        sessions: [{ path, summary: summary({ id, startedAt: at(hour) }) }],
+      });
+
+    added("/work/bookshop-api", "first", 9);
+    expect(names()).toEqual(["first"]);
+    added("/work/bookshop-api", "second", 10);
+    expect(names()).toEqual(["second", "first"]);
+    // The repository with the newest session comes first.
+    added("/work/recipe-box", "third", 11);
+    expect(names()).toEqual(["third", "second", "first"]);
+  });
+
+  it("changes only the row of a session that went on or became idle, and keeps the focus", () => {
+    serve({});
+    const working = summary({
+      id: "clean-run",
+      firstPrompt: "Fix it",
+      status: "active",
+      outcome: "working",
+      outcomeReason: "Running bun test",
+    });
+    const other = summary({ id: "other" });
+    openList(allSessions(working, other));
+    const [link, otherLink] = links();
+    link?.focus();
+    const change = (changes: Partial<SessionSummary>) =>
+      receive({
+        type: "changed",
+        sessions: [{ path: "/work/bookshop-api", summary: { ...working, ...changes } }],
+      });
+
+    change({ outcomeReason: "Running bun run build" });
+    expect(screen.getByText("Running bun run build")).toBeDefined();
+    expect(screen.queryByText("Running bun test")).toBeNull();
+    change({ status: "idle", outcome: "answered", outcomeReason: "Answered" });
+    expect(screen.queryByRole("img", { name: "Working now" })).toBeNull();
+    // A repository with a newer session moves this one down.
+    receive({
+      type: "changed",
+      sessions: [
+        { path: "/work/recipe-box", summary: summary({ id: "new", startedAt: "2026-01-01" }) },
+      ],
+    });
+
+    expect(names()).toEqual(["new", "Fix it", "other"]);
+    expect(links().slice(1)).toEqual([link, otherLink] as HTMLElement[]);
+    expect(document.activeElement).toBe(link as HTMLElement);
+  });
+
+  it("shows the connection, and catches up after a reconnect", () => {
+    serve({});
+    openList(list);
+    const stream = openedStream();
+    expect(screen.getByText("Connected")).toBeDefined();
+
+    stream.readyState = 0;
+    act(() => stream.onerror?.());
+    expect(screen.getByText("Reconnecting…")).toBeDefined();
+    expect(names()).toEqual(["clean-run", "Speed up the search"]);
+
+    stream.readyState = 1;
+    act(() => stream.onopen?.());
+    receive(allSessions(summary({ id: "missed" }), summary({ id: "clean-run" })));
+    expect(screen.getByText("Connected")).toBeDefined();
+    expect(names()).toEqual(["missed", "clean-run"]);
+    expect(FakeEventSource.opened).toHaveLength(1);
+
+    stream.readyState = FakeEventSource.CLOSED;
+    act(() => stream.onerror?.());
+    expect(screen.getByText("Disconnected")).toBeDefined();
+    expect(screen.getByText(/Live updates stopped/)).toBeDefined();
+    expect(names()).toEqual(["missed", "clean-run"]);
   });
 
   it("opens a session, and goes back", async () => {
-    serve({
-      "/api/sessions": list,
-      "/api/sessions/clean-run/events?after=0": { events: stored, hasMore: false },
-    });
-    open("/");
+    serve({ "/api/sessions/clean-run/events?after=0": { events: stored, hasMore: false } });
+    openList(list);
+    const listStream = openedStream();
     fireEvent.click(await screen.findByRole("link", { name: "clean-run" }));
     expect(await heading("Let customers filter the book list by language.")).toBeDefined();
+    expect(listStream.readyState).toBe(FakeEventSource.CLOSED);
+    const sessionStream = openedStream();
 
     fireEvent.click(screen.getByRole("link", { name: "bookshop-api" }));
     expect(await heading("Sessions")).toBeDefined();
-    expect(openedStream().readyState).toBe(FakeEventSource.CLOSED);
+    expect(sessionStream.readyState).toBe(FakeEventSource.CLOSED);
   });
 });
 
@@ -229,11 +326,8 @@ describe("session view", () => {
   it.each(["a/b?c", "%41", "100%", "a b"])("opens the session whose ID is %j", async (id) => {
     const session = summary({ id, firstPrompt: "Odd ID" });
     const path = `/api/sessions/${encodeURIComponent(id)}`;
-    serve({
-      "/api/sessions": { repositories: [{ path: "/work/bookshop-api", sessions: [session] }] },
-      [`${path}/events?after=0`]: { events: stored, hasMore: false },
-    });
-    open("/");
+    serve({ [`${path}/events?after=0`]: { events: stored, hasMore: false } });
+    openList(allSessions(session));
     fireEvent.click(await screen.findByRole("link", { name: "Odd ID" }));
 
     await heading("Let customers filter the book list by language.");
@@ -283,13 +377,13 @@ describe("session view", () => {
 });
 
 it("labels mock data only when the server says so", async () => {
-  serve({ "/api/health": { status: "ok", mockData: true }, "/api/sessions": list });
-  open("/");
+  serve({ "/api/health": { status: "ok", mockData: true } });
+  openList(list);
   expect(await screen.findByText("Mock data")).toBeDefined();
   cleanup();
 
-  serve({ "/api/health": { status: "ok", mockData: false }, "/api/sessions": list });
-  open("/");
+  serve({ "/api/health": { status: "ok", mockData: false } });
+  openList(list);
   await screen.findByRole("heading", { name: "bookshop-api" });
   expect(screen.queryByText("Mock data")).toBeNull();
 });

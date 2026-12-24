@@ -2,6 +2,7 @@ import { zValidator } from "@hono/zod-validator";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { StoredEvent } from "./event-store.ts";
+import { followSessionList, type SessionListMessage } from "./follow-session-list.ts";
 import { localOnly } from "./local-only.ts";
 import { MemorySessionStore } from "./memory-session-store.ts";
 import type { SessionStore } from "./session-store.ts";
@@ -41,6 +42,11 @@ export function createApp(
       c.json(store.append(c.req.valid("json").events), 200),
     )
     .get("/api/sessions", (c) => c.json({ repositories: store.listSessions() }))
+    .get("/api/sessions/stream", (c) =>
+      streamMessages<SessionListMessage>(c, (send, signal) =>
+        followSessionList(store, send, signal),
+      ),
+    )
     .get("/api/sessions/:sessionId/events", zValidator("query", fromCursor, rejectInvalid), (c) => {
       const sessionId = c.req.param("sessionId");
       if (!store.hasSession(sessionId)) return c.json({ error: "Unknown session" }, 404);

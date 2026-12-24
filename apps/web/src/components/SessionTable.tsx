@@ -1,5 +1,5 @@
 import { cn } from "cn";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { Link } from "wouter";
 import {
   Table,
@@ -85,7 +85,13 @@ function hasWaited({ waitingMs }: SessionSummary): boolean {
   return waitingMs !== null && waitingMs > 0;
 }
 
-function SessionRow({ session, showWaited }: { session: SessionSummary; showWaited: boolean }) {
+interface SessionRowProps {
+  session: SessionSummary;
+  showWaited: boolean;
+}
+
+/** Only rendered again when its session changed, because the list can change every second. */
+const SessionRow = memo(function SessionRow({ session, showWaited }: SessionRowProps) {
   const { id, outcome, outcomeReason, outcomeDetail, firstPrompt } = session;
   const { failedSteps, waitingMs, durationMs, startedAt, segments } = session;
   // On the row, because the link covers the cells. The outcome can be cut off, and the start is short.
@@ -138,7 +144,7 @@ function SessionRow({ session, showWaited }: { session: SessionSummary; showWait
       </TableCell>
     </TableRow>
   );
-}
+});
 
 function ColumnHead({ className, children }: { className?: string; children: ReactNode }) {
   return (

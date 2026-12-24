@@ -64,7 +64,7 @@ export function Page({ title, repository, status, children }: PageProps) {
           {mockData && <Badge variant="secondary">Mock data</Badge>}
         </div>
       </header>
-      <main className="min-h-0 flex-1 overflow-auto">{children}</main>
+      <main className="min-h-0 flex-1 overflow-auto [overflow-anchor:none]">{children}</main>
     </div>
   );
 }

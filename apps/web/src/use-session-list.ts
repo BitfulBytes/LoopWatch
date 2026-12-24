@@ -8,6 +8,7 @@ export type SessionSummary = Repository["sessions"][number];
 export type SessionList =
   { status: "loading" } | { status: "failed" } | { status: "ready"; repositories: Repository[] };
 
+/** Reads the list once. The page with the list follows it live, with `useLiveSessionList`. */
 export function useSessionList(): SessionList {
   const [state, setState] = useState<SessionList>({ status: "loading" });
 

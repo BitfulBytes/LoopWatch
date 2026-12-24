@@ -1,4 +1,5 @@
 import type { QuarantinedEvent, StoredEvent } from "./event-store.ts";
+import type { ListedSession } from "./listed-session.ts";
 import type { RepositorySessions } from "./session-summary.ts";
 
 export interface AppendSummary {
@@ -14,9 +15,13 @@ export interface SessionStore {
   append(events: unknown[]): AppendSummary;
   /** Repository with the newest session first. */
   listSessions(): RepositorySessions[];
+  /** One session as it is in the list. Null when it has no events. */
+  listedSession(sessionId: string): ListedSession | null;
   hasSession(sessionId: string): boolean;
   /** Events with a position above `after`, in position order. */
   readEvents(sessionId: string, after: number, limit: number): StoredEvent[];
   /** Calls `onChange` after events are added to the session, until the returned function is called. */
   subscribe(sessionId: string, onChange: () => void): () => void;
+  /** The same for every session, also one that is new. */
+  subscribeAll(onChange: (sessionId: string) => void): () => void;
 }

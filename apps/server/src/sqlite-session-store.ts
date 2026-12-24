@@ -1,5 +1,6 @@
+import { groupByRepository } from "@loopwatch/shared/group-by-repository";
 import type { Appended, Batch, EventStore } from "./event-store.ts";
-import { groupByRepository, type ListedSession, toListed } from "./group-by-repository.ts";
+import { type ListedSession, toListed } from "./listed-session.ts";
 import { SessionListeners } from "./session-listeners.ts";
 import type { AppendSummary, SessionStore } from "./session-store.ts";
 
@@ -51,15 +52,16 @@ export class SqliteSessionStore implements SessionStore {
     const listed = this.#events.sessions().flatMap(({ id, lastPosition, eventCount }) => {
       const version = `${lastPosition}/${eventCount}`;
       const known = this.#idle.get(id);
-      const current =
-        known?.version === version
-          ? known.listed
-          : toListed(id, this.readEvents(id, 0, Number.MAX_SAFE_INTEGER));
+      const current = known?.version === version ? known.listed : this.listedSession(id);
       if (current?.summary.status === "idle") idle.set(id, { version, listed: current });
       return current ?? [];
     });
     this.#idle = idle;
     return groupByRepository(listed);
+  }
+
+  listedSession(sessionId: string) {
+    return toListed(sessionId, this.readEvents(sessionId, 0, Number.MAX_SAFE_INTEGER));
   }
 
   hasSession(sessionId: string) {
@@ -72,5 +74,9 @@ export class SqliteSessionStore implements SessionStore {
 
   subscribe(sessionId: string, onChange: () => void) {
     return this.#listeners.subscribe(sessionId, onChange);
+  }
+
+  subscribeAll(onChange: (sessionId: string) => void) {
+    return this.#listeners.subscribeAll(onChange);
   }
 }

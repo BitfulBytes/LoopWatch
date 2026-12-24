@@ -2,9 +2,11 @@ import { parseArgs } from "node:util";
 import { type FixtureName, fixtures } from "@loopwatch/fixtures";
 import { hc } from "hono/client";
 import type { Api } from "./app.ts";
+import { endingNow } from "./ending-now.ts";
 import type { AppendSummary } from "./session-store.ts";
 
-const USAGE = `Send an invented session to a running LoopWatch server. Events keep their original times.
+const USAGE = `Send an invented session to a running LoopWatch server. It is moved in time, so that it ends now and is
+active until it has been quiet for long enough.
 
   bun run replay <session>                     Send all events at once
   bun run replay <session> --delay <seconds>   Wait after each new event
@@ -23,7 +25,7 @@ async function run(args: string[]) {
   const { name, delayMs } = readArguments(args);
   await checkServer();
 
-  const events = fixtures[name];
+  const events = endingNow(fixtures[name]);
   // Without a delay everything is one batch. With one, each event arrives by itself.
   const batches = delayMs === 0 ? [events] : events.map((event) => [event]);
   let stored = 0;
