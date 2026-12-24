@@ -1,6 +1,7 @@
+import { describeChanges } from "@loopwatch/shared/file-changes";
+import { plural } from "@loopwatch/shared/plural";
 import { formatCount } from "@/lib/format-count.ts";
 import { formatDuration } from "@/lib/format-duration.ts";
-import { plural } from "@/lib/plural.ts";
 import { RunOverview } from "./RunOverview.tsx";
 import type { Row, SessionEvent } from "./rows.ts";
 import type { TimelineSummary } from "./summary.ts";
@@ -42,16 +43,13 @@ export function SummaryBar({ summary, latest, shown }: SummaryBarProps) {
 
 /** Leaves out what is not known, because that is not the same as zero. */
 function facts(summary: TimelineSummary): string[] {
-  const { steps, failedSteps, waitedMs, period, changedFiles, changedLines, tokens } = summary;
+  const { steps, failedSteps, waitedMs, period, changes, tokens } = summary;
   const facts = [
     failedSteps === 0 ? plural(steps, "step") : `${failedSteps} of ${plural(steps, "step")} failed`,
   ];
   if (waitedMs !== null) facts.push(`Waited ${formatDuration(waitedMs)} for you`);
   if (period) facts.push(`Took ${formatDuration(period.to - period.from)}`);
-  if (changedFiles > 0) {
-    const lines = changedLines ? `, +${changedLines.added} −${changedLines.removed}` : "";
-    facts.push(`${plural(changedFiles, "file")} changed${lines}`);
-  }
+  if (changes.files > 0) facts.push(describeChanges(changes));
   if (tokens) {
     facts.push(
       `${formatCount(tokens.used)} tokens, plus ${formatCount(tokens.readFromCache)} from cache`,

@@ -142,73 +142,146 @@ describe("status", () => {
 
 describe("outcome of the sample sessions", () => {
   it.each<[FixtureName, string, string]>([
-    ["clean-run", "unknown", "Last tests had no failure"],
-    ["repeated-failing-command", "failed", "Failed on bun run build"],
-    ["repeated-tool-call", "unknown", "No commands were run"],
-    ["long-pause", "unknown", "No commands were run"],
-    ["interrupted-session", "interrupted", "Interrupted during a command"],
-    ["partial-capture", "unknown", "Part of this session is missing"],
-    ["legitimate-retry", "unknown", "Last tests had no failure"],
-    ["parallel-calls", "unknown", "No commands were run"],
-  ])("%s is %s: %s", (name, outcome, outcomeReason) => {
-    expect(summarizeFixture(name)).toMatchObject({ outcome, outcomeReason });
+    ["clean-run", "changed", "2 files changed, +2 −2 · not tested since"],
+    ["repeated-failing-command", "failed", "Failed on bun run build · 5 steps"],
+    ["repeated-tool-call", "answered", "Answered · 5 steps"],
+    ["long-pause", "changed", "1 file changed, +1 −1 · no tests run"],
+    ["interrupted-session", "interrupted", "Interrupted during a command · 1 step"],
+    ["partial-capture", "incomplete", "Part of this session is missing · 5 steps"],
+    ["legitimate-retry", "tested", "Last tests had no failure · 1 file changed, +2 −2"],
+    ["parallel-calls", "answered", "Answered · 8 steps"],
+    ["running-session", "changed", "1 file changed, +1 −1 · tests did not finish"],
+  ])("%s is %s: %s", (name, outcome, text) => {
+    const { outcomeReason, outcomeDetail, ...summary } = summarizeFixture(name);
+    expect(summary.outcome).toBe(outcome as typeof summary.outcome);
+    expect(`${outcomeReason} · ${outcomeDetail}`).toBe(text);
   });
 });
 
 describe("outcome", () => {
+  /** Such as "tested: Last tests had no failure · 1 step". */
   const outcomeOf = (events: AgentEvent[], options?: SummaryOptions) => {
-    const { outcome, outcomeReason } = summarize(events, options);
-    return `${outcome}: ${outcomeReason}`;
+    const { outcome, outcomeReason, outcomeDetail } = summarize(events, options);
+    return `${outcome}: ${[outcomeReason, outcomeDetail].filter(Boolean).join(" · ")}`;
   };
   const active = { now: START + 60_000 };
+  const test = { test: true };
+  const passed = (from: number) => command("npm test", "completed", [from, from + 1], test);
+  const failed = (from: number) => command("npm test", "error", [from, from + 1], test);
 
-  it("names the running command while active, and forgets it when idle", () => {
-    const events = [prompt(0), ...command("npm test", null, [1, 1], { test: true })];
-    expect(outcomeOf(events, active)).toBe("unknown: Running npm test");
-    expect(outcomeOf(events)).toBe("unknown: Tests did not finish");
-  });
+  describe("while active", () => {
+    it("names the running command, and forgets it when idle", () => {
+      const events = [prompt(0), ...command("npm test", null, [1, 1], test)];
+      expect(outcomeOf(events, active)).toBe("working: Running npm test · 1 step");
+      expect(outcomeOf(events)).toBe("ran-commands: Ran 1 command · tests did not finish");
+    });
 
-  it("does not call a command running when a later prompt shows its result was lost", () => {
-    const events = [prompt(0), ...command("npm run lint", null, [1, 1]), prompt(5)];
-    expect(outcomeOf(events, active)).toBe("unknown: No commands failed");
-  });
+    it("names a running tool with its input", () => {
+      const input = { file_path: "/work/example/src/a.ts" };
+      const read = event(
+        1,
+        "tool.call.started",
+        { tool: "Read", input, modelResponse: null },
+        { callId: "read" },
+      );
+      expect(outcomeOf([prompt(0), read], active)).toBe("working: Running Read src/a.ts · 1 step");
+    });
 
-  it("does not call a tool running when only a file change of it was captured", () => {
-    expect(outcomeOf([prompt(0), change(1)], active)).toBe("unknown: No commands were run");
+    it("is working while a reply is due, and ready after it", () => {
+      const events = [prompt(0), ...command("ls", "completed", [1, 2])];
+      expect(outcomeOf([prompt(0)], active)).toBe("working: Working on a reply");
+      expect(outcomeOf(events, active)).toBe("working: Working on a reply · 1 step");
+      expect(outcomeOf([...events, reply(3)], active)).toBe("ready: Replied · 1 step");
+      expect(outcomeOf([event(0, "session.started", {})], active)).toBe(
+        "ready: Nothing recorded yet",
+      );
+    });
+
+    it("does not call a command running when a later prompt shows its result was lost", () => {
+      const events = [prompt(0), ...command("npm run lint", null, [1, 1]), prompt(5)];
+      expect(outcomeOf(events, active)).toBe("working: Working on a reply · 1 step");
+    });
+
+    it("does not call a tool running when only a file change of it was captured", () => {
+      expect(outcomeOf([prompt(0), change(1), reply(2)], active)).toBe(
+        "ready: Replied · 1 file changed",
+      );
+    });
+
+    it("shows an interruption and a failed model request at once", () => {
+      const interrupted = event(1, "session.interrupted", {});
+      expect(outcomeOf([prompt(0), interrupted], active)).toStartWith("interrupted: ");
+      const events = [prompt(0), reply(1, "overloaded")];
+      expect(outcomeOf(events, active)).toBe("failed: The last model request failed");
+      expect(outcomeOf([...events, prompt(2), reply(3)], active)).toBe("ready: Replied");
+    });
   });
 
   it("is failed after a failed command only once the session is idle", () => {
-    const events = [prompt(0), ...command("npm test", "error", [1, 2], { test: true }), reply(3)];
-    expect(outcomeOf(events, active)).toBe("unknown: Last tests failed");
-    expect(outcomeOf(events)).toBe("failed: Failed on npm test");
+    const events = [prompt(0), ...failed(1), reply(3)];
+    expect(outcomeOf(events, active)).toBe("ready: Replied · 1 step");
+    expect(outcomeOf(events)).toBe("failed: Failed on npm test · 1 step");
   });
 
   it("stays failed when another command succeeds after the failed tests", () => {
-    const failed = command("npm test", "error", [1, 2], { test: true });
-    const events = [prompt(0), ...failed, ...command("git status", "completed", [3, 4])];
-    expect(outcomeOf(events)).toBe("failed: Failed on npm test");
+    const events = [prompt(0), ...failed(1), ...command("git status", "completed", [3, 4])];
+    expect(outcomeOf(events)).toBe("failed: Failed on npm test · 2 steps");
   });
 
   it("is failed when a command fails after the tests passed", () => {
-    const passed = command("npm test", "completed", [1, 2], { test: true });
-    const events = [prompt(0), ...passed, ...command("git push", "error", [3, 4])];
-    expect(outcomeOf(events)).toBe("failed: Failed on git push");
+    const events = [prompt(0), ...passed(1), ...command("git push", "error", [3, 4])];
+    expect(outcomeOf(events)).toBe("failed: Failed on git push · 2 steps");
   });
 
-  it("is unknown when a file changed after the failure", () => {
-    const events = [
-      prompt(0),
-      ...command("npm test", "error", [1, 2], { test: true }),
-      change(3),
-      reply(4),
-    ];
-    expect(outcomeOf(events)).toBe("unknown: Last tests failed");
+  it("is tested only when nothing changed since the tests started", () => {
+    expect(outcomeOf([prompt(0), change(1), ...passed(2)])).toBe(
+      "tested: Last tests had no failure · 1 file changed",
+    );
+    expect(outcomeOf([prompt(0), ...passed(1), change(3)])).toBe(
+      "changed: 1 file changed · not tested since",
+    );
+    const [started, ...finished] = passed(1);
+    if (!started) throw new Error("Expected a call");
+    expect(outcomeOf([prompt(0), started, change(1), ...finished])).toBe(
+      "changed: 1 file changed · not tested since",
+    );
   });
 
-  it("is failed after a failed model request, until the agent goes on", () => {
-    const events = [prompt(0), reply(1, "overloaded")];
-    expect(outcomeOf(events, active)).toBe("failed: The last model request failed");
-    expect(outcomeOf([...events, prompt(2), reply(3)])).toBe("unknown: No commands were run");
+  it("is not tested when a later test run did not finish", () => {
+    const stopped = command("npm test", "interrupted", [3, 4], test);
+    const events = [prompt(0), change(0), ...passed(1), ...stopped, prompt(5), reply(6)];
+    expect(outcomeOf(events)).toBe("changed: 1 file changed · tests did not finish");
+  });
+
+  it("is changed when a file changed after the failure", () => {
+    expect(outcomeOf([prompt(0), ...failed(1), change(3), reply(4)])).toBe(
+      "changed: 1 file changed · last tests failed",
+    );
+    expect(outcomeOf([prompt(0), change(1), change(2), reply(3)])).toBe(
+      "changed: 1 file changed · no tests run",
+    );
+  });
+
+  it("tells running commands from only answering", () => {
+    const ls = command("ls", "completed", [1, 2]);
+    const refused = command("rm -r dist", "refused", [1, 2]);
+    expect(outcomeOf([prompt(0), ...ls, reply(3)])).toBe("ran-commands: Ran 1 command");
+    expect(outcomeOf([prompt(0), ...ls, ...refused, reply(3)])).toBe(
+      "ran-commands: Ran 1 command · 2 steps",
+    );
+    expect(outcomeOf([prompt(0), ...refused, reply(3)])).toBe("answered: Answered · 1 step");
+    expect(outcomeOf([prompt(0), reply(3)])).toBe("answered: Answered");
+  });
+
+  it("is incomplete without any reply", () => {
+    expect(outcomeOf([prompt(0)])).toBe("incomplete: No reply was recorded");
+  });
+
+  it("is incomplete rather than tested when a line is missing", () => {
+    const warning = event(3, "collector.warning", { code: "unreadable-line", message: "Bad" });
+    expect(outcomeOf([prompt(0), ...passed(1), warning])).toBe(
+      "incomplete: Part of this session is missing · 1 step",
+    );
   });
 
   it("says what was interrupted", () => {
@@ -218,11 +291,11 @@ describe("outcome", () => {
     );
     const unfinished = command("npm test", null, [1, 1]);
     expect(outcomeOf([prompt(0), ...unfinished, interrupted])).toBe(
-      "interrupted: Interrupted during a command",
+      "interrupted: Interrupted during a command · 1 step",
     );
     const finished = command("npm test", "completed", [1, 2]);
     expect(outcomeOf([prompt(0), ...finished, interrupted])).toBe(
-      "interrupted: Interrupted during a reply",
+      "interrupted: Interrupted during a reply · 1 step",
     );
   });
 
@@ -233,13 +306,7 @@ describe("outcome", () => {
 
   it("is no longer interrupted when the user goes on", () => {
     const events = [prompt(0), event(1, "session.interrupted", {}), prompt(2), reply(3)];
-    expect(outcomeOf(events)).toBe("unknown: No commands were run");
-  });
-
-  it("tells whether tests were needed when none ran", () => {
-    const ls = command("ls", "completed", [1, 2]);
-    expect(outcomeOf([prompt(0), ...ls])).toBe("unknown: No commands failed");
-    expect(outcomeOf([prompt(0), ...ls, change(3)])).toBe("unknown: No tests were run");
+    expect(outcomeOf(events)).toBe("answered: Answered");
   });
 
   it("puts a long command on one short line", () => {
@@ -273,7 +340,7 @@ describe("prompt, failed steps and waiting time", () => {
 
     const onlyNote = summarize([note, reply(1)]);
     expect(onlyNote.firstPrompt).toBe("Start with the tests.");
-    expect(onlyNote.outcomeReason).toBe("No commands were run");
+    expect(onlyNote.outcome).toBe("answered");
   });
 
   it("names a first prompt without text by what was attached", () => {
@@ -403,7 +470,7 @@ describe("forks", () => {
       durationMs: 10_000,
       firstPrompt: "Fork",
       failedSteps: 0,
-      outcome: "unknown",
+      outcome: "answered",
     });
   });
 

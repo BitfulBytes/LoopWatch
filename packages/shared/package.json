@@ -5,8 +5,11 @@
   "exports": {
     ".": "./src/index.ts",
     "./calls": "./src/calls.ts",
+    "./file-changes": "./src/file-changes.ts",
+    "./plural": "./src/plural.ts",
     "./prompt": "./src/prompt.ts",
-    "./timeline": "./src/timeline.ts"
+    "./timeline": "./src/timeline.ts",
+    "./tool-input": "./src/tool-input.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

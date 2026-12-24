@@ -1,3 +1,4 @@
+import { relativePath } from "@loopwatch/shared/tool-input";
 import { describeBlockingHook, describeFailedHooks } from "../hook-text.ts";
 import { describeModelError } from "../model-error.ts";
 import {
@@ -9,7 +10,7 @@ import {
   type SessionEvent,
   type StepRow,
 } from "../rows.ts";
-import { outputText, relativePath } from "../step-text.ts";
+import { outputText } from "../step-text.ts";
 import { TextBlock } from "./TextBlock.tsx";
 
 /** What was said, asked for or returned, in full. The timeline only shows an excerpt of it. */

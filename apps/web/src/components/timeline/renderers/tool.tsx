@@ -1,7 +1,7 @@
+import { describeInput } from "@loopwatch/shared/tool-input";
 import { Code } from "lucide-react";
 import { eventOf, type StepRow } from "../rows.ts";
 import { StepFrame } from "../StepFrame.tsx";
-import { describeInput } from "../step-text.ts";
 
 export function ToolRow({ row, longestMs }: { row: StepRow; longestMs: number }) {
   const started = eventOf(row, "tool.call.started");
