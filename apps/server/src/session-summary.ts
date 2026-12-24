@@ -14,10 +14,9 @@ export interface SessionSummary {
   startedAt: string | null;
   /** From the first event to the last, including the time between turns. */
   durationMs: number | null;
-  /** `unknown` unless there is a reliable signal. */
   outcome: SessionOutcome["outcome"];
-  /** Such as the command that failed or, for an unknown outcome, what is known. */
-  outcomeReason: string | null;
+  outcomeReason: SessionOutcome["outcomeReason"];
+  outcomeDetail: SessionOutcome["outcomeDetail"];
   /**
    * Only its text, also when something was attached. A prompt without text is named by its attachments,
    * such as "1 image". It can also be a message that was relayed. Null when none was captured.

@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/empty.tsx";
 import { type SessionList, useSessionList } from "../use-session-list.ts";
 import { Page, PageMessage } from "./Page.tsx";
-import { UnknownCircle } from "./SessionStatusIcon.tsx";
+import { DashedCircle } from "./SessionStatusIcon.tsx";
 import { SessionTable } from "./SessionTable.tsx";
 
 export function SessionListPage() {
@@ -36,7 +36,7 @@ function NoSessions() {
       <EmptyHeader className="w-full items-start">
         <EmptyMedia>
           <svg aria-hidden="true" viewBox="0 0 14 14" fill="none" className="size-9">
-            <UnknownCircle strokeWidth={1} />
+            <DashedCircle strokeWidth={1} />
           </svg>
         </EmptyMedia>
         <EmptyTitle>

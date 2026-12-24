@@ -12,6 +12,7 @@ import { partialCapture } from "./sessions/partial-capture.ts";
 import { relayedRequest } from "./sessions/relayed-request.ts";
 import { repeatedFailingCommand } from "./sessions/repeated-failing-command.ts";
 import { repeatedToolCall } from "./sessions/repeated-tool-call.ts";
+import { runningSession } from "./sessions/running-session.ts";
 
 /**
  * Invented sessions, by session ID. Events are in the order LoopWatch received them. What each one
@@ -30,6 +31,7 @@ export const fixtures = {
   "compacted-session": compactedSession,
   "hooks-and-retries": hooksAndRetries,
   "relayed-request": relayedRequest,
+  "running-session": runningSession,
   "long-text": longText,
 } satisfies Record<string, readonly AgentEvent[]>;
 

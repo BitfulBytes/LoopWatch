@@ -1,4 +1,4 @@
-import { plural } from "@/lib/plural.ts";
+import { plural } from "@loopwatch/shared/plural";
 import { type EventOf, eventsOfType, type StepRow } from "./rows.ts";
 
 type FailedHook = EventOf<"hook.failed">;

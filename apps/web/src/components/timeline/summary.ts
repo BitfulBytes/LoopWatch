@@ -1,5 +1,5 @@
 import { callTimes } from "@loopwatch/shared/calls";
-import { type FileChange, fileChanges } from "./file-changes.ts";
+import { type ChangeTotal, fileChanges, totalChanges } from "@loopwatch/shared/file-changes";
 import { hasFailed } from "./row-type.ts";
 import { type EventRow, eventsOf, type Row, type SessionEvent, type StepRow } from "./rows.ts";
 
@@ -20,9 +20,7 @@ export interface TimelineSummary {
   waitedMs: number | null;
   /** From the first event to the last. Null when no event says when it happened. */
   period: { from: number; to: number } | null;
-  changedFiles: number;
-  /** Null when some change was recorded without its lines. */
-  changedLines: FileChange["lines"];
+  changes: ChangeTotal;
   /** Null when no usage was recorded. */
   tokens: { used: number; readFromCache: number } | null;
   segments: Segment[];
@@ -33,7 +31,6 @@ export function summarize(rows: readonly Row[]): TimelineSummary {
   const steps = rows.filter((row) => row.kind === "step");
   const events = rows.flatMap(eventsOf);
   const waits = steps.flatMap(({ call }) => call.approvalWaitMs ?? []);
-  const changes = steps.flatMap(fileChanges);
   const period = findPeriod(events);
 
   return {
@@ -41,8 +38,7 @@ export function summarize(rows: readonly Row[]): TimelineSummary {
     failedSteps: steps.filter(({ call }) => call.result === "error").length,
     waitedMs: waits.length === 0 ? null : sum(waits),
     period,
-    changedFiles: new Set(changes.map(({ path }) => path)).size,
-    changedLines: sumLines(changes),
+    changes: totalChanges(steps.flatMap((step) => fileChanges(step.events))),
     tokens: countTokens(events),
     segments: period === null ? [] : rows.flatMap((row) => segmentsOf(row, period)),
   };
@@ -58,16 +54,6 @@ function findPeriod(events: readonly SessionEvent[]): TimelineSummary["period"] 
     from: first,
     to: first,
   });
-}
-
-function sumLines(changes: readonly FileChange[]): FileChange["lines"] {
-  const total = { added: 0, removed: 0 };
-  for (const { lines } of changes) {
-    if (lines === null) return null;
-    total.added += lines.added;
-    total.removed += lines.removed;
-  }
-  return total;
 }
 
 /** Several events can come from one model response, and each repeats its usage. */

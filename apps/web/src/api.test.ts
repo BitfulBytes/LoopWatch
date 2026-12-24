@@ -25,8 +25,18 @@ it("infers every response from the server's routes", () => {
         status: "active" | "idle";
         startedAt: string | null;
         durationMs: number | null;
-        outcome: "failed" | "interrupted" | "unknown";
-        outcomeReason: string | null;
+        outcome:
+          | "interrupted"
+          | "failed"
+          | "working"
+          | "ready"
+          | "incomplete"
+          | "tested"
+          | "changed"
+          | "ran-commands"
+          | "answered";
+        outcomeReason: string;
+        outcomeDetail: string | null;
         firstPrompt: string | null;
         failedSteps: number;
         waitingMs: number | null;

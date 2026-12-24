@@ -1,9 +1,9 @@
 import { promptTitle } from "@loopwatch/shared/prompt";
+import { describeInput } from "@loopwatch/shared/tool-input";
 import { formatDuration } from "@/lib/format-duration.ts";
 import { describeBlockingHook, describeFailedHooks } from "./hook-text.ts";
 import { rowType } from "./row-type.ts";
 import { type EventRow, eventOf, eventsOfType, type StepRow } from "./rows.ts";
-import { describeInput } from "./step-text.ts";
 import type { Segment } from "./summary.ts";
 
 const MAX_LENGTH = 160;

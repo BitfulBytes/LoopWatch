@@ -38,14 +38,15 @@ const stored: StoredEvent[] = fixtures["clean-run"].map((event, index) => ({
   event,
 }));
 
-/** An idle session about which nothing is known, except for what is given. */
+/** An idle session that only answered, except for what is given. */
 function summary(known: Partial<SessionSummary> & { id: string }): SessionSummary {
   return {
     status: "idle",
     startedAt: null,
     durationMs: null,
-    outcome: "unknown",
-    outcomeReason: null,
+    outcome: "answered",
+    outcomeReason: "Answered",
+    outcomeDetail: null,
     firstPrompt: null,
     failedSteps: 0,
     waitingMs: null,
