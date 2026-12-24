@@ -41,6 +41,14 @@ Both listen on loopback only. To run a second copy (for example from another wor
 LOOPWATCH_PORT=4601 LOOPWATCH_WEB_PORT=5174 bun run dev
 ```
 
+## Active and idle sessions
+
+A session is idle after 10 minutes without activity. To change that:
+
+```bash
+LOOPWATCH_IDLE_MINUTES=30 bun run dev
+```
+
 ## Choose repositories
 
 LoopWatch only stores sessions from repositories you have chosen:
