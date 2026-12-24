@@ -33,6 +33,8 @@ interface RunOverviewProps {
 
 /** Keeps a very short segment visible and easy to click. A failure needs room for its cross. */
 const MIN_WIDTH_PX = { activity: 5, waited: 5, failed: 10 };
+/** With more segments than this, those that the filter hides go at once. Fading them all is slow. */
+const MOST_FADING = 500;
 /** Narrower segments have no room for a label. */
 const MIN_LABELLED_SHARE = 0.12;
 
@@ -51,10 +53,6 @@ export function RunOverview({
 }: RunOverviewProps) {
   const { matching, shown } = filtered;
   const track = useRef<HTMLDivElement>(null);
-  const marks = useMemo(() => {
-    const rows = new Set(matching);
-    return segments.filter(({ row, kind }) => kind !== "activity" && rows.has(row));
-  }, [segments, matching]);
   if (session.to === session.from || segments.length === 0) return null;
   const scale = selection ?? session;
 
@@ -66,7 +64,9 @@ export function RunOverview({
       <PeriodStrip
         session={session}
         selection={selection}
-        marks={marks}
+        segments={segments}
+        matching={matching}
+        fades={segments.length <= MOST_FADING}
         drag={drag}
         startHandle={startHandle}
       />
@@ -87,7 +87,7 @@ export function RunOverview({
 interface LanesProps {
   /** Of the whole session, so that the lanes stay the same whatever is selected. */
   segments: Segment[];
-  /** Only these have a row to go to. */
+  /** Only these have a row to go to. The segments of others are hidden. */
   shown: readonly Row[];
   /** The time that the lanes cover. */
   scale: Period;
@@ -99,6 +99,7 @@ const Lanes = memo(function Lanes({ segments, shown, scale }: LanesProps) {
   const [tooltip] = useState(() => TooltipPrimitive.createHandle<unknown>());
   const lanes = useMemo(() => toLanes(segments), [segments]);
   const shownRows = useMemo(() => new Set(shown), [shown]);
+  const fades = segments.length <= MOST_FADING;
 
   return (
     <>
@@ -110,17 +111,27 @@ const Lanes = memo(function Lanes({ segments, shown, scale }: LanesProps) {
           <ul aria-label={activity.name} className="relative isolate h-3.5">
             <li aria-hidden="true" className="absolute inset-x-0 top-1.5 h-px bg-track" />
             {segments
-              .filter((segment) => shownRows.has(segment.row) && overlaps(segment, scale))
-              .map((segment) => (
-                <li key={`${segment.row.id} ${segment.kind === "waited"}`}>
-                  <SegmentLink
-                    segment={segment}
-                    activity={activity}
-                    scale={scale}
-                    tooltip={tooltip}
-                  />
-                </li>
-              ))}
+              .filter(
+                (segment) => (fades || shownRows.has(segment.row)) && overlaps(segment, scale),
+              )
+              .map((segment) => {
+                const isHidden = !shownRows.has(segment.row);
+                return (
+                  <li
+                    key={`${segment.row.id} ${segment.kind === "waited"}`}
+                    inert={isHidden}
+                    aria-hidden={isHidden}
+                  >
+                    <SegmentLink
+                      segment={segment}
+                      activity={activity}
+                      scale={scale}
+                      tooltip={tooltip}
+                      isHidden={isHidden}
+                    />
+                  </li>
+                );
+              })}
           </ul>
         </div>
       ))}
@@ -150,10 +161,11 @@ interface SegmentLinkProps {
   activity: Activity;
   scale: Period;
   tooltip: TooltipPrimitive.Handle<unknown>;
+  isHidden: boolean;
 }
 
 /** Failures and waits are taller than the rest, and a cross and stripes tell them apart. */
-function SegmentLink({ segment, activity, scale, tooltip }: SegmentLinkProps) {
+function SegmentLink({ segment, activity, scale, tooltip, isHidden }: SegmentLinkProps) {
   const { row, kind } = segment;
   const { isHighlighted, handlers } = useHighlight(row.id);
   const visible = clip(segment, scale);
@@ -170,12 +182,13 @@ function SegmentLink({ segment, activity, scale, tooltip }: SegmentLinkProps) {
       aria-label={label}
       {...handlers}
       className={cn(
-        "absolute flex items-center overflow-hidden rounded-[2px] font-medium text-[11px]/3.5 text-foreground ring-1 ring-background",
+        "absolute flex items-center overflow-hidden rounded-[2px] font-medium text-[11px]/3.5 text-foreground ring-1 ring-background transition-[opacity,box-shadow]",
         kind === "activity" && `top-0.75 h-2 ${activity.fill}`,
         // Calls run in parallel, so segments can overlap. Failures and waits go on top.
         kind === "waited" && "z-1 h-3.5 bg-waited-stripes",
         kind === "failed" && "z-2 h-3.5 bg-failed",
         isHighlighted && "z-3 ring-2 ring-foreground",
+        isHidden && "opacity-0",
       )}
       style={{
         left: `min(${left}, 100% - ${MIN_WIDTH_PX[kind]}px)`,

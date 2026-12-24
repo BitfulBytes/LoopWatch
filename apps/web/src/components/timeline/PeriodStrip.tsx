@@ -9,6 +9,7 @@ import {
   type PeriodPart,
   timeFormat,
 } from "./period.ts";
+import type { Row } from "./rows.ts";
 import type { Segment } from "./summary.ts";
 import type { PeriodDrag } from "./use-period-drag.ts";
 
@@ -31,31 +32,48 @@ const HANDLE = "absolute inset-y-0 w-2 cursor-ew-resize rounded-sm bg-primary ou
 interface PeriodStripProps {
   session: Period;
   selection: Period | null;
-  /** Failures and waits, to find the way in the whole session. */
-  marks: readonly Segment[];
+  /** Of these it marks failures and waits, to find the way in the whole session. */
+  segments: readonly Segment[];
+  /** What the filter leaves. The marks of other rows are hidden. */
+  matching: readonly Row[];
+  /** Keeps hidden marks in the page, so that they can fade. */
+  fades: boolean;
   drag: PeriodDrag;
   /** The handle that is always there. */
   startHandle: Ref<HTMLDivElement>;
 }
 
 /** The whole session as one line, with the selected period on it. It can be moved and resized. */
-export function PeriodStrip({ session, selection, marks, drag, startHandle }: PeriodStripProps) {
+export function PeriodStrip({
+  session,
+  selection,
+  segments,
+  matching,
+  fades,
+  drag,
+  startHandle,
+}: PeriodStripProps) {
   const track = useRef<HTMLDivElement>(null);
   const period = drag.draft ?? selection ?? session;
   const { left, width } = placeIn(period, session);
   const time = timeFormat(session);
-  const drawnMarks = useMemo(
-    () =>
-      marks.map((mark) => (
+  const marks = useMemo(() => {
+    const rows = new Set(matching);
+    return segments
+      .filter(({ row, kind }) => kind !== "activity" && (fades || rows.has(row)))
+      .map((mark) => (
         <PeriodBand
           key={`${mark.row.id} ${mark.kind}`}
           period={mark}
           scale={session}
-          className={cn("inset-y-1", mark.kind === "failed" ? "z-1 bg-failed" : "bg-waited")}
+          className={cn(
+            "inset-y-1 transition-opacity",
+            mark.kind === "failed" ? "z-1 bg-failed" : "bg-waited",
+            !rows.has(mark.row) && "opacity-0",
+          )}
         />
-      )),
-    [marks, session],
-  );
+      ));
+  }, [segments, matching, fades, session]);
 
   const slider = (part: PeriodPart, name: string, value: number, text: string) => ({
     role: "slider",
@@ -83,7 +101,7 @@ export function PeriodStrip({ session, selection, marks, drag, startHandle }: Pe
       className="relative h-3.5 cursor-crosshair touch-pan-y select-none rounded-sm bg-muted"
       {...drag.handlers(track, session)}
     >
-      {drawnMarks}
+      {marks}
       <div
         className={cn(
           "absolute inset-y-0 z-2 min-w-0.5 border-primary border-y",

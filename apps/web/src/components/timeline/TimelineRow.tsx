@@ -61,13 +61,14 @@ export function TimelineRow({
       id={row.id}
       {...handlers}
       className={cn(
-        "relative grid scroll-my-2 grid-cols-[54px_92px_minmax(200px,5fr)_minmax(280px,9fr)_120px_56px] gap-x-4 px-5 *:py-1.5 hover:bg-accent",
+        "relative grid scroll-my-2 grid-cols-[54px_92px_minmax(200px,5fr)_minmax(280px,9fr)_120px_56px] gap-x-4 px-5 outline-2 outline-transparent -outline-offset-2 transition-[background-color,box-shadow,outline-color] *:py-1.5 hover:bg-accent",
         tone === "prompt" && "bg-muted font-semibold",
         failed && "bg-failed-muted",
         tone === "gap" &&
           "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_6px,transparent_6px_12px)]",
         isHighlighted && "inset-shadow-[3px_0] inset-shadow-primary bg-accent",
-        selected && "outline-2 outline-ring -outline-offset-2",
+        // High contrast mode shows transparent outlines.
+        selected ? "outline-ring" : "forced-colors:outline-none",
       )}
     >
       <span className="font-normal text-muted-foreground text-xs/4.5 tabular-nums">

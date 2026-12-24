@@ -110,3 +110,15 @@
     @apply rounded-sm outline-2 outline-ring outline-offset-1;
   }
 }
+
+/* Also for shadcn's components. `lib/animate.ts` does the same for animations that a script starts. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    /* biome-ignore lint/complexity/noImportantStyles: it has to win from every class. */
+    animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: it has to win from every class. */
+    transition: none !important;
+  }
+}

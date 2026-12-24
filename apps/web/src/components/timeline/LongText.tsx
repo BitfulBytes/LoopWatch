@@ -1,6 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Button } from "@/components/ui/button.tsx";
+import { animate } from "@/lib/animate.ts";
 
 interface LongTextProps {
   /** The whole text. */
@@ -22,6 +23,7 @@ interface LongTextProps {
  */
 export function LongText({ children, lines, excerpt }: LongTextProps) {
   const frame = useRef<HTMLDivElement>(null);
+  const clipped = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const [isLong, setIsLong] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -44,14 +46,31 @@ export function LongText({ children, lines, excerpt }: LongTextProps) {
   }, [mostLines]);
 
   function toggle() {
+    const heightBefore = frame.current?.offsetHeight ?? 0;
     flushSync(() => setIsOpen(!isOpen));
     // Closing a text that is taller than the screen would leave the reader far below it.
     if (isOpen) frame.current?.scrollIntoView({ block: "nearest" });
+    growFrom(heightBefore);
+  }
+
+  /** The page already has its final layout, so this only delays what is seen, not what can be done. */
+  function growFrom(frameHeight: number) {
+    if (!frame.current || !clipped.current) return;
+    const to = clipped.current.offsetHeight;
+    // The button and the end of an excerpt are outside the part that grows.
+    const from = frameHeight - (frame.current.offsetHeight - to);
+    // Past the edge of the screen nothing is seen growing, and a long text would only rush by.
+    const [start, end] = [from, to].map((height) => `${Math.min(height, window.innerHeight)}px`);
+    animate(clipped.current, [
+      { height: start, maxHeight: "none", overflow: "clip" },
+      { height: end, maxHeight: "none", overflow: "clip" },
+    ]);
   }
 
   return (
     <div ref={frame} className="scroll-my-4">
       <div
+        ref={clipped}
         className={isClosed ? "overflow-clip" : undefined}
         style={isClosed ? { maxHeight: `${lines}lh` } : undefined}
       >
