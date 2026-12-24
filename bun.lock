@@ -41,6 +41,9 @@
     },
     "packages/claude-code-adapter": {
       "name": "@loopwatch/claude-code-adapter",
+      "dependencies": {
+        "@loopwatch/shared": "workspace:*",
+      },
     },
     "packages/shared": {
       "name": "@loopwatch/shared",

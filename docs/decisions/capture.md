@@ -62,6 +62,10 @@ time to first token and retries, which we do not need now.
   the byte offset for those.
 - **Forks.** A forked session repeats its parent's records with the same `uuid`s under its own session
   ID. Count those once when comparing sessions, or a fork looks like a recurring problem.
+  `/branch` marks them with `forkedFrom`. `--fork-session` does not, but its replies carry the original
+  `requestSessionId` and its prompts keep their original ID in `turnPromptId`.
+- **Resumes.** Not recorded. `cost-state` is written when Claude Code leaves a session, so activity after
+  it means a resume. Infer it and label it as inferred. A resume after a crash is missed.
 - **Tokens.** One model message can span several records that repeat its usage. Count each
   `message.id` once. Totals then matched Claude Code's own in 79 of 79 runs.
 - **Large output.** `Bash` output is cut at 30,000 characters. The full text is in `tool-results/`.

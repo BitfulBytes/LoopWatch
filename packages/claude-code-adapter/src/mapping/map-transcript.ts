@@ -1,0 +1,136 @@
+import {
+  type AgentEvent,
+  type AgentEventType,
+  EVENT_SCHEMA_VERSION,
+  eventId,
+} from "@loopwatch/shared";
+import type { CreateEventMapper, EventDraft } from "./event-mapper.ts";
+import { createForkTracker } from "./fork.ts";
+import { createInterruptionMapper } from "./interruption.ts";
+import { createPromptMapper } from "./prompt.ts";
+import {
+  asObject,
+  asString,
+  identifyTranscript,
+  type StoredLine,
+  type TranscriptRecord,
+} from "./record.ts";
+import { createSessionMapper } from "./session.ts";
+import { createUnmappedMapper } from "./unmapped.ts";
+
+/** Identifies events captured by this adapter. */
+export const ADAPTER_SOURCE = "claude-code";
+
+/** One mapper per kind of event. The order is that of events from the same line. */
+const MAPPERS: CreateEventMapper[] = [
+  createInterruptionMapper,
+  createSessionMapper,
+  createPromptMapper,
+  createUnmappedMapper,
+];
+
+/** What LoopWatch knows about a transcript besides its lines. */
+export interface TranscriptContext {
+  /** Root of the repository the user chose to follow. */
+  repositoryPath: string;
+  /** Call that launched the subagent. Null for the main agent, or when it is not known. */
+  launchedByCallId: string | null;
+}
+
+/**
+ * Starts mapping one transcript. Call the result with every line, in order and from the first one,
+ * because some events depend on earlier lines. To continue after a restart or a failure, start again
+ * and pass the stored lines first: the same lines always give the same events.
+ *
+ * It only uses its arguments. Claude Code's own files may be gone when events are rebuilt.
+ */
+export function createTranscriptMapper(
+  file: string,
+  context: TranscriptContext,
+): (line: StoredLine) => AgentEvent[] {
+  const { sessionId, subagentId } = identifyTranscript(file);
+  const trackFork = createForkTracker(sessionId);
+  const mappers = MAPPERS.map((create) => create());
+
+  return (line) => {
+    const data = parse(line.text);
+    if (data === null) {
+      return toEvents(line, null, [warning("unreadable-line", "The line is not a JSON object")]);
+    }
+    const record: TranscriptRecord = {
+      data,
+      type: asString(data.type),
+      uuid: asString(data.uuid),
+      // Compacting starts a new chain, and keeps the link to the old one here.
+      parentUuid: asString(data.parentUuid) ?? asString(data.logicalParentUuid),
+      subagentId,
+      ...trackFork(data),
+    };
+    const drafts = mappers.flatMap((map) => {
+      try {
+        return map(record);
+      } catch (error) {
+        return [warning("mapping-failed", String(error))];
+      }
+    });
+    return toEvents(line, record, drafts);
+  };
+
+  function toEvents(
+    line: StoredLine,
+    record: TranscriptRecord | null,
+    drafts: EventDraft[],
+  ): AgentEvent[] {
+    const key = record?.uuid ? { uuid: record.uuid } : { offset: line.offset, subagentId };
+    const branch = asString(record?.data.gitBranch);
+    const counts = new Map<AgentEventType, number>();
+
+    return drafts.map((draft, position) => {
+      const index = counts.get(draft.type) ?? 0;
+      counts.set(draft.type, index + 1);
+      return {
+        id: eventId(sessionId, key, draft.type, index),
+        schemaVersion: EVENT_SCHEMA_VERSION,
+        sessionId,
+        repository: {
+          path: context.repositoryPath,
+          // Git reports `HEAD` when no branch is checked out.
+          branch: branch === "HEAD" ? null : branch,
+        },
+        source: { name: ADAPTER_SOURCE, version: asString(record?.data.version) },
+        subagent:
+          subagentId === null
+            ? null
+            : { id: subagentId, launchedByCallId: context.launchedByCallId },
+        // A line has far more bytes than events, so this never reaches the next line's offset.
+        sequence: line.offset + position,
+        occurredAt: timestamp(record?.data.timestamp),
+        receivedAt: line.receivedAt,
+        inferred: false,
+        copiedByFork: record?.copiedByFork ?? false,
+        raw: { file: line.file, offset: line.offset },
+        callId: null,
+        parentEventId: null,
+        ...draft,
+        // Each draft is typed by its event type, which TypeScript cannot follow through a spread.
+      } as AgentEvent;
+    });
+  }
+}
+
+function parse(text: string) {
+  try {
+    return asObject(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
+function timestamp(value: unknown): string | null {
+  const date = new Date(asString(value) ?? Number.NaN);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function warning(code: "unreadable-line" | "mapping-failed", message: string): EventDraft {
+  return { type: "collector.warning", actor: "collector", payload: { code, message } };
+}

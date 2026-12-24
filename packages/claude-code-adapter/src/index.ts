@@ -1,6 +1,9 @@
-/** Identifies events captured by this adapter. Mapping is not implemented yet. */
-export const ADAPTER_SOURCE = "claude-code";
-
 export { transcriptRoot } from "./find-transcripts.ts";
 export { type Follower, type FollowOptions, followTranscripts } from "./follow-transcripts.ts";
+export {
+  ADAPTER_SOURCE,
+  createTranscriptMapper,
+  type TranscriptContext,
+} from "./mapping/map-transcript.ts";
+export type { StoredLine } from "./mapping/record.ts";
 export type { TranscriptLine } from "./read-lines.ts";
