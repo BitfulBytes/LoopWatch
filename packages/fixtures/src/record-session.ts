@@ -280,12 +280,13 @@ export function recordSession(options: SessionOptions) {
       });
     },
 
-    prompt(text: string) {
+    /** Pass an empty text for a prompt that is only an attachment. */
+    prompt(text: string, attachments?: AgentEventOf<"prompt.submitted">["payload"]["attachments"]) {
       main.closeResponse();
       events.push({
         ...main.line()("prompt.submitted", "user"),
         ...standalone,
-        payload: { text },
+        payload: attachments ? { text, attachments } : { text },
       });
     },
 
