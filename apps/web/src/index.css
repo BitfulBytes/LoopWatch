@@ -72,8 +72,28 @@
   --color-failed: #f04a0a;
   --color-waited: #ffc233;
   --color-track: #dde0e8;
+
+  /*
+   * One for each group of row types in `components/timeline/activity.ts`. They stay apart from each other
+   * and from failed and waited for colour-blind people, and stand out from the background by 3:1 or more.
+   */
+  --color-prompt: #1f3385;
+  --color-message: #1387cc;
+  --color-tool: #066357;
+  --color-command: #7534d8;
+  --color-file: #4e943e;
+  --color-test: #cc1993;
   --color-failed-text: #b93500;
   --color-failed-muted: #fff7f3;
+}
+
+/* Stripes, so that waiting does not depend on its colour. */
+@utility bg-waited-stripes {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--color-waited) 0 3px,
+    color-mix(in srgb, var(--color-waited), white 45%) 3px 6px
+  );
 }
 
 @layer base {

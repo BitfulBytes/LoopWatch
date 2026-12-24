@@ -351,15 +351,17 @@ describe("summary", () => {
     expect(summary.textContent).toContain("Claude Code on ");
   });
 
-  it("links every step and wait to its row", () => {
+  it("links to every row, and to a wait separately", () => {
     show(fixtures["clean-run"]);
     const links = within(screen.getByRole("navigation", { name: "Run overview" })).getAllByRole(
       "link",
     );
     const ids = rows().map((row) => row.id);
     const targets = links.map((link) => decodeURIComponent(link.getAttribute("href") ?? ""));
-    expect(targets.every((target) => ids.includes(target.slice(1)))).toBe(true);
-    expect(links.filter((link) => link.title.includes("Waited for you 8m 00s"))).toHaveLength(1);
+    expect(new Set(targets)).toEqual(new Set(ids.map((id) => `#${id}`)));
+    expect(
+      links.filter((link) => link.getAttribute("aria-label")?.includes("Waited for you 8m 00s")),
+    ).toHaveLength(1);
   });
 
   it("starts a fork where it left its parent", () => {
@@ -403,6 +405,110 @@ describe("summary", () => {
   it("shows nothing for a session without events", () => {
     show([]);
     expect(screen.queryByRole("region", { name: "Summary" })).toBeNull();
+  });
+});
+
+describe("overview", () => {
+  const overview = () => within(screen.getByRole("navigation", { name: "Run overview" }));
+  const lane = (name: string) => within(overview().getByRole("list", { name }));
+  const lanes = () =>
+    overview()
+      .getAllByRole("list")
+      .map((list) => list.getAttribute("aria-label"));
+  /** What each segment of a lane says, without its time. */
+  const segments = (name: string) =>
+    lane(name)
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("aria-label")?.slice("12:00:00 ".length));
+  const bash = (id: string, command: string, from: number, to: number, reason?: "error") => {
+    const call = { callId: id };
+    const result = { output: "", durationMs: (to - from) * 1000, approvalWaitMs: null };
+    return [
+      event(from, "tool.call.started", { tool: "Bash", input: {}, modelResponse: null }, call),
+      event(from, "command.started", { command, cwd: null }, call),
+      reason
+        ? event(to, "tool.call.failed", { ...result, reason }, call)
+        : event(to, "tool.call.completed", result, call),
+    ];
+  };
+
+  it("gives each kind of activity in the session its own lane", () => {
+    show(fixtures["clean-run"]);
+    expect(lanes()).toEqual([
+      "Prompts",
+      "Messages",
+      "Tools",
+      "Commands",
+      "Files",
+      "Tests",
+      "Other",
+    ]);
+    expect(segments("Prompts")[0]).toBe("Prompt: Let customers filter the book list by language.");
+    expect(segments("Tests")).toContain("Test: bun test 3s");
+    expect(segments("Other")).toEqual(["Session"]);
+    cleanup();
+    show(fixtures["long-pause"]);
+    expect(lanes()).toEqual(["Prompts", "Messages", "Tools", "Files", "Other"]);
+  });
+
+  it("puts relayed messages with the prompts", () => {
+    show(fixtures["relayed-request"]);
+    expect(segments("Prompts")).toContain(
+      "Relayed: The recipe card is merged, so you can use its new class names.",
+    );
+  });
+
+  it("keeps parallel calls apart, with the longer one first when they start together", () => {
+    show([...bash("short", "ls", 0, 2), ...bash("long", "sleep 9", 0, 9)]);
+    expect(segments("Commands")).toEqual(["Command: sleep 9 9s", "Command: ls 2s"]);
+  });
+
+  it("draws overlapping failures above what runs at the same time, each with a cross", () => {
+    show([
+      ...bash("first", "one", 0, 8, "error"),
+      ...bash("second", "two", 4, 12, "error"),
+      ...bash("third", "three", 5, 20),
+    ]);
+    const links = lane("Commands").getAllByRole("link");
+    expect(segments("Commands")).toEqual([
+      "Command: one 8s, failed",
+      "Command: two 8s, failed",
+      "Command: three 15s",
+    ]);
+    expect(links.map((link) => link.querySelector("svg") !== null)).toEqual([true, true, false]);
+    expect(links.map((link) => link.classList.contains("z-2"))).toEqual([true, true, false]);
+  });
+
+  it("marks failures that are not tool calls, and joins retries", () => {
+    show(fixtures["hooks-and-retries"]);
+    expect(segments("Other")).toContain("Model: The model request failed");
+    expect(segments("Other").filter((text) => text?.startsWith("Model"))).toHaveLength(1);
+  });
+
+  it("leaves out what has no time", () => {
+    show([
+      event(0, "prompt.submitted", { text: "Go" }),
+      event(null, "agent.notice", { level: "notice", text: "Hi" }),
+      event(5, "assistant.message", { text: "Done", modelResponse: null, error: null }),
+    ]);
+    expect(lanes()).toEqual(["Prompts", "Messages"]);
+  });
+
+  it("shows a tooltip on hover", async () => {
+    show(fixtures["clean-run"]);
+    const [prompt] = lane("Prompts").getAllByRole("link");
+    if (prompt) fireEvent.mouseEnter(prompt);
+    if (prompt) fireEvent.mouseMove(prompt);
+    const text = prompt?.getAttribute("aria-label") ?? "";
+    expect(await screen.findByText(text)).toBeDefined();
+  });
+
+  it("keeps its lanes when a filter empties them", () => {
+    show(fixtures["clean-run"]);
+    const before = lanes();
+    fireEvent.click(screen.getByRole("button", { name: /^Prompt / }));
+    expect(lanes()).toEqual(before);
+    expect(lane("Tests").queryAllByRole("link")).toHaveLength(0);
   });
 });
 
@@ -485,7 +591,7 @@ describe("filter", () => {
     expect(screen.getByText("4 of 5 steps failed")).toBeDefined();
     press("Failures only");
     press("Prompt");
-    expect(overviewLinks()).toHaveLength(0);
+    expect(overviewLinks()).toHaveLength(1);
   });
 
   it("keeps the filter when events arrive", () => {
