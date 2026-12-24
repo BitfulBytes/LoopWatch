@@ -1,8 +1,8 @@
 import { cn } from "cn";
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { formatDuration } from "../lib/format-duration.ts";
-import { formatDateTime, formatTime } from "../lib/format-time.ts";
+import { formatDuration } from "@/lib/format-duration.ts";
+import { formatDateTime, formatTime } from "@/lib/format-time.ts";
 import type { Row } from "./rows.ts";
 
 interface TimelineRowProps {

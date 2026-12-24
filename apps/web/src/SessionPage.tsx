@@ -1,7 +1,7 @@
+import { Timeline } from "@/components/timeline/Timeline.tsx";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert.tsx";
 import { Page, PageMessage } from "./Page.tsx";
 import type { StoredEvent } from "./session-stream.ts";
-import { Timeline } from "./timeline/Timeline.tsx";
 import { type SessionEvents, useSessionEvents } from "./use-session-events.ts";
 
 export function SessionPage({ sessionId }: { sessionId: string }) {

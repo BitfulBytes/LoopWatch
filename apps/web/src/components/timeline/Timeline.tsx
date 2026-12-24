@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { StoredEvent } from "../session-stream.ts";
+import type { StoredEvent } from "@/session-stream.ts";
 import { RowRenderer } from "./RowRenderer.tsx";
 import { buildRows } from "./rows.ts";
 import { SummaryBar } from "./SummaryBar.tsx";

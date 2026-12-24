@@ -1,6 +1,6 @@
 import { cn } from "cn";
-import { formatDuration } from "../lib/format-duration.ts";
-import { formatTime, timeTicks } from "../lib/format-time.ts";
+import { formatDuration } from "@/lib/format-duration.ts";
+import { formatTime, timeTicks } from "@/lib/format-time.ts";
 import { eventOf } from "./rows.ts";
 import { describeInput } from "./step-text.ts";
 import type { Segment } from "./summary.ts";

@@ -1,4 +1,4 @@
-import { formatDuration } from "../lib/format-duration.ts";
+import { formatDuration } from "@/lib/format-duration.ts";
 import { eventOf, type StepRow } from "./rows.ts";
 import { outputText } from "./step-text.ts";
 

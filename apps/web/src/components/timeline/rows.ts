@@ -1,6 +1,6 @@
 import { type Call, collectCalls, runningCalls } from "@loopwatch/shared/calls";
 import { type TimelineEntry, toTimeline } from "@loopwatch/shared/timeline";
-import type { StoredEvent } from "../session-stream.ts";
+import type { StoredEvent } from "@/session-stream.ts";
 
 export type SessionEvent = StoredEvent["event"];
 export type EventType = SessionEvent["type"];
