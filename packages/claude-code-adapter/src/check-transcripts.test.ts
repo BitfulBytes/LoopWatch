@@ -75,6 +75,16 @@ describe("the transcript checker", () => {
     ]);
   });
 
+  it("knows a decision by the user, and one that does not say who made it", () => {
+    const result = toolResult("t1", "c1", "call-1", "text");
+    const decided = (source?: string) => ({
+      ...result,
+      permissionDecision: { decision: "accept", source },
+    });
+    expect(unknown(decided(), decided("user_new"))).toEqual([]);
+    expect(unknown(decided("new"))).toEqual(["decision source: new"]);
+  });
+
   it("finds calls and results that do not match", () => {
     const call = toolCall("c1", "p1", "call-1", "Read", {});
     const result = toolResult("t1", "c1", "call-1", "text");

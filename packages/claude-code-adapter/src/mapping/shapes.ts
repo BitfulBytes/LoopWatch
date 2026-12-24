@@ -186,7 +186,9 @@ export function shapesOf(record: TranscriptRecord): Shape[] {
     const decision = asObject(data.permissionDecision);
     if (decision) {
       add("decision", decision.decision);
-      if (!asString(decision.source)?.startsWith("user_")) add("decision source", decision.source);
+      // Every source that starts with `user_` is the user. Some decisions do not name one.
+      const source = asString(decision.source);
+      if (source !== null && !source.startsWith("user_")) add("decision source", source);
     }
   }
   return shapes;
