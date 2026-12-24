@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
+import { z } from "zod";
 import { openDatabase } from "./database.ts";
 
 /** Points to one stored transcript line, like `raw` on an event. */
@@ -38,12 +39,27 @@ export interface StoredEvent {
 export interface Batch {
   /** Consecutive lines of one transcript, in order. */
   lines: NewLine[];
-  /** The events mapped from those lines. */
-  events: AgentEvent[];
+  /** The events mapped from those lines. They are validated here, so they can be anything. */
+  events: unknown[];
   /** Full text of outputs that were cut in those lines. The first copy stored is kept. */
   fullOutputs?: (LineRef & { content: string })[];
   /** The call that launched this subagent. Once stored it is kept, also when later batches omit it. */
   launchedByCallId?: string | null;
+}
+
+export interface QuarantinedEvent {
+  /** Its place in the batch. */
+  index: number;
+  /** Why it is invalid. Names fields, but never quotes what they hold. */
+  error: string;
+}
+
+export interface Appended {
+  /** The events that were new. */
+  stored: StoredEvent[];
+  /** How many events were stored already. */
+  duplicates: number;
+  quarantined: QuarantinedEvent[];
 }
 
 export type EventStore = ReturnType<typeof openEventStore>;
@@ -56,16 +72,28 @@ export function openEventStore(folder: string) {
 
   /**
    * Stores a batch completely or not at all, so the saved offset never runs ahead of the data.
-   * Returns the events that were new. It throws when an event is invalid or its line is not stored.
+   * An invalid event does not fail the batch. It is kept apart, in `quarantined_events`.
    */
-  const append = db.transaction((batch: Batch): StoredEvent[] => {
+  const append = db.transaction((batch: Batch): Appended => {
     lines.save(batch);
-    return events.insert(batch.events);
+    const result: Appended = { stored: [], duplicates: 0, quarantined: [] };
+    for (const [index, candidate] of batch.events.entries()) {
+      const checked = events.check(candidate);
+      if ("error" in checked) {
+        events.quarantine(candidate, checked.error);
+        result.quarantined.push({ index, error: checked.error });
+        continue;
+      }
+      const stored = events.insert(checked.event);
+      if (stored) result.stored.push(stored);
+      else result.duplicates += 1;
+    }
+    return result;
   });
 
   /**
    * Swaps all events of the given lines for newly mapped ones, which get new positions. Lines, full
-   * outputs and transcripts stay as they are.
+   * outputs and transcripts stay as they are. It throws, and changes nothing, when an event is invalid.
    */
   const replaceEvents = db.transaction((refs: LineRef[], mapped: AgentEvent[]): StoredEvent[] => {
     const keys = new Set(refs.map(lineKey));
@@ -73,7 +101,7 @@ export function openEventStore(folder: string) {
       throw new Error("Replacement events must come from the lines being replaced");
     }
     for (const ref of refs) events.deleteOfLine(ref);
-    return events.insert(mapped);
+    return mapped.flatMap((event) => events.insert(agentEventSchema.parse(event)) ?? []);
   });
 
   return {
@@ -83,6 +111,9 @@ export function openEventStore(folder: string) {
     transcripts: lines.transcripts,
     linesOf: lines.linesOf,
     eventsOf: events.ofSession,
+    hasSession: events.hasSession,
+    sessionIds: events.sessionIds,
+    quarantined: events.quarantined,
     close: () => db.close(),
   };
 }
@@ -291,6 +322,20 @@ function eventQueries(db: Database) {
     WHERE session_id = ? AND position > ? ORDER BY position LIMIT ?
   `);
 
+  const selectSession = db.query<{ found: 1 }, [string]>(
+    "SELECT 1 AS found FROM events WHERE session_id = ? LIMIT 1",
+  );
+  const selectSessionIds = db.query<{ id: string }, []>(
+    "SELECT DISTINCT session_id AS id FROM events",
+  );
+  const insertQuarantined = db.query<null, [string, string, string]>(`
+    INSERT INTO quarantined_events (received_at, error, content) VALUES (?, ?, ?)
+    ON CONFLICT (content) DO NOTHING
+  `);
+  const selectQuarantined = db.query<{ receivedAt: string; error: string; content: string }, []>(
+    "SELECT received_at AS receivedAt, error, content FROM quarantined_events ORDER BY id",
+  );
+
   /**
    * True when the stored event with this ID came from an older version of a replaced transcript, and
    * the line behind the new one says something else. IDs can hold a byte offset, so the two need not
@@ -304,20 +349,38 @@ function eventQueries(db: Database) {
   }
 
   return {
-    insert(events: AgentEvent[]): StoredEvent[] {
-      const inserted: StoredEvent[] = [];
-      for (const candidate of events) {
-        const event = agentEventSchema.parse(candidate);
-        const stored = selectLineOfEvent.get(event.id);
-        if (stored) {
-          if (!isOutdated(stored, event)) continue;
-          deleteEvent.run(event.id);
-        }
-        const row = insertEvent.get(toRow(event));
-        if (row) inserted.push({ position: row.position, event });
+    /** Whether the event can be stored, which also needs the line it points to. */
+    check(candidate: unknown): { event: AgentEvent } | { error: string } {
+      const { success, data: event, error } = agentEventSchema.safeParse(candidate);
+      if (!success) return { error: z.prettifyError(error) };
+      if (event.raw && !selectContent.get(event.raw.file, event.raw.offset)) {
+        return { error: "The transcript line it points to is not stored\n  → at raw" };
       }
-      return inserted;
+      return { event };
     },
+
+    /** Stores a valid event. Returns null when it is stored already. */
+    insert(event: AgentEvent): StoredEvent | null {
+      const stored = selectLineOfEvent.get(event.id);
+      if (stored) {
+        if (!isOutdated(stored, event)) return null;
+        deleteEvent.run(event.id);
+      }
+      const row = insertEvent.get(toRow(event));
+      return row && { position: row.position, event };
+    },
+
+    /** Keeps an invalid event as it was received. The same one is kept once. */
+    quarantine(candidate: unknown, error: string) {
+      insertQuarantined.run(new Date().toISOString(), error, JSON.stringify(candidate));
+    },
+
+    /** Every invalid event, in order of arrival, with its content as JSON. */
+    quarantined: () => selectQuarantined.all(),
+
+    hasSession: (sessionId: string) => selectSession.get(sessionId) !== null,
+
+    sessionIds: () => selectSessionIds.all().map(({ id }) => id),
 
     deleteOfLine: ({ file, offset }: LineRef) => deleteOfLine.run(file, offset),
 

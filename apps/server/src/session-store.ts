@@ -1,11 +1,17 @@
-import type { AgentEvent } from "@loopwatch/shared";
-import type { StoredEvent } from "./event-store.ts";
+import type { QuarantinedEvent, StoredEvent } from "./event-store.ts";
 import type { RepositorySessions } from "./session-summary.ts";
+
+export interface AppendSummary {
+  stored: number;
+  duplicates: number;
+  /** The events that were invalid, and why. Sending them again changes nothing. */
+  quarantined: QuarantinedEvent[];
+}
 
 /** What the routes need from storage. */
 export interface SessionStore {
-  /** Ignores events whose ID is already stored. */
-  append(events: AgentEvent[]): { stored: number; duplicates: number };
+  /** Validates each event. Ignores those whose ID is already stored. */
+  append(events: unknown[]): AppendSummary;
   /** Repository with the newest session first. */
   listSessions(): RepositorySessions[];
   hasSession(sessionId: string): boolean;
