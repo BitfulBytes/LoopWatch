@@ -5,7 +5,7 @@ import { FileRow } from "./renderers/file.tsx";
 import { GoalRow } from "./renderers/goal.tsx";
 import { HookRow } from "./renderers/hook.tsx";
 import { MessageRow } from "./renderers/message.tsx";
-import { ModelRow } from "./renderers/model.tsx";
+import { ModelRequestRow } from "./renderers/model-request.tsx";
 import { PromptRow } from "./renderers/prompt.tsx";
 import { SessionRow } from "./renderers/session.tsx";
 import { TestRow } from "./renderers/test.tsx";
@@ -50,7 +50,7 @@ function renderEvent(row: EventRow) {
     case "assistant.message":
       return <MessageRow row={{ ...row, event }} />;
     case "model.request.failed":
-      return <ModelRow row={{ ...row, event }} />;
+      return <ModelRequestRow row={{ ...row, event }} />;
     case "hook.failed":
     case "hook.blocked":
       return <HookRow row={{ ...row, event }} />;

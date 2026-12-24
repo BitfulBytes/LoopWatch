@@ -5,7 +5,7 @@ import { type EventOf, type EventRow, eventsOfType } from "../rows.ts";
 import { TimelineRow } from "../TimelineRow.tsx";
 
 /** Requests that were tried again. One that the agent gave up on is a failed message. */
-export function ModelRow({ row }: { row: EventRow<EventOf<"model.request.failed">> }) {
+export function ModelRequestRow({ row }: { row: EventRow<EventOf<"model.request.failed">> }) {
   const failures = eventsOfType(row, "model.request.failed");
   const reasons = new Set(failures.map(describeModelError));
   return (
