@@ -1,0 +1,44 @@
+import type { EventType, Row, StepRow } from "./rows.ts";
+
+/** The types that a row can show, in the order the filter lists them. */
+export const ROW_TYPES = [
+  "Session",
+  "Prompt",
+  "Message",
+  "Tool",
+  "Command",
+  "File",
+  "Test",
+  "Collector",
+  "Unmapped",
+] as const;
+
+export type RowType = (typeof ROW_TYPES)[number];
+export type StepType = Extract<RowType, "Tool" | "Command" | "File" | "Test">;
+
+const EVENT_ROW_TYPES: Partial<Record<EventType, RowType>> = {
+  "session.started": "Session",
+  "session.resumed": "Session",
+  "session.forked": "Session",
+  "session.interrupted": "Session",
+  "prompt.submitted": "Prompt",
+  "assistant.message": "Message",
+  "collector.warning": "Collector",
+};
+
+export function rowType(row: Row): RowType {
+  return row.kind === "step" ? stepType(row) : (EVENT_ROW_TYPES[row.event.type] ?? "Unmapped");
+}
+
+/** The most specific thing that is known about the call. */
+export function stepType({ call, events }: StepRow): StepType {
+  if (call.isTest) return "Test";
+  if (call.isCommand) return "Command";
+  return events.some(({ type }) => type === "file.changed") ? "File" : "Tool";
+}
+
+/** Refused and interrupted calls are not failures. A failed model request is. */
+export function hasFailed(row: Row): boolean {
+  if (row.kind === "step") return row.call.result === "error";
+  return row.event.type === "assistant.message" && row.event.payload.error !== null;
+}

@@ -1,6 +1,6 @@
 import { formatDuration } from "@/lib/format-duration.ts";
 import { RunOverview } from "./RunOverview.tsx";
-import type { SessionEvent } from "./rows.ts";
+import type { Row, SessionEvent } from "./rows.ts";
 import type { TimelineSummary } from "./summary.ts";
 
 const AGENT_NAMES: Record<string, string> = { "claude-code": "Claude Code" };
@@ -9,10 +9,12 @@ interface SummaryBarProps {
   summary: TimelineSummary;
   /** The latest event, which says what the agent and branch are now. */
   latest: SessionEvent;
+  /** The rows that the filter leaves. Only the overview follows it. */
+  shown: readonly Row[];
 }
 
 /** What the timeline adds up to. It stays in view while the timeline scrolls. */
-export function SummaryBar({ summary, latest }: SummaryBarProps) {
+export function SummaryBar({ summary, latest, shown }: SummaryBarProps) {
   const { source, repository } = latest;
   const agent = AGENT_NAMES[source.name] ?? source.name;
 
@@ -29,7 +31,9 @@ export function SummaryBar({ summary, latest }: SummaryBarProps) {
           {repository.branch === null ? agent : `${agent} on ${repository.branch}`}
         </span>
       </div>
-      {summary.period && <RunOverview period={summary.period} segments={summary.segments} />}
+      {summary.period && (
+        <RunOverview period={summary.period} segments={summary.segments} shown={shown} />
+      )}
     </section>
   );
 }

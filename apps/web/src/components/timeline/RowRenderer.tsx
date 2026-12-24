@@ -8,6 +8,7 @@ import { SessionRow } from "./renderers/session.tsx";
 import { TestRow } from "./renderers/test.tsx";
 import { ToolRow } from "./renderers/tool.tsx";
 import { UnmappedRow } from "./renderers/unmapped.tsx";
+import { type StepType, stepType } from "./row-type.ts";
 import type { EventRow, Row, StepRow } from "./rows.ts";
 
 interface RowRendererProps {
@@ -16,10 +17,20 @@ interface RowRendererProps {
   longestMs: number;
 }
 
-/** Picks the renderer for a row. To show a new event type, add a file to `renderers` and a case here. */
+const STEP_RENDERERS: Record<StepType, ComponentType<{ row: StepRow; longestMs: number }>> = {
+  Tool: ToolRow,
+  Command: CommandRow,
+  File: FileRow,
+  Test: TestRow,
+};
+
+/**
+ * Picks the renderer for a row. To show a new event type, add a file to `renderers`, a case here and its
+ * type to `row-type.ts`.
+ */
 export function RowRenderer({ row, longestMs }: RowRendererProps) {
   if (row.kind === "event") return renderEvent(row);
-  const Step = stepRenderer(row);
+  const Step = STEP_RENDERERS[stepType(row)];
   return <Step row={row} longestMs={longestMs} />;
 }
 
@@ -40,14 +51,4 @@ function renderEvent(row: EventRow) {
     default:
       return <UnmappedRow row={row} />;
   }
-}
-
-/** The most specific thing that is known about the call. */
-function stepRenderer({
-  call,
-  events,
-}: StepRow): ComponentType<{ row: StepRow; longestMs: number }> {
-  if (call.isTest) return TestRow;
-  if (call.isCommand) return CommandRow;
-  return events.some(({ type }) => type === "file.changed") ? FileRow : ToolRow;
 }
