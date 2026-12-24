@@ -2,6 +2,7 @@ import {
   createTranscriptMapper,
   followTranscripts,
   identifyTranscript,
+  namesContinuation,
   readFullOutput,
   readLaunchingCall,
   type TranscriptLine,
@@ -9,6 +10,8 @@ import {
 } from "@loopwatch/claude-code-adapter";
 import type { AgentEvent } from "@loopwatch/shared";
 import type { EventStore, StoredLine } from "./event-store.ts";
+import { updateRepeated } from "./remap.ts";
+import { createRepeatedRecordFinder, sessionOf } from "./repeated-records.ts";
 import { followedRepository, isOutsideRepositories, listRepositories } from "./repositories.ts";
 import type { SqliteSessionStore } from "./sqlite-session-store.ts";
 
@@ -47,6 +50,8 @@ export function captureTranscripts(options: CaptureOptions): Capture {
     string,
     { nextOffset: number; map: (line: StoredLine) => AgentEvent[] }
   >();
+  /** Sessions that share records with another, and have no work of their own yet. */
+  const undecided = new Set<string>();
   const reported = new Map<string, string>();
 
   /** Logs a lasting problem once, because the follower repeats it on every scan. */
@@ -131,14 +136,47 @@ export function captureTranscripts(options: CaptureOptions): Capture {
     let map = mapper?.map;
     const callFound = before !== null && before.launchedByCallId !== launchedByCallId;
     if (!map || mapper?.nextOffset !== first.offset || callFound) {
-      map = createTranscriptMapper(file, { repositoryPath, launchedByCallId });
+      const { sessionId } = identifyTranscript(file);
+      const repeated = before === null ? null : createRepeatedRecordFinder(events)(sessionId);
+      if (repeated?.undecided) undecided.add(sessionId);
+      const repeatedFrom = repeated?.origins;
+      map = createTranscriptMapper(file, { repositoryPath, launchedByCallId, repeatedFrom });
       const earlier = events.linesOf(file).filter(({ offset }) => offset < first.offset);
       const remapped = earlier.flatMap(map);
       if (callFound) replaceEarlier(earlier, remapped);
     }
-    sessions.ingest({ lines, events: complete.flatMap(map), fullOutputs, launchedByCallId });
-    mappers.set(file, { nextOffset: last.nextOffset, map });
+    const batch = { lines, events: complete.flatMap(map), fullOutputs, launchedByCallId };
+    const { compared, changed } = events.atomically(() => {
+      sessions.ingest(batch);
+      return compareSessions(file, lines);
+    });
+    if (compared.length === 0) {
+      mappers.set(file, { nextOffset: last.nextOffset, map });
+    } else {
+      // Their mappers do not know yet what is repeated.
+      for (const other of mappers.keys()) {
+        if (compared.includes(sessionOf(other))) mappers.delete(other);
+      }
+      sessions.notifyReplaced(changed);
+    }
     reported.delete(file);
+  }
+
+  /** Looks for work that sessions repeat, when the new lines can change what is known about it. */
+  function compareSessions(
+    file: string,
+    lines: TranscriptLine[],
+  ): { compared: string[]; changed: string[] } {
+    const { sessionId } = identifyTranscript(file);
+    const canChange =
+      undecided.has(sessionId) ||
+      lines.some(({ text }) => namesContinuation(text)) ||
+      events.filesSharing(file, lines[0]?.offset).some((other) => sessionOf(other) !== sessionId);
+    if (!canChange) return { compared: [], changed: [] };
+    const result = updateRepeated(events, sessionId, report);
+    for (const id of result.compared) undecided.delete(id);
+    for (const id of result.undecided) undecided.add(id);
+    return result;
   }
 
   /** A file beside the transcript that cannot be read must not hold back the transcript. */

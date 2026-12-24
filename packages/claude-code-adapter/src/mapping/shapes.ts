@@ -33,6 +33,8 @@ const BOOKKEEPING = [
   "tools-used",
   // Name where the session came from, and comments on artifacts.
   "derived-from",
+  // Names the session that this one continues in. See `findCopy`.
+  "continued-in",
   "artifact-autoreact-ledger",
   // Links to a published page, to the parent of a fork, and to a session's remote control.
   "frame-link",
