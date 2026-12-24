@@ -57,4 +57,12 @@ export const MIGRATIONS = [
   CREATE INDEX events_by_session ON events (session_id, position);
   CREATE INDEX events_by_raw_line ON events (raw_file, raw_offset);
   `,
+  `
+  CREATE TABLE quarantined_events (
+    id INTEGER PRIMARY KEY,
+    received_at TEXT NOT NULL,
+    error TEXT NOT NULL,
+    content TEXT NOT NULL UNIQUE
+  ) STRICT;
+  `,
 ];

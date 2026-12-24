@@ -15,7 +15,7 @@ it("reports health", async () => {
   const response = await setup().api.health.$get();
 
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ status: "ok" });
+  expect(await response.json()).toEqual({ status: "ok", mockData: false });
 });
 
 describe("ingesting events", () => {
@@ -26,18 +26,34 @@ describe("ingesting events", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ stored: 1, duplicates: 2 });
+    expect(await response.json()).toEqual({ stored: 1, duplicates: 2, quarantined: [] });
   });
 
-  it("stores nothing when one event is invalid", async () => {
+  it("reports invalid events and stores the others", async () => {
     const { api, store } = setup();
     const response = await api.events.$post({
-      json: { events: [samplePrompt("a", 1), samplePrompt("a", 2, { sequence: -1 })] },
+      json: { events: [samplePrompt("a", 1, { sequence: -1 }), samplePrompt("a", 2)] },
     });
 
-    expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: expect.stringContaining("sequence") });
-    expect(store.hasSession("a")).toBe(false);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      stored: 1,
+      duplicates: 0,
+      quarantined: [{ index: 0, error: expect.stringContaining("sequence") }],
+    });
+    expect(store.readEvents("a", 0, 10)).toHaveLength(1);
+  });
+
+  it("rejects a body that is not a list of events", async () => {
+    const { app } = setup();
+    for (const body of ["{", "{}", '{"events":{}}']) {
+      const response = await app.request("/api/events", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+      expect(response.status).toBe(400);
+    }
   });
 });
 

@@ -1,24 +1,205 @@
-import { afterEach, expect, it, vi } from "bun:test";
-import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { fixtures } from "@loopwatch/fixtures";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "./App.tsx";
+import type { StoredEvent } from "./session-stream.ts";
+
+/** Stands in for the browser's own, which the test DOM lacks. */
+class FakeEventSource {
+  static readonly CLOSED = 2;
+  static opened: FakeEventSource[] = [];
+  readyState = 1;
+  onmessage?: (message: { data: string }) => void;
+  onerror?: () => void;
+
+  constructor(readonly url: string) {
+    FakeEventSource.opened.push(this);
+  }
+
+  close() {
+    this.readyState = FakeEventSource.CLOSED;
+  }
+}
+
+function openedStream(): FakeEventSource {
+  const stream = FakeEventSource.opened.at(-1);
+  if (!stream) throw new Error("No stream was opened");
+  return stream;
+}
+
+const stored: StoredEvent[] = fixtures["clean-run"].map((event, index) => ({
+  position: index + 1,
+  event,
+}));
+
+const list = {
+  repositories: [
+    {
+      path: "/work/bookshop-api",
+      sessions: [
+        { id: "clean-run", firstPrompt: null },
+        { id: "long-pause", firstPrompt: "Speed up the search" },
+      ],
+    },
+  ],
+};
+
+/** Answers by path and query. Anything else is a 404, as on the server. */
+function serve(responses: Record<string, unknown>) {
+  const requested: string[] = [];
+  vi.stubGlobal("fetch", async (input: string) => {
+    requested.push(input);
+    return input in responses
+      ? Response.json(responses[input])
+      : Response.json({ error: "Unknown session" }, { status: 404 });
+  });
+  return requested;
+}
+
+function open(path: string) {
+  window.history.replaceState(null, "", path);
+  render(<App />);
+}
+
+const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
+const rows = () => within(screen.getByRole("main")).findAllByRole("listitem");
+const eventTypes = async () => (await rows()).map((item) => item.textContent);
+
+beforeEach(() => {
+  FakeEventSource.opened = [];
+  vi.stubGlobal("EventSource", FakeEventSource);
+});
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 
-it("shows a healthy server", async () => {
-  vi.stubGlobal("fetch", async () => Response.json({ status: "ok" }));
-  render(<App />);
-  expect(await screen.findByText("Server is healthy")).toBeDefined();
+describe("session list", () => {
+  it("links to each session, named by its first prompt when known", async () => {
+    serve({ "/api/sessions": list });
+    open("/");
+
+    expect(await screen.findByRole("heading", { name: "bookshop-api" })).toBeDefined();
+    const links = (await rows()).map((item) => item.querySelector("a"));
+    expect(links.map((link) => [link?.textContent, link?.getAttribute("href")])).toEqual([
+      ["clean-run", "/sessions/clean-run"],
+      ["Speed up the search", "/sessions/long-pause"],
+    ]);
+  });
+
+  it("says when there are none", async () => {
+    serve({ "/api/sessions": { repositories: [] } });
+    open("/");
+    expect(await screen.findByText("No sessions yet")).toBeDefined();
+  });
+
+  it("says when the server cannot be reached", async () => {
+    vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+    open("/");
+    expect(await screen.findByText(/Could not load sessions/)).toBeDefined();
+  });
+
+  it("opens a session, and goes back", async () => {
+    serve({
+      "/api/sessions": list,
+      "/api/sessions/clean-run/events?after=0": { events: stored, hasMore: false },
+    });
+    open("/");
+    fireEvent.click(await screen.findByRole("link", { name: "clean-run" }));
+    expect(await heading("Let customers filter the book list by language.")).toBeDefined();
+
+    fireEvent.click(screen.getByRole("link", { name: "bookshop-api" }));
+    expect(await heading("Sessions")).toBeDefined();
+    expect(openedStream().readyState).toBe(FakeEventSource.CLOSED);
+  });
 });
 
-it.each([
-  ["the request fails", () => Promise.reject(new Error("offline"))],
-  ["the server errors", async () => new Response("nope", { status: 500 })],
-  ["the body is unexpected", async () => Response.json({})],
-])("shows an unreachable server when %s", async (_, fetchStub) => {
-  vi.stubGlobal("fetch", fetchStub);
-  render(<App />);
-  expect(await screen.findByText("Server is unreachable")).toBeDefined();
+describe("session view", () => {
+  it("reads every page, then follows from the last position", async () => {
+    const requested = serve({
+      "/api/sessions/clean-run/events?after=0": { events: stored.slice(0, 2), hasMore: true },
+      "/api/sessions/clean-run/events?after=2": { events: stored.slice(2, 4), hasMore: false },
+    });
+    open("/sessions/clean-run");
+
+    expect(await eventTypes()).toEqual(stored.slice(0, 4).map(({ event }) => event.type));
+    expect(requested.filter((path) => path.includes("events"))).toHaveLength(2);
+    expect(openedStream().url).toBe("/api/sessions/clean-run/stream?after=4");
+  });
+
+  it("adds live events, and replaces one that arrives again", async () => {
+    const [first, second, third] = stored as [StoredEvent, StoredEvent, StoredEvent];
+    serve({
+      "/api/sessions/clean-run/events?after=0": { events: [first, second], hasMore: false },
+    });
+    open("/sessions/clean-run");
+    await eventTypes();
+
+    const send = (message: StoredEvent) =>
+      act(() => openedStream().onmessage?.({ data: JSON.stringify(message) }));
+    send(third);
+    send({ ...first, position: 4 });
+
+    expect(await eventTypes()).toEqual([second.event.type, third.event.type, first.event.type]);
+  });
+
+  it("says when live updates stop, but not while the browser reconnects", async () => {
+    serve({ "/api/sessions/clean-run/events?after=0": { events: stored, hasMore: false } });
+    open("/sessions/clean-run");
+    await eventTypes();
+    const stream = openedStream();
+
+    stream.readyState = 0;
+    act(() => stream.onerror?.());
+    expect(screen.queryByText(/Live updates stopped/)).toBeNull();
+
+    stream.readyState = FakeEventSource.CLOSED;
+    act(() => stream.onerror?.());
+    expect(screen.getByText(/Live updates stopped/)).toBeDefined();
+  });
+
+  it.each(["a/b?c", "%41", "100%", "a b"])("opens the session whose ID is %j", async (id) => {
+    const session = { id, firstPrompt: "Odd ID" };
+    const path = `/api/sessions/${encodeURIComponent(id)}`;
+    serve({
+      "/api/sessions": { repositories: [{ path: "/work/bookshop-api", sessions: [session] }] },
+      [`${path}/events?after=0`]: { events: stored, hasMore: false },
+    });
+    open("/");
+    fireEvent.click(await screen.findByRole("link", { name: "Odd ID" }));
+
+    await heading("Let customers filter the book list by language.");
+    expect(openedStream().url).toBe(`${path}/stream?after=${stored.length}`);
+  });
+
+  it("says when the session is unknown", async () => {
+    serve({});
+    open("/sessions/nope");
+    expect(await screen.findByText("LoopWatch has no session with this ID")).toBeDefined();
+  });
+
+  it("says when the server fails", async () => {
+    vi.stubGlobal("fetch", async () => new Response("nope", { status: 500 }));
+    open("/sessions/clean-run");
+    expect(await screen.findByText(/Could not load this session/)).toBeDefined();
+  });
+});
+
+it("labels mock data only when the server says so", async () => {
+  serve({ "/api/health": { status: "ok", mockData: true }, "/api/sessions": list });
+  open("/");
+  expect(await screen.findByText("Mock data")).toBeDefined();
+  cleanup();
+
+  serve({ "/api/health": { status: "ok", mockData: false }, "/api/sessions": list });
+  open("/");
+  await screen.findByRole("heading", { name: "bookshop-api" });
+  expect(screen.queryByText("Mock data")).toBeNull();
+});
+
+it("has a page for unknown addresses", async () => {
+  serve({});
+  open("/nope");
+  expect(await heading("Not found")).toBeDefined();
 });

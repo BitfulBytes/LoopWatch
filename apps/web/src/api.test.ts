@@ -6,11 +6,15 @@ const session = api.sessions[":sessionId"];
 
 // The compiler checks these, so `bun run typecheck` is what fails when a type is lost.
 it("infers every response from the server's routes", () => {
-  expectTypeOf<InferResponseType<typeof api.health.$get>>().toEqualTypeOf<{ status: "ok" }>();
+  expectTypeOf<InferResponseType<typeof api.health.$get>>().toEqualTypeOf<{
+    status: "ok";
+    mockData: boolean;
+  }>();
 
   expectTypeOf<InferResponseType<typeof api.events.$post, 200>>().toEqualTypeOf<{
     stored: number;
     duplicates: number;
+    quarantined: { index: number; error: string }[];
   }>();
 
   expectTypeOf<InferResponseType<typeof api.sessions.$get>>().toEqualTypeOf<{
