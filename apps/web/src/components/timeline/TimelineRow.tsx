@@ -6,7 +6,13 @@ import { formatDuration } from "@/lib/format-duration.ts";
 import { formatTime } from "@/lib/format-time.ts";
 import { eventHash } from "@/routes.ts";
 import { useIsSelected } from "@/use-selected-event.ts";
+import { LongText } from "./LongText.tsx";
+import { OutputExcerpt } from "./OutputExcerpt.tsx";
 import { eventsOf, type Row } from "./rows.ts";
+
+const LINES = 6;
+/** More, because prompts are what people look for. */
+const PROMPT_LINES = 12;
 
 interface TimelineRowProps {
   row: Row;
@@ -14,11 +20,15 @@ interface TimelineRowProps {
   type: string;
   /** `gap` is for what could not be captured or understood. */
   tone?: "prompt" | "failed" | "gap";
-  /** What happened. It gets the full width when there is no flag and there are no details. */
+  /** What happened. It gets the full width when nothing is shown next to it. */
   children: ReactNode;
+  /** Shown below what happened, also when that is shortened. */
+  note?: ReactNode;
   /** A short status, such as `Exit 1`. */
   flag?: string | null;
   details?: ReactNode;
+  /** What a program returned. It keeps its start and end when it is shortened. */
+  output?: string | null;
   /** The bar is drawn relative to the longest step in the timeline. */
   timing?: { waitedMs: number; ranMs: number; longestMs: number } | null;
 }
@@ -30,14 +40,16 @@ export function TimelineRow({
   type,
   tone,
   children,
+  note,
   flag,
   details,
+  output,
   timing,
 }: TimelineRowProps) {
   const failed = tone === "failed";
   const selected = useIsSelected(eventsOf(row));
   const contentId = useId();
-  const hasStatus = Boolean(flag) || Boolean(details);
+  const hasStatus = Boolean(flag) || Boolean(details) || Boolean(output);
 
   return (
     <li
@@ -76,11 +88,12 @@ export function TimelineRow({
         className={cn("wrap-anywhere min-w-0 whitespace-pre-wrap", !hasStatus && "col-span-2")}
       >
         {row.subagent && (
-          <div className="font-normal text-muted-foreground">
+          <div className="line-clamp-2 font-normal text-muted-foreground">
             {row.subagent.task === null ? "Subagent" : `Subagent: ${row.subagent.task}`}
           </div>
         )}
-        {children}
+        <LongText lines={tone === "prompt" ? PROMPT_LINES : LINES}>{children}</LongText>
+        {note}
       </div>
       {hasStatus && (
         <div className="flex min-w-0 gap-3.5">
@@ -90,7 +103,8 @@ export function TimelineRow({
             </span>
           )}
           <div className="wrap-anywhere min-w-0 whitespace-pre-line text-muted-foreground">
-            {details}
+            {details && <LongText lines={LINES}>{details}</LongText>}
+            {output && <OutputExcerpt text={output} />}
           </div>
         </div>
       )}

@@ -1,6 +1,5 @@
 import { Webhook } from "lucide-react";
 import { describeBlockingHook, describeFailedHooks, hookOutput } from "../hook-text.ts";
-import { OutputExcerpt } from "../OutputExcerpt.tsx";
 import { hasFailed } from "../row-type.ts";
 import { type EventOf, type EventRow, eventsOfType } from "../rows.ts";
 import { TimelineRow } from "../TimelineRow.tsx";
@@ -17,7 +16,7 @@ export function HookRow({ row }: { row: EventRow<EventOf<"hook.failed" | "hook.b
         icon={Webhook}
         type="Hook"
         flag="Blocked"
-        details={event.payload.message && <OutputExcerpt text={event.payload.message.trim()} />}
+        output={event.payload.message.trim()}
       >
         {describeBlockingHook(event)}
       </TimelineRow>
@@ -33,7 +32,7 @@ export function HookRow({ row }: { row: EventRow<EventOf<"hook.failed" | "hook.b
       type="Hook"
       tone={hasFailed(row) ? "failed" : undefined}
       flag={FLAGS[event.payload.reason]}
-      details={outputs.size > 0 && <OutputExcerpt text={[...outputs].join("\n")} />}
+      output={[...outputs].join("\n")}
     >
       {describeFailedHooks([event, ...others])}
     </TimelineRow>

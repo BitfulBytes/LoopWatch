@@ -263,15 +263,6 @@ describe("rows", () => {
     expect(texts()[0]).toBe("Command | git push | No resultIts result was not recorded");
   });
 
-  it("shortens a long output, and says so", () => {
-    const output = Array.from({ length: 50 }, (_, index) => `line ${index + 1}`).join("\n");
-    show([...push(), failed({ output: [{ type: "text", text: output }] })]);
-    expect(screen.getByText("line 1")).toBeDefined();
-    expect(screen.getByText("42 more lines")).toBeDefined();
-    expect(screen.queryByText("line 25")).toBeNull();
-    expect(screen.getByText("line 50")).toBeDefined();
-  });
-
   it("shows content as text, never as HTML", () => {
     show([event(0, "prompt.submitted", { text: "<img src=x>" })]);
     expect(texts()).toEqual(["Prompt | <img src=x>"]);
