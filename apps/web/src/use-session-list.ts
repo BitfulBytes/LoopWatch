@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api.ts";
 
 export type Repository = InferResponseType<typeof api.sessions.$get>["repositories"][number];
+export type SessionSummary = Repository["sessions"][number];
 
 export type SessionList =
   { status: "loading" } | { status: "failed" } | { status: "ready"; repositories: Repository[] };

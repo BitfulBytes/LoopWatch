@@ -1,9 +1,9 @@
 import { Route, Switch } from "wouter";
+import { Page, PageMessage } from "./components/Page.tsx";
+import { SessionListPage } from "./components/SessionListPage.tsx";
+import { SessionPage } from "./components/SessionPage.tsx";
 import { MockDataContext, useMockData } from "./mock-data.ts";
-import { Page, PageMessage } from "./Page.tsx";
 import { SESSION_LIST_ROUTE, SESSION_ROUTE, sessionIdFromRoute } from "./routes.ts";
-import { SessionListPage } from "./SessionListPage.tsx";
-import { SessionPage } from "./SessionPage.tsx";
 
 export function App() {
   return (
