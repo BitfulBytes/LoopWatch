@@ -11,6 +11,7 @@ class FakeEventSource {
   static opened: FakeEventSource[] = [];
   readyState = 1;
   onmessage?: (message: { data: string }) => void;
+  onopen?: () => void;
   onerror?: () => void;
 
   constructor(readonly url: string) {
@@ -26,6 +27,10 @@ function openedStream(): FakeEventSource {
   const stream = FakeEventSource.opened.at(-1);
   if (!stream) throw new Error("No stream was opened");
   return stream;
+}
+
+function receive(message: StoredEvent) {
+  act(() => openedStream().onmessage?.({ data: JSON.stringify(message) }));
 }
 
 const stored: StoredEvent[] = fixtures["clean-run"].map((event, index) => ({
@@ -156,31 +161,66 @@ describe("session view", () => {
     open("/sessions/clean-run");
     await rowIds();
 
-    const send = (message: StoredEvent) =>
-      act(() => openedStream().onmessage?.({ data: JSON.stringify(message) }));
-    send(third);
-    send({
+    receive(third);
+    receive({
       ...second,
       position: 4,
       event: { ...second.event, payload: { text: "Changed" } },
     } as StoredEvent);
+    // An older version never replaces a newer one.
+    receive(second);
 
     expect(await rowIds()).toEqual(idsOf([first, second, third]));
     expect((await rows())[1]?.textContent).toContain("Changed");
   });
 
-  it("says when live updates stop, but not while the browser reconnects", async () => {
+  it("puts a late event in its place, also in the title", async () => {
+    const [started, prompt, ...later] = stored as [StoredEvent, StoredEvent, ...StoredEvent[]];
+    const shown = [started, ...later.slice(0, 2)];
+    serve({ "/api/sessions/clean-run/events?after=0": { events: shown, hasMore: false } });
+    open("/sessions/clean-run");
+    await heading("clean-run");
+
+    receive({ ...prompt, position: 100 });
+    expect(await rowIds()).toEqual(idsOf([started, prompt, ...later.slice(0, 2)]));
+    await heading("Let customers filter the book list by language.");
+  });
+
+  it("shows the connection, and continues without duplicates after a reconnect", async () => {
+    const [first, second, third] = stored as [StoredEvent, StoredEvent, StoredEvent];
+    serve({ "/api/sessions/clean-run/events?after=0": { events: [first], hasMore: false } });
+    open("/sessions/clean-run");
+    await rowIds();
+    const stream = openedStream();
+    expect(screen.getByText("Connecting…")).toBeDefined();
+    act(() => stream.onopen?.());
+    expect(screen.getByText("Connected")).toBeDefined();
+    receive(second);
+
+    stream.readyState = 0;
+    act(() => stream.onerror?.());
+    expect(screen.getByText("Reconnecting…")).toBeDefined();
+    expect(await rowIds()).toEqual(idsOf([first, second]));
+
+    stream.readyState = 1;
+    act(() => stream.onopen?.());
+    receive(second);
+    receive(third);
+    expect(screen.getByText("Connected")).toBeDefined();
+    expect(await rowIds()).toEqual(idsOf([first, second, third]));
+    // The browser reconnects by itself. A second stream would send everything twice.
+    expect(FakeEventSource.opened).toHaveLength(1);
+  });
+
+  it("says when live updates stop for good", async () => {
     serve({ "/api/sessions/clean-run/events?after=0": { events: stored, hasMore: false } });
     open("/sessions/clean-run");
     await rowIds();
     const stream = openedStream();
 
-    stream.readyState = 0;
-    act(() => stream.onerror?.());
-    expect(screen.queryByText(/Live updates stopped/)).toBeNull();
-
     stream.readyState = FakeEventSource.CLOSED;
     act(() => stream.onerror?.());
+    expect(screen.getByText("Disconnected")).toBeDefined();
     expect(screen.getByText(/Live updates stopped/)).toBeDefined();
   });
 

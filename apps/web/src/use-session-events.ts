@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { api } from "./api.ts";
-import { followSession, type StoredEvent } from "./session-stream.ts";
+import { type Connection, followSession, type StoredEvent } from "./session-stream.ts";
 
 export type SessionEvents =
   | { status: "loading" }
   | { status: "unknown" }
   | { status: "failed" }
-  | { status: "ready"; events: StoredEvent[]; live: boolean };
+  | { status: "ready"; events: StoredEvent[]; connection: Connection };
 
 /** Loads what is stored of a session, then follows it live. Give the component a key per session. */
 export function useSessionEvents(sessionId: string): SessionEvents {
@@ -21,13 +21,14 @@ export function useSessionEvents(sessionId: string): SessionEvents {
       if (signal.aborted) return;
       if (stored === null) return setState({ status: "unknown" });
 
-      setState({ status: "ready", events: mergeEvents([], stored), live: true });
+      setState({ status: "ready", events: mergeEvents([], stored), connection: "connecting" });
       const stop = followSession(sessionId, stored.at(-1)?.position ?? 0, {
         onEvent: (event) =>
           setState((now) =>
             now.status === "ready" ? { ...now, events: mergeEvents(now.events, [event]) } : now,
           ),
-        onClosed: () => setState((now) => (now.status === "ready" ? { ...now, live: false } : now)),
+        onConnection: (connection) =>
+          setState((now) => (now.status === "ready" ? { ...now, connection } : now)),
       });
       signal.addEventListener("abort", stop);
     }
@@ -66,6 +67,8 @@ async function readStoredEvents(sessionId: string, signal: AbortSignal) {
 export function mergeEvents(known: StoredEvent[], added: StoredEvent[]): StoredEvent[] {
   const byId = new Map(known.map((stored) => [stored.event.id, stored]));
   for (const stored of added) {
+    const current = byId.get(stored.event.id);
+    if (current && current.position >= stored.position) continue;
     // Deleted first, so the replacement takes its new place at the end.
     byId.delete(stored.event.id);
     byId.set(stored.event.id, stored);
