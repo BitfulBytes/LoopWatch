@@ -1,9 +1,12 @@
 import { cn } from "cn";
 import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
+import { Link } from "wouter";
 import { formatDuration } from "@/lib/format-duration.ts";
-import { formatDateTime, formatTime } from "@/lib/format-time.ts";
-import type { Row } from "./rows.ts";
+import { formatTime } from "@/lib/format-time.ts";
+import { eventHash } from "@/routes.ts";
+import { useIsSelected } from "@/use-selected-event.ts";
+import { eventsOf, type Row } from "./rows.ts";
 
 interface TimelineRowProps {
   row: Row;
@@ -31,22 +34,23 @@ export function TimelineRow({
   timing,
 }: TimelineRowProps) {
   const failed = tone === "failed";
+  const selected = useIsSelected(eventsOf(row));
+  const contentId = useId();
   const hasStatus = Boolean(flag) || Boolean(details);
 
   return (
     <li
       id={row.id}
       className={cn(
-        "grid scroll-mt-2 grid-cols-[54px_92px_minmax(200px,5fr)_minmax(280px,9fr)_120px_56px] gap-x-4 px-5 *:py-1.5 target:outline-2 target:outline-ring target:-outline-offset-2 hover:bg-accent",
+        "relative grid scroll-my-2 grid-cols-[54px_92px_minmax(200px,5fr)_minmax(280px,9fr)_120px_56px] gap-x-4 px-5 *:py-1.5 hover:bg-accent",
         tone === "prompt" && "bg-muted font-semibold",
         failed && "bg-failed-muted",
+        selected && "outline-2 outline-ring -outline-offset-2",
       )}
     >
       <span className="font-normal text-muted-foreground text-xs/4.5 tabular-nums">
         {row.at !== null && (
-          <time dateTime={new Date(row.at).toISOString()} title={formatDateTime(row.at)}>
-            {formatTime(row.at)}
-          </time>
+          <time dateTime={new Date(row.at).toISOString()}>{formatTime(row.at)}</time>
         )}
       </span>
       <span className="flex items-start gap-2 font-normal text-muted-foreground">
@@ -54,9 +58,20 @@ export function TimelineRow({
           aria-hidden="true"
           className={cn("mt-px size-3.75 flex-none", failed && "text-destructive")}
         />
-        {type}
+        {/* Covers the whole row, so that a click anywhere selects it. */}
+        <Link
+          href={eventHash(row.id)}
+          aria-describedby={contentId}
+          aria-current={selected || undefined}
+          className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
+        >
+          {type}
+        </Link>
       </span>
-      <div className={cn("wrap-anywhere min-w-0 whitespace-pre-wrap", !hasStatus && "col-span-2")}>
+      <div
+        id={contentId}
+        className={cn("wrap-anywhere min-w-0 whitespace-pre-wrap", !hasStatus && "col-span-2")}
+      >
         {row.subagent && (
           <div className="font-normal text-muted-foreground">
             {row.subagent.task === null ? "Subagent" : `Subagent: ${row.subagent.task}`}

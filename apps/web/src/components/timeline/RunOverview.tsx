@@ -1,6 +1,8 @@
 import { cn } from "cn";
+import { Link } from "wouter";
 import { formatDuration } from "@/lib/format-duration.ts";
 import { formatTime, timeTicks } from "@/lib/format-time.ts";
+import { eventHash } from "@/routes.ts";
 import { eventOf, type Row } from "./rows.ts";
 import { describeInput } from "./step-text.ts";
 import type { Segment } from "./summary.ts";
@@ -38,9 +40,9 @@ export function RunOverview({ period, segments, shown }: RunOverviewProps) {
           const { row, kind, from, to } = segment;
           const label = describe(segment);
           return (
-            <a
+            <Link
               key={`${row.id} ${kind === "waited"}`}
-              href={`#${encodeURIComponent(row.id)}`}
+              href={eventHash(row.id)}
               aria-label={`${formatTime(from)} ${label}`}
               title={`${formatTime(from)} ${label}`}
               className={cn(
@@ -58,7 +60,7 @@ export function RunOverview({ period, segments, shown }: RunOverviewProps) {
               {kind !== "step" && (to - from) / length > MIN_LABELLED_SHARE && (
                 <span className="px-2">{label}</span>
               )}
-            </a>
+            </Link>
           );
         })}
       </div>

@@ -3,6 +3,7 @@ import { PageMessage } from "@/components/Page.tsx";
 import type { StoredEvent } from "@/session-stream.ts";
 import { FilterBar } from "./FilterBar.tsx";
 import { filterRows, NO_FILTER } from "./filter.ts";
+import { EventInspector } from "./inspector/EventInspector.tsx";
 import { RowRenderer } from "./RowRenderer.tsx";
 import { buildRows } from "./rows.ts";
 import { SummaryBar } from "./SummaryBar.tsx";
@@ -33,16 +34,20 @@ export function Timeline({ events }: { events: StoredEvent[] }) {
           <FilterBar filter={filter} counts={counts} onChange={setFilter} />
         </>
       )}
-      <div className="min-h-0 flex-1 overflow-auto">
-        {rows.length > 0 && shown.length === 0 ? (
-          <PageMessage title="Nothing matches this filter" />
-        ) : (
-          <ol aria-label="Timeline" className="min-w-240 py-1">
-            {shown.map((row) => (
-              <RowRenderer key={row.id} row={row} longestMs={longestMs} />
-            ))}
-          </ol>
-        )}
+      <div className="relative flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-auto">
+          {rows.length > 0 && shown.length === 0 ? (
+            <PageMessage title="Nothing matches this filter" />
+          ) : (
+            <ol aria-label="Timeline" className="min-w-240 py-1">
+              {shown.map((row) => (
+                <RowRenderer key={row.id} row={row} longestMs={longestMs} />
+              ))}
+            </ol>
+          )}
+        </div>
+        {/* All rows, so that a link works and the panel stays open whatever the filter hides. */}
+        <EventInspector rows={rows} />
       </div>
     </>
   );
