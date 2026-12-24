@@ -1,7 +1,9 @@
-# Labels each pull request as a one-way or two-way door. See tools/pr-gate/README.md.
+# A fresh Claude reviews each ready pull request to main. Findings go back to the author as a comment.
+# With no findings, a two-way door merges and a one-way door waits for the owner, who gets mentioned.
+# The review instructions are in .claude/skills/review-pr. To stop all this, disable the workflow on GitHub.
 name: PR gate
 
-# This runs with secrets, so it uses the workflow and scripts from main, not the pull request's.
+# This runs with secrets, so it uses the workflow and instructions from main, not the pull request's.
 # Nothing here may run code from the pull request.
 on:
   pull_request_target:
@@ -10,18 +12,20 @@ on:
 
 permissions: {}
 
-# A new push cancels the old run, including one that is waiting for approval.
+# A new push cancels the old run.
 concurrency:
   group: pr-gate-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 env:
+  GH_REPO: ${{ github.repository }}
+  GH_TOKEN: ${{ github.token }}
   PR_NUMBER: ${{ github.event.pull_request.number }}
   HEAD_SHA: ${{ github.event.pull_request.head.sha }}
 
 jobs:
   review:
-    # Pull requests from forks are not reviewed here. They always count as one-way.
+    # Drafts and forks are left alone.
     if: >-
       !github.event.pull_request.draft &&
       github.event.pull_request.head.repo.full_name == github.repository
@@ -43,11 +47,9 @@ jobs:
           git fetch origin "$HEAD_SHA"
           git worktree add --detach pr-head "$HEAD_SHA"
           gh pr view "$PR_NUMBER" --json title,body > pr-description.json
-          echo "schema=$(jq -c . tools/pr-gate/verdict.schema.json)" >> "$GITHUB_OUTPUT"
-        env:
-          GH_TOKEN: ${{ github.token }}
+          echo "schema=$(jq -c . .claude/skills/review-pr/verdict.schema.json)" >> "$GITHUB_OUTPUT"
       # CLAUDE_CODE_SUBPROCESS_ENV_SCRUB below runs Claude's commands in a sandbox. The action only installs
-      # what that needs when allowed_non_write_users is set. If this fails, the pull request is one-way.
+      # what that needs when allowed_non_write_users is set.
       - name: Set up the sandbox for Claude's commands
         run: |
           sudo apt-get update -qq
@@ -68,82 +70,53 @@ jobs:
             --disallowedTools "Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**)"
             --json-schema '${{ steps.prepare.outputs.schema }}'
 
-  decide:
+  # Skipped when the review failed, so nothing merges without one.
+  finish:
     needs: review
-    # Runs even when the review failed or was skipped. No verdict means one-way.
-    if: ${{ !cancelled() && !github.event.pull_request.draft }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-      issues: write
-      pull-requests: write
-    outputs:
-      door: ${{ steps.decide.outputs.door }}
-      ready: ${{ steps.decide.outputs.ready }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - id: decide
-        run: bun tools/pr-gate/src/decide-cli.ts
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          MERGING: ${{ vars.PR_GATE_MERGE }}
-          VERDICT: ${{ needs.review.outputs.verdict }}
-
-  # Everything below is off until the repository variable PR_GATE_MERGE is "on".
-
-  approve:
-    needs: decide
-    # Does not ask while the review has open findings.
-    if: >-
-      !cancelled() && vars.PR_GATE_MERGE == 'on' &&
-      needs.decide.outputs.door == 'one-way' && needs.decide.outputs.ready == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    environment: one-way-door # GitHub asks the required reviewer before this job starts
-    steps:
-      - run: echo "Approved."
-
-  gate:
-    needs: [decide, approve]
-    # Must fail rather than be skipped: GitHub counts a skipped required check as passed.
-    if: ${{ always() && vars.PR_GATE_MERGE == 'on' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - run: |
-          if [ "$READY" = true ] && [ "$DOOR" = two-way ]; then exit 0; fi
-          if [ "$READY" = true ] && [ "$DOOR" = one-way ] && [ "$APPROVAL" = success ]; then exit 0; fi
-          echo "::error::Not ready to merge (door: ${DOOR:-unknown}, no findings: ${READY:-unknown}, approval: $APPROVAL)."
-          exit 1
-        env:
-          DOOR: ${{ needs.decide.outputs.door }}
-          READY: ${{ needs.decide.outputs.ready }}
-          APPROVAL: ${{ needs.approve.result }}
-
-  merge:
-    needs: gate
-    if: ${{ !cancelled() && needs.gate.result == 'success' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 20
     permissions:
       actions: write # starts CI on main after merging
-      checks: read
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - run: bun tools/pr-gate/src/merge-cli.ts
+      - name: Send back findings, ask the owner, or merge
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          VERDICT: ${{ needs.review.outputs.verdict }}
+        run: |
+          # Reviewer text is untrusted: one line each, and unable to mention people or hide HTML.
+          clean='gsub("\\s+"; " ") | gsub("<"; "&lt;") | gsub("@"; "@\u200b")'
+          reason=$(jq -er ".reason | $clean" <<< "$VERDICT")
+          findings=$(jq -r ".findings[] | \"- \" + (.location + \": \" + .description | $clean)" <<< "$VERDICT")
+
+          # The reviewer, the author and changes to this workflow can each make it one-way.
+          door=$(jq -er .door <<< "$VERDICT")
+          body=$(gh pr view "$PR_NUMBER" --json body --jq .body)
+          files=$(gh pr diff "$PR_NUMBER" --name-only)
+          if grep -qiE '\*\*Door:\*\* *one-way' <<< "$body"; then door=one-way; fi
+          if grep -qE '^\.(github/workflows|claude/skills/review-pr)/' <<< "$files"; then door=one-way; fi
+
+          other=$([ "$door" = one-way ] && echo two-way || echo one-way)
+          gh pr edit "$PR_NUMBER" --add-label "$door-door" --remove-label "$other-door"
+
+          if [ -n "$findings" ]; then
+            printf '**Review of %s: fix these, then push again.**\n\n%s\n' "${HEAD_SHA::7}" "$findings" |
+              gh pr comment "$PR_NUMBER" --body-file -
+            exit
+          fi
+
+          # CI starts with the push, so by now it exists. It does not when the branch conflicts with main.
+          ci=$(gh run list --workflow ci.yml --commit "$HEAD_SHA" --json databaseId --jq '.[0].databaseId')
+          if ! gh run watch "$ci" --exit-status > /dev/null; then
+            echo "::error::CI failed, or did not run because of a conflict with main."
+            exit 1
+          fi
+
+          if [ "$door" = one-way ]; then
+            printf '@franmsilva this one-way door is ready for you to merge. The review of %s found no problems.\n\n%s\n' \
+              "${HEAD_SHA::7}" "$reason" | gh pr comment "$PR_NUMBER" --body-file -
+            exit
+          fi
+
+          gh pr merge "$PR_NUMBER" --squash --match-head-commit "$HEAD_SHA"
+          gh workflow run ci.yml --ref main # a merge with this token does not start it

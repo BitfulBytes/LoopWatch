@@ -138,4 +138,3 @@ Never commit the transcripts. Write an invented line for the test instead.
 | `packages/claude-code-adapter` | Claude Code capture and event mapping         |
 | `packages/fixtures`            | Invented sessions for tests and UI work       |
 | `docs/decisions`               | Technical decisions                           |
-| `tools/pr-gate`                | Pull request checks, not part of the app      |
