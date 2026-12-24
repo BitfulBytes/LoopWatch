@@ -364,6 +364,21 @@ describe("summary", () => {
     ).toHaveLength(1);
   });
 
+  it("shows an answered question as only a wait", () => {
+    const question = { tool: "AskUserQuestion", input: {}, modelResponse: null };
+    const answer = { output: "Red", durationMs: null, approvalWaitMs: 14_000 };
+    show([
+      event(0, "tool.call.started", question, call),
+      event(20, "tool.call.completed", answer, call),
+    ]);
+    // In the summary and on its row.
+    expect(screen.getAllByText("Waited 14s for you")).toHaveLength(2);
+    const overview = within(screen.getByRole("navigation", { name: "Run overview" }));
+    const [wait, ...others] = overview.getAllByRole("link");
+    expect(others).toEqual([]);
+    expect(wait?.getAttribute("aria-label")).toContain("Waited for you 14s");
+  });
+
   it("starts a fork where it left its parent", () => {
     const copied = { copiedByFork: true };
     show([

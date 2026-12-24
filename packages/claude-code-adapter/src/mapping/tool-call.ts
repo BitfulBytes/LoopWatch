@@ -42,6 +42,10 @@ export const createToolCallMapper: CreateEventMapper = () => {
   const startedAt = new Map<string, number>();
   /** Calls that a hook allowed or refused. Its record comes before the result, which may not say so. */
   const allowedByHook = new Map<string, boolean>();
+  /** Calls that ask the user something. They have no `call-started`. */
+  const questions = new Set<string>();
+  /** By call ID, because a result written before its request is mapped twice. */
+  const endedAt = new Map<string, number>();
 
   return (record) => {
     const time = Date.parse(asString(record.data.timestamp) ?? "");
@@ -59,6 +63,7 @@ export const createToolCallMapper: CreateEventMapper = () => {
         if (!isCall)
           return serverResult(block, requestedAt.get(asString(block.tool_use_id) ?? ""), time);
         return toolUse(block).map(({ callId, tool, input }) => {
+          if (tool === "AskUserQuestion") questions.add(callId);
           const payload = { tool, input: input as Json, modelResponse: modelResponse(record) };
           return { type: "tool.call.started", actor: "assistant", callId, payload };
         });
@@ -80,7 +85,14 @@ export const createToolCallMapper: CreateEventMapper = () => {
       const ending = findEnding(record.data, isError, allowedByHook.get(callId) ?? null);
       const requested = requestedAt.get(callId);
       const started = startedAt.get(callId);
-      const timing = findTiming(ending, requested, started, time);
+      const timing = findTiming(ending, {
+        requested,
+        started,
+        ended: time,
+        isQuestion: questions.has(callId),
+        othersEnded: [...endedAt].flatMap(([id, ended]) => (id === callId ? [] : ended)),
+      });
+      if (!Number.isNaN(time)) endedAt.set(callId, time);
 
       // Claude Code writes one record per result. With more, the full text could belong to any.
       const fullOutput = results.length === 1 ? record.fullOutput : null;
@@ -192,23 +204,44 @@ function approvalEvent(
     : { type: "approval.denied", actor, callId, payload: { decidedBy } };
 }
 
+interface CallTimes {
+  requested: number | undefined;
+  started: number | undefined;
+  ended: number;
+  isQuestion: boolean;
+  /** When the calls before it ended. */
+  othersEnded: readonly number[];
+}
+
 function findTiming(
   { approval, hasRun }: Ending,
-  requested: number | undefined,
-  started: number | undefined,
-  ended: number,
+  { requested, started, ended, isQuestion, othersEnded }: CallTimes,
 ) {
-  if (approval?.granted === false) {
-    const wasAsked = approval.decidedBy === "user";
-    return { durationMs: null, approvalWaitMs: wasAsked ? elapsed(requested, ended) : null };
+  // Only when the user is known to have decided. A stopped call does not say, and any call can start
+  // late: it queues behind others in the same reply, or auto mode takes a while to allow it.
+  const wasAsked = approval?.decidedBy === "user";
+  const waitUntil = (answered: number | undefined) =>
+    wasAsked ? elapsed(askedAt(requested, answered, othersEnded), answered) : null;
+
+  // The answer is the result, so a question the user answered did nothing but wait.
+  if (approval?.granted === false || (wasAsked && isQuestion)) {
+    return { durationMs: null, approvalWaitMs: waitUntil(ended) };
   }
-  // A stopped call does not record who allowed it. Its gap is kept, because it can be a long wait for
-  // the user, while calls that policy allowed start within milliseconds.
-  const mayHaveWaited = approval === null || approval.decidedBy === "user";
   return {
     durationMs: hasRun || started !== undefined ? elapsed(started ?? requested, ended) : null,
-    approvalWaitMs: mayHaveWaited ? elapsed(requested, started) : null,
+    approvalWaitMs: waitUntil(started),
   };
+}
+
+/** The user is only asked about a call once the calls before it have ended. */
+function askedAt(
+  requested: number | undefined,
+  answered: number | undefined,
+  othersEnded: readonly number[],
+): number | undefined {
+  if (requested === undefined || answered === undefined) return undefined;
+  const previousEnded = othersEnded.findLast((time) => time <= answered);
+  return Math.max(requested, previousEnded ?? requested);
 }
 
 /** Null when either time is missing or not a time, or when the clock was set back in between. */
