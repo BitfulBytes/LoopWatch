@@ -161,8 +161,8 @@ looks for the same `uuid` in the stored lines of other sessions, through an inde
 - The adapter decides which of the two is the copy. The server passes what that session repeats to the
   mapper, which sets `copied_by_fork` and adds `session.forked`.
 - Either session can be read first, and new lines can change which one is the copy. Both are then mapped
-  again, in the same transaction as those lines. An open page gets the new events, but shows an old
-  `session.started` until it is refreshed.
+  again, in the same transaction as those lines. An open page gets the new events. If a session turns out
+  to be the original after all, the page shows its old `session.forked` until it is refreshed.
 - `bun run remap` compares them as well. The result only depends on stored lines.
 - When the original is not stored, nothing is marked.
 - Without a `continued-in` record, an original that stopped at the last shared record and goes on after

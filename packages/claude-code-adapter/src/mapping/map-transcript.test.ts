@@ -117,6 +117,7 @@ describe("sessions", () => {
 
 describe("forks", () => {
   const forked = [
+    "session.started (copied)",
     "prompt.submitted (copied)",
     "assistant.message (copied)",
     "session.interrupted (copied)",
@@ -136,7 +137,7 @@ describe("forks", () => {
       reply("r2", "p2", "Done."),
     ]);
     expect(outline(events)).toEqual(forked);
-    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("made with --fork-session mark what they repeat", () => {
@@ -149,7 +150,7 @@ describe("forks", () => {
       reply("r2", "p2", "Done."),
     ]);
     expect(outline(events)).toEqual(forked);
-    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("made in the desktop app mark what they repeat", () => {
@@ -163,7 +164,7 @@ describe("forks", () => {
       reply("r2", "p2", "Done."),
     ]);
     expect(outline(events)).toEqual(forked);
-    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("made in the desktop app can hold their own session details between what they repeat", () => {
@@ -207,7 +208,7 @@ describe("forks", () => {
       { repeatedFrom },
     ).filter(({ type }) => type !== "unmapped");
     expect(outline(events)).toEqual(forked);
-    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[4]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("are not assumed when another session's ID appears after the session's own messages", () => {
@@ -234,7 +235,7 @@ describe("forks", () => {
       prompt("p1", null, "One", { promptId: "prompt-p2" }),
       prompt("p2", "p1", "Two"),
     ]);
-    expect(events[1]).toMatchObject({
+    expect(events[2]).toMatchObject({
       type: "session.forked",
       payload: { parentSessionId: null },
     });

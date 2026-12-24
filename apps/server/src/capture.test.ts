@@ -322,6 +322,7 @@ describe("a session that continues another one", () => {
       );
   const original = ["session.started a", "prompt.submitted a", "prompt.submitted d"];
   const continued = [
+    "session.started a (copied)",
     "prompt.submitted a (copied)",
     "prompt.submitted d (copied)",
     "session.forked n",
@@ -397,6 +398,16 @@ describe("a session that continues another one", () => {
 
     await restart(() => write([at(prompt("n"), 9)], nextFile()));
     expectLinked();
+  });
+
+  it("stays in the list when it only repeats something that is not a prompt", async () => {
+    const reply = at({ ...line("r", { content: [] }), type: "assistant" }, 2);
+    write([at(prompt("a"), 1), reply]);
+    write([reply], nextFile());
+    await start();
+    expect(stored(NEXT)).toMatchObject([{ type: "session.started", copiedByFork: true }]);
+    const listed = sessions.listSessions().flatMap((repository) => repository.sessions);
+    expect(listed.map(({ id }) => id).toSorted()).toEqual([SESSION, NEXT]);
   });
 
   it("names the session that it continues directly, in a chain", async () => {
