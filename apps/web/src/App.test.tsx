@@ -3,6 +3,7 @@ import { fixtures } from "@loopwatch/fixtures";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "./App.tsx";
 import type { StoredEvent } from "./session-stream.ts";
+import type { SessionSummary } from "./use-session-list.ts";
 
 /** Stands in for the browser's own, which the test DOM lacks. */
 class FakeEventSource {
@@ -32,13 +33,29 @@ const stored: StoredEvent[] = fixtures["clean-run"].map((event, index) => ({
   event,
 }));
 
+/** An idle session about which nothing is known, except for what is given. */
+function summary(known: Partial<SessionSummary> & { id: string }): SessionSummary {
+  return {
+    status: "idle",
+    startedAt: null,
+    durationMs: null,
+    outcome: "unknown",
+    outcomeReason: null,
+    firstPrompt: null,
+    failedSteps: 0,
+    waitingMs: null,
+    segments: [],
+    ...known,
+  };
+}
+
 const list = {
   repositories: [
     {
       path: "/work/bookshop-api",
       sessions: [
-        { id: "clean-run", firstPrompt: null },
-        { id: "long-pause", firstPrompt: "Speed up the search" },
+        summary({ id: "clean-run" }),
+        summary({ id: "long-pause", firstPrompt: "Speed up the search" }),
       ],
     },
   ],
@@ -62,8 +79,10 @@ function open(path: string) {
 }
 
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
-const rows = () => within(screen.getByRole("main")).findAllByRole("listitem");
-const eventTypes = async () => (await rows()).map((item) => item.textContent);
+const eventTypes = async () => {
+  const items = await within(screen.getByRole("main")).findAllByRole("listitem");
+  return items.map((item) => item.textContent);
+};
 
 beforeEach(() => {
   FakeEventSource.opened = [];
@@ -81,17 +100,18 @@ describe("session list", () => {
     open("/");
 
     expect(await screen.findByRole("heading", { name: "bookshop-api" })).toBeDefined();
-    const links = (await rows()).map((item) => item.querySelector("a"));
-    expect(links.map((link) => [link?.textContent, link?.getAttribute("href")])).toEqual([
+    const links = within(screen.getByRole("main")).getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["clean-run", "/sessions/clean-run"],
       ["Speed up the search", "/sessions/long-pause"],
     ]);
   });
 
-  it("says when there are none", async () => {
+  it("says what to do when there are none", async () => {
     serve({ "/api/sessions": { repositories: [] } });
     open("/");
-    expect(await screen.findByText("No sessions yet")).toBeDefined();
+    expect(await screen.findByRole("heading", { name: "No sessions yet" })).toBeDefined();
+    expect(screen.getByText("bun run repos add <folder>")).toBeDefined();
   });
 
   it("says when the server cannot be reached", async () => {
@@ -160,7 +180,7 @@ describe("session view", () => {
   });
 
   it.each(["a/b?c", "%41", "100%", "a b"])("opens the session whose ID is %j", async (id) => {
-    const session = { id, firstPrompt: "Odd ID" };
+    const session = summary({ id, firstPrompt: "Odd ID" });
     const path = `/api/sessions/${encodeURIComponent(id)}`;
     serve({
       "/api/sessions": { repositories: [{ path: "/work/bookshop-api", sessions: [session] }] },

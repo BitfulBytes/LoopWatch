@@ -9,9 +9,9 @@ import {
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb.tsx";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx";
-import { MockDataContext } from "./mock-data.ts";
-import { repositoryName } from "./repository-name.ts";
-import { SESSION_LIST_ROUTE } from "./routes.ts";
+import { MockDataContext } from "../mock-data.ts";
+import { repositoryName } from "../repository-name.ts";
+import { SESSION_LIST_ROUTE } from "../routes.ts";
 
 interface PageProps {
   title: string;
