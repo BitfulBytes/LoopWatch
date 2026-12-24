@@ -6,8 +6,10 @@ import { formatDuration } from "@/lib/format-duration.ts";
 import { formatTime } from "@/lib/format-time.ts";
 import { eventHash } from "@/routes.ts";
 import { useIsSelected } from "@/use-selected-event.ts";
+import { type Activity, activityOf } from "./activity.ts";
 import { LongText } from "./LongText.tsx";
 import { OutputExcerpt } from "./OutputExcerpt.tsx";
+import { rowType } from "./row-type.ts";
 import { eventsOf, type Row } from "./rows.ts";
 
 const LINES = 6;
@@ -47,6 +49,7 @@ export function TimelineRow({
   timing,
 }: TimelineRowProps) {
   const failed = tone === "failed";
+  const activity = activityOf(rowType(row));
   const selected = useIsSelected(eventsOf(row));
   const contentId = useId();
   const hasStatus = Boolean(flag) || Boolean(details) || Boolean(output);
@@ -71,7 +74,7 @@ export function TimelineRow({
       <span className="flex items-start gap-2 font-normal text-muted-foreground">
         <Icon
           aria-hidden="true"
-          className={cn("mt-px size-3.75 flex-none", failed && "text-destructive")}
+          className={cn("mt-px size-3.75 flex-none", failed ? "text-destructive" : activity.icon)}
         />
         {/* Covers the whole row, so that a click anywhere selects it. */}
         <Link
@@ -108,12 +111,18 @@ export function TimelineRow({
           </div>
         </div>
       )}
-      <Timing timing={timing ?? null} failed={failed} />
+      <Timing timing={timing ?? null} failed={failed} activity={activity} />
     </li>
   );
 }
 
-function Timing({ timing, failed }: { timing: TimelineRowProps["timing"]; failed: boolean }) {
+interface TimingProps {
+  timing: TimelineRowProps["timing"];
+  failed: boolean;
+  activity: Activity;
+}
+
+function Timing({ timing, failed, activity }: TimingProps) {
   if (!timing) return null;
   const { waitedMs, ranMs, longestMs } = timing;
   const width = (ms: number) => `${longestMs === 0 ? 0 : (ms / longestMs) * 100}%`;
@@ -123,7 +132,7 @@ function Timing({ timing, failed }: { timing: TimelineRowProps["timing"]; failed
       <span aria-hidden="true" className="flex justify-end">
         <span className="mt-1.25 h-2 bg-waited" style={{ width: width(waitedMs) }} />
         <span
-          className={cn("mt-1.25 h-2 min-w-0.75", failed ? "bg-failed" : "bg-step")}
+          className={cn("mt-1.25 h-2 min-w-0.75", failed ? "bg-failed" : activity.fill)}
           style={{ width: width(ranMs) }}
         />
       </span>

@@ -1,5 +1,7 @@
+import { cn } from "cn";
 import { Toggle } from "@/components/ui/toggle.tsx";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx";
+import { activityOf } from "./activity.ts";
 import type { FilteredRows, TimelineFilter } from "./filter.ts";
 import { ROW_TYPES } from "./row-type.ts";
 
@@ -44,6 +46,10 @@ export function FilterBar({ filter, counts, onChange }: FilterBarProps) {
       >
         {counts.types.map(({ type, count }) => (
           <ToggleGroupItem key={type} value={type} className={PRESSED}>
+            <span
+              aria-hidden="true"
+              className={cn("size-2 rounded-[2px]", activityOf(type).fill)}
+            />
             {type} <Count>{count}</Count>
           </ToggleGroupItem>
         ))}

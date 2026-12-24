@@ -85,7 +85,8 @@ function open(path: string) {
 }
 
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
-const rows = () => within(screen.getByRole("main")).findAllByRole("listitem");
+const rows = async () =>
+  within(await screen.findByRole("list", { name: "Timeline" })).findAllByRole("listitem");
 /** The timeline's row IDs, which are the IDs of the events they start with. */
 const rowIds = async () => (await rows()).map((item) => item.id);
 const idsOf = (events: StoredEvent[]) => events.map(({ event }) => event.id);

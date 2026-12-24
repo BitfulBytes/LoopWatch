@@ -1,11 +1,12 @@
 import { callTimes } from "@loopwatch/shared/calls";
 import { type ChangeTotal, fileChanges, totalChanges } from "@loopwatch/shared/file-changes";
-import { eventsOf, type Row, type SessionEvent, type StepRow } from "./rows.ts";
+import { hasFailed } from "./row-type.ts";
+import { type EventRow, eventsOf, type Row, type SessionEvent, type StepRow } from "./rows.ts";
 
 export interface Segment {
   /** The row it belongs to. */
-  row: StepRow;
-  kind: "step" | "waited" | "failed";
+  row: Row;
+  kind: "activity" | "waited" | "failed";
   /** Milliseconds since 1970. */
   from: number;
   to: number;
@@ -39,7 +40,7 @@ export function summarize(rows: readonly Row[]): TimelineSummary {
     period,
     changes: totalChanges(steps.flatMap((step) => fileChanges(step.events))),
     tokens: countTokens(events),
-    segments: period === null ? [] : steps.flatMap((step) => segmentsOf(step, period)),
+    segments: period === null ? [] : rows.flatMap((row) => segmentsOf(row, period)),
   };
 }
 
@@ -74,8 +75,18 @@ function countTokens(events: readonly SessionEvent[]): TimelineSummary["tokens"]
   };
 }
 
+function segmentsOf(row: Row, period: { from: number; to: number }): Segment[] {
+  return row.kind === "step" ? stepSegments(row, period) : eventSegments(row);
+}
+
+/** From the event to the last time it was repeated, which is usually a single moment. */
+function eventSegments(row: EventRow): Segment[] {
+  const times = findPeriod(eventsOf(row));
+  return times === null ? [] : [{ row, kind: hasFailed(row) ? "failed" : "activity", ...times }];
+}
+
 /** The time spent waiting for approval, if any, and then the call itself. */
-function segmentsOf(row: StepRow, period: { from: number; to: number }): Segment[] {
+function stepSegments(row: StepRow, period: { from: number; to: number }): Segment[] {
   const times = callTimes(row.call);
   if (times === null) return [];
   const { waitedFrom, ranAt, endedAt } = times;
@@ -88,7 +99,7 @@ function segmentsOf(row: StepRow, period: { from: number; to: number }): Segment
     from: within(start),
     to: within(Math.max(start, end)),
   });
-  const run = segment(row.call.result === "error" ? "failed" : "step", ranAt, endedAt);
+  const run = segment(hasFailed(row) ? "failed" : "activity", ranAt, endedAt);
   if (ranAt === waitedFrom) return [run];
   // A refused call or an answered question only waited.
   const waited = segment("waited", waitedFrom, ranAt);
