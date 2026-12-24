@@ -45,6 +45,12 @@
         "@loopwatch/shared": "workspace:*",
       },
     },
+    "packages/fixtures": {
+      "name": "@loopwatch/fixtures",
+      "dependencies": {
+        "@loopwatch/shared": "workspace:*",
+      },
+    },
     "packages/shared": {
       "name": "@loopwatch/shared",
       "dependencies": {
@@ -99,6 +105,8 @@
     "@loopwatch-tools/pr-gate": ["@loopwatch-tools/pr-gate@workspace:tools/pr-gate"],
 
     "@loopwatch/claude-code-adapter": ["@loopwatch/claude-code-adapter@workspace:packages/claude-code-adapter"],
+
+    "@loopwatch/fixtures": ["@loopwatch/fixtures@workspace:packages/fixtures"],
 
     "@loopwatch/server": ["@loopwatch/server@workspace:apps/server"],
 
