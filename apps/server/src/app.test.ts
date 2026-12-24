@@ -1,8 +1,13 @@
 import { describe, expect, it } from "bun:test";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { testClient } from "hono/testing";
 import { createApp } from "./app.ts";
+import { openEventStore } from "./event-store.ts";
 import { MemorySessionStore } from "./memory-session-store.ts";
 import { samplePrompt } from "./sample-event.ts";
+import { SqliteSessionStore } from "./sqlite-session-store.ts";
 
 function setup(...events: Parameters<MemorySessionStore["append"]>[0]) {
   const store = new MemorySessionStore();
@@ -164,6 +169,43 @@ describe("streaming a session", () => {
 
     expect(await stream.next()).toMatchObject({ id: "3" });
     await stream.close();
+  });
+
+  it("sends exactly the missed events after a reconnect", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "loopwatch-stream-"));
+    const events = openEventStore(folder);
+    try {
+      const store = new SqliteSessionStore(events);
+      const app = createApp(store);
+      const prompts = (from: number, to: number) =>
+        Array.from({ length: to - from + 1 }, (_, index) => samplePrompt("a", from + index));
+      store.append(prompts(1, 3));
+
+      // The connection drops when the client has two of the three events.
+      const before = await open(app, "?after=0");
+      expect([(await before.next())?.id, (await before.next())?.id]).toEqual(["1", "2"]);
+      await before.close();
+
+      // More than one page is missed. Another session takes position 4, and event 3 is repeated.
+      store.append([samplePrompt("b", 1), ...prompts(3, 600)]);
+
+      // The browser reconnects to the same URL.
+      const after = await open(app, "?after=0", "2");
+      const received = [];
+      for (let n = 3; n <= 600; n++) received.push((await after.next())?.data);
+      expect(received).toEqual([
+        { position: 3, event: samplePrompt("a", 3) },
+        ...prompts(4, 600).map((event, index) => ({ position: 5 + index, event })),
+      ]);
+
+      // Nothing was left over: the next message is the next new event.
+      store.append(prompts(601, 601));
+      expect((await after.next())?.data.event).toEqual(samplePrompt("a", 601));
+      await after.close();
+    } finally {
+      events.close();
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   it("rejects an unknown session", async () => {
