@@ -27,6 +27,6 @@ See `README.md` for commands and layout.
   `https://raw.githubusercontent.com/BitfulBytes/LoopWatch/<full commit SHA>/<path>`, and delete them in
   the next commit. The links keep working and `main` stays free of images.
 - Open pull requests as drafts, and mark them ready when everything is pushed. A fresh Claude then reviews
-  them (`.github/workflows/pr-gate.yml`). Fix its findings and push again. If one is wrong, say why in the
-  description first. With no findings, a two-way door merges by itself. A one-way door waits for the
-  owner: tell them in one sentence why it needs them.
+  them (`.github/workflows/pr-gate.yml`) and comments on the lines. Fix its findings, resolve their threads
+  and push again. If one is wrong, say why in the description first. With no findings, a two-way door
+  merges by itself. A one-way door waits for the owner: tell them in one sentence why it needs them.

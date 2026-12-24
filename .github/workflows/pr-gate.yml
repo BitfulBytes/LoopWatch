@@ -1,5 +1,5 @@
-# A fresh Claude reviews each ready pull request to main. Findings go back to the author as a comment.
-# With no findings, a two-way door merges and a one-way door waits for the owner, who gets mentioned.
+# A fresh Claude reviews each ready pull request to main and comments its findings on the lines, for the
+# author to fix. With no findings, a two-way door merges and a one-way door mentions the owner and waits.
 # The review instructions are in .claude/skills/review-pr. To stop all this, disable the workflow on GitHub.
 name: PR gate
 
@@ -87,7 +87,7 @@ jobs:
           # Reviewer text is untrusted: one line each, and unable to mention people or hide HTML.
           clean='gsub("\\s+"; " ") | gsub("<"; "&lt;") | gsub("@"; "@\u200b")'
           reason=$(jq -er ".reason | $clean" <<< "$VERDICT")
-          findings=$(jq -r ".findings[] | \"- \" + (.location + \": \" + .description | $clean)" <<< "$VERDICT")
+          findings=$(jq ".findings | length" <<< "$VERDICT")
 
           # The reviewer, the author and changes to this workflow can each make it one-way.
           door=$(jq -er .door <<< "$VERDICT")
@@ -99,9 +99,16 @@ jobs:
           other=$([ "$door" = one-way ] && echo two-way || echo one-way)
           gh pr edit "$PR_NUMBER" --add-label "$door-door" --remove-label "$other-door"
 
-          if [ -n "$findings" ]; then
-            printf '**Review of %s: fix these, then push again.**\n\n%s\n' "${HEAD_SHA::7}" "$findings" |
-              gh pr comment "$PR_NUMBER" --body-file -
+          if [ "$findings" -gt 0 ]; then
+            title="**Review of ${HEAD_SHA::7}:** fix these, then push again."
+            # GitHub refuses the whole review if one line is not part of the diff. Then use one comment.
+            jq --arg title "$title" "{
+              commit_id: env.HEAD_SHA, event: \"COMMENT\", body: \$title,
+              comments: [.findings[] | { path, line, side: \"RIGHT\", body: (.description | $clean) }]
+            }" <<< "$VERDICT" | gh api "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" --input - --silent ||
+              jq -r --arg title "$title" "\$title, \"\",
+                (.findings[] | \"- \" + (\"\(.path):\(.line): \(.description)\" | $clean))" <<< "$VERDICT" |
+                gh pr comment "$PR_NUMBER" --body-file -
             exit
           fi
 

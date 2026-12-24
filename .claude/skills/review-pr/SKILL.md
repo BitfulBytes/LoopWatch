@@ -37,7 +37,8 @@ against the code.
 The author rated the change under "Merge danger". Judge it yourself. It is `one-way` if reverting it would
 not put everything back, or if the owner should see it first:
 
-- It changes a stored data format, the event schema or a migration.
+- It adds or changes a migration, or changes stored data in a way that `bun run remap` cannot rebuild.
+  A new event type or field that it can rebuild does not count.
 - It deletes data, or changes or deletes Claude Code's own files.
 - It affects privacy, secrets or who can reach the server.
 - It adds a new outside dependency. Updates, and our own workspaces using each other, do not count.
@@ -50,6 +51,7 @@ Everything else is `two-way`, however large it is. If you cannot tell, answer `o
 
 - `door`: `one-way` or `two-way`
 - `reason`: one plain sentence that a person can act on without reading the diff
-- `findings`: each with a `path:line` location, what is wrong and how to fix it. Empty when there are none.
+- `findings`: what is wrong and how to fix it. Each is posted on its `path` and `line`, so pick a line of the
+  new file that the diff shows. Empty when there are none.
 
 The verdict is posted publicly. Do not quote secrets, session content or personal paths in it.
