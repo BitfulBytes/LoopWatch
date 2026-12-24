@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, relative, sep } from "node:path";
+import { hasCode } from "./utils/has-code.ts";
 
 /** Where Claude Code keeps its transcripts. `CLAUDE_CONFIG_DIR` moves it. */
 export function transcriptRoot(env: Record<string, string | undefined> = process.env): string {
@@ -38,8 +39,4 @@ export async function findTranscripts(
     }
   }
   return found;
-}
-
-export function hasCode(error: unknown, ...codes: string[]): boolean {
-  return error instanceof Error && "code" in error && codes.includes(String(error.code));
 }

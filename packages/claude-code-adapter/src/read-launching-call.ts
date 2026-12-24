@@ -1,5 +1,5 @@
-import { hasCode } from "./find-transcripts.ts";
 import { asObject, asString, identifyTranscript } from "./mapping/record.ts";
+import { hasCode } from "./utils/has-code.ts";
 
 /**
  * Reads which tool call launched the subagent that a transcript belongs to. For a nested subagent,
