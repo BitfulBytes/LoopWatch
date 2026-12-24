@@ -9,8 +9,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table.tsx";
-import { formatDuration } from "./format-duration.ts";
-import { formatDateAndTime, formatStart } from "./format-start.ts";
+import { formatDuration } from "./lib/format-duration.ts";
+import { formatDateAndTime, formatStart } from "./lib/format-start.ts";
 import { RunStrip } from "./RunStrip.tsx";
 import { repositoryName } from "./repository-name.ts";
 import { sessionPath } from "./routes.ts";
