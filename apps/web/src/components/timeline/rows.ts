@@ -16,10 +16,12 @@ interface BaseRow {
   copiedByFork: boolean;
 }
 
-/** One event that is not about a tool call. */
+/** An event that is not about a tool call. */
 export interface EventRow<E extends SessionEvent = SessionEvent> extends BaseRow {
   kind: "event";
   event: E;
+  /** Later events that say the same again, such as further retries. They have no row of their own. */
+  repeats: SessionEvent[];
 }
 
 /** One tool call, with everything that was recorded about it. */
@@ -48,11 +50,14 @@ const STEP_TYPES: ReadonlySet<string> = new Set<EventType>([
   "test.failed",
   "approval.granted",
   "approval.denied",
+  // Only those that name a call. The others get their own row.
+  "hook.failed",
+  "hook.blocked",
 ]);
 
 /**
  * The rows of the timeline, in the order things started. All events of one tool call share a row, so a
- * test run is not shown again as a command and as a tool call.
+ * test run is not shown again as a command and as a tool call. Failures that repeat share one as well.
  */
 export function buildRows(stored: readonly StoredEvent[]): Row[] {
   const timeline = toTimeline(stored.map(({ event }) => event));
@@ -62,11 +67,19 @@ export function buildRows(stored: readonly StoredEvent[]): Row[] {
 
   const rows: Row[] = [];
   const steps = new Map<string, StepRow>();
+  /** The latest row of each transcript. */
+  const latest = new Map<string | null, Row>();
   for (const { event } of timeline) {
     const call = STEP_TYPES.has(event.type) ? calls.get(event.callId ?? "") : undefined;
     const known = call && steps.get(call.id);
     if (known) {
       known.events.push(event);
+      continue;
+    }
+    const transcript = event.subagent?.id ?? null;
+    const previous = latest.get(transcript);
+    if (previous?.kind === "event" && isRepeat(event, previous)) {
+      previous.repeats.push(event);
       continue;
     }
 
@@ -78,16 +91,32 @@ export function buildRows(stored: readonly StoredEvent[]): Row[] {
       },
       copiedByFork: event.copiedByFork,
     };
+    let row: Row;
     if (call) {
-      const mayBeRunning = running.has(call);
-      const step: StepRow = { ...base, kind: "step", call, events: [event], mayBeRunning };
-      steps.set(call.id, step);
-      rows.push(step);
+      row = { ...base, kind: "step", call, events: [event], mayBeRunning: running.has(call) };
+      steps.set(call.id, row);
     } else {
-      rows.push({ ...base, kind: "event", event });
+      row = { ...base, kind: "event", event, repeats: [] };
     }
+    rows.push(row);
+    latest.set(transcript, row);
   }
   return rows;
+}
+
+/** Whether the event is another retry of the same request, or another hook that failed the same way. */
+function isRepeat(event: SessionEvent, row: EventRow): boolean {
+  const last = row.repeats.at(-1) ?? row.event;
+  if (event.copiedByFork !== last.copiedByFork) return false;
+  if (event.type === "model.request.failed" && last.type === event.type) {
+    return (event.payload.attempt ?? 0) > (last.payload.attempt ?? 0);
+  }
+  return (
+    event.type === "hook.failed" &&
+    last.type === event.type &&
+    event.payload.hookEvent === last.payload.hookEvent &&
+    event.payload.reason === last.payload.reason
+  );
 }
 
 /** The step's event of the given type, if there is one. */
@@ -97,7 +126,12 @@ export function eventOf<T extends EventType>(step: StepRow, type: T): EventOf<T>
 
 /** Every event the row stands for, in time order. */
 export function eventsOf(row: Row): SessionEvent[] {
-  return row.kind === "step" ? row.events : [row.event];
+  return row.kind === "step" ? row.events : [row.event, ...row.repeats];
+}
+
+/** The row's events of the given type, in time order. */
+export function eventsOfType<T extends EventType>(row: Row, type: T): EventOf<T>[] {
+  return eventsOf(row).filter((event): event is EventOf<T> => event.type === type);
 }
 
 /** What each subagent was asked to do, by the call that launched it. */

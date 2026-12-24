@@ -67,8 +67,11 @@ const KNOWN = {
   "system record": [
     // The output of a command that Claude Code handles itself, which is left out as well.
     "local_command",
-    // Only when the hooks ran without errors. See `shapesOf`.
     "stop_hook_summary",
+    "api_error",
+    "scheduled_task_fire",
+    // Which memory files were changed. Too rare to be worth an event.
+    "memory_saved",
     // How long a turn took, and a recap for a user who was away.
     "turn_duration",
     "bridge_status",
@@ -76,7 +79,12 @@ const KNOWN = {
   ],
   attachment: [
     "queued_command",
-    // Hooks that worked, and what they told the model. Failed ones are not known yet.
+    "goal_status",
+    "hook_non_blocking_error",
+    "hook_cancelled",
+    "hook_blocking_error",
+    "hook_permission_decision",
+    // Hooks that worked, and what they told the model.
     "hook_success",
     "async_hook_response",
     "hook_additional_context",
@@ -146,6 +154,8 @@ const KNOWN = {
     "peer",
     // A reminder from Claude Code.
     "unclassified",
+    // Claude Code goes on by itself. For a goal that was set, `goal_status` says so too.
+    "auto-continuation",
   ],
   "queued message": ["prompt", "task-notification"],
   "message tag": [
@@ -161,6 +171,7 @@ const KNOWN = {
     "bash-stderr",
     "ide_opened_file",
     "ide_selection",
+    "ci-monitor-event",
   ],
   "call ending": ["stopped_during_run", "stopped_before_run"],
   "denial kind": [
@@ -199,11 +210,7 @@ export function shapesOf(record: TranscriptRecord): Shape[] {
   // This can hold work that later versions write to the subagent's own transcript.
   const isAgentProgress = type === "progress" && asObject(data.data)?.type === "agent_progress";
   add("record", isAgentProgress ? "agent_progress" : type);
-  if (type === "system") {
-    const failed = data.preventedContinuation === true || hasItems(data.hookErrors);
-    const isFailedHook = data.subtype === "stop_hook_summary" && failed;
-    add("system record", isFailedHook ? "failed_stop_hook" : data.subtype);
-  }
+  if (type === "system") add("system record", data.subtype);
   if (type === "attachment") {
     const attachment = asObject(data.attachment);
     add("attachment", attachment?.type);
@@ -252,8 +259,4 @@ export function shapesOf(record: TranscriptRecord): Shape[] {
 function blocks(content: unknown): JsonObject[] {
   if (!Array.isArray(content)) return [];
   return content.map(asObject).filter((block) => block !== null);
-}
-
-function hasItems(value: unknown): boolean {
-  return Array.isArray(value) && value.length > 0;
 }

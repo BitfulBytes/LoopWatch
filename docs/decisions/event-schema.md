@@ -151,6 +151,23 @@ subagents.
   chosen one. A folder that no longer exists counts as such a repository, unless it was inside a chosen one.
 - A stored session keeps its repository when it moves elsewhere.
 
+### 11. Only hooks that changed something become events
+
+This was decided in LW-61, with counts from 1,478 public sessions.
+
+- `hook.failed` and `hook.blocked` cover hooks that did not work or that blocked something. Hooks that worked
+  are about seven times as common and change nothing, so they are left out.
+- A hook on a tool call has its `call_id`. Any other hook has none, and stands on its own.
+- When a hook refuses a call, or allows one, the call also gets its `approval.*` event, with `decidedBy`
+  `policy`.
+- `hook.failed` with the reason `cancelled` can be a timeout. Older versions do not tell them apart.
+- `model.request.failed` is a request that was tried again. The one that the agent gave up on is still an
+  `assistant.message` with an `error`. Retries are stored one by one, and the timeline shows them as one.
+- `prompt.submitted` with the actor `system` was sent by a schedule, a pull request monitor, or Claude Code
+  going on after a usage limit.
+- `goal.updated` says that a goal was set, reached or not reached yet.
+- Saved memories (`memory_saved`) are left out: there were two in all sessions.
+
 ## Left out because nothing can fill it
 
 - **`approval.required` events:** a pending approval is often not written until it is answered.

@@ -355,6 +355,15 @@ describe("prompts", () => {
     ["shell output", userMessage("x", "r1", "<bash-stdout>ok</bash-stdout><bash-stderr>")],
     ["a tool result", userMessage("x", "r1", [{ type: "tool_result", content: "ok" }])],
     ["an attachment", attachment("x", "r1", { type: "date" })],
+    [
+      "the message that repeats a goal",
+      attachment("x", "r1", {
+        type: "queued_command",
+        commandMode: "prompt",
+        origin: { kind: "auto-continuation" },
+        prompt: "Goal set: tidy",
+      }),
+    ],
   ])("leave out %s", (_, record) => {
     expect(outline(map([...conversation, record]))).toEqual(outline(map(conversation)));
   });
@@ -521,12 +530,6 @@ describe("other lines", () => {
       { recordType: "attachment: new" },
       { recordType: "reply block: new" },
     ]);
-  });
-
-  it("become unmapped when a stop hook failed, and not when it worked", () => {
-    const hooks = { type: "system", subtype: "stop_hook_summary", hookErrors: [] };
-    expect(map([hooks])).toEqual([]);
-    expect(map([{ ...hooks, hookErrors: ["failed"] }])).toMatchObject([{ type: "unmapped" }]);
   });
 
   it("become unmapped when the progress of a tool holds the work of a subagent", () => {

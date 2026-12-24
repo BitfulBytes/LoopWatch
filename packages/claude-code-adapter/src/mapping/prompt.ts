@@ -1,6 +1,7 @@
-import type { CreateEventMapper } from "./event-mapper.ts";
+import type { CreateEventMapper, EventDraft } from "./event-mapper.ts";
 import { isInterruptionMarker } from "./interruption-marker.ts";
 import { asObject, messageContent, type TranscriptRecord, textBlocks } from "./record.ts";
+import { createScheduleTracker } from "./scheduled-prompt.ts";
 
 /**
  * What Claude Code or an editor puts before what the user wrote, in a block of its own or in the same
@@ -64,7 +65,33 @@ function asTyped(text: string): string {
   return args ? `${name} ${args}` : name;
 }
 
-export const createPromptMapper: CreateEventMapper = () => (record) => {
-  const text = promptText(record);
-  return text === null ? [] : [{ type: "prompt.submitted", actor: "user", payload: { text } }];
+/** Sent by Claude Code when something happened to a pull request that it watches. */
+const PULL_REQUEST_EVENT = /^\s*<ci-monitor-event>([\s\S]*)<\/ci-monitor-event>\s*$/;
+
+export const createPromptMapper: CreateEventMapper = () => {
+  const trackSchedule = createScheduleTracker();
+
+  return (record) => {
+    // See `promptText`.
+    if (record.subagentId !== null) return [];
+    const scheduled = trackSchedule(record);
+    if (scheduled === "repeated") return [];
+    if (scheduled !== null && scheduled !== "message") return prompt(scheduled.text, "system");
+    if (scheduled === "message" || isContinuation(record)) {
+      return isInterruptionMarker(record) ? [] : prompt(userText(messageContent(record)), "system");
+    }
+
+    const text = promptText(record);
+    const event = PULL_REQUEST_EVENT.exec(text ?? "")?.[1];
+    return event === undefined ? prompt(text, "user") : prompt(event, "system");
+  };
 };
+
+/** Claude Code tells the agent to go on, such as when a usage limit has ended. */
+function isContinuation({ type, data }: TranscriptRecord): boolean {
+  return type === "user" && asObject(data.origin)?.kind === "auto-continuation";
+}
+
+function prompt(text: string | null, actor: "user" | "system"): EventDraft[] {
+  return text === null ? [] : [{ type: "prompt.submitted", actor, payload: { text } }];
+}

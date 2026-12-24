@@ -165,6 +165,46 @@ export function recordSession(options: SessionOptions) {
         });
       },
 
+      /** A hook that did not work. Give the call when it was about one. */
+      hookFailed(
+        hookEvent: string,
+        failure: Partial<AgentEventOf<"hook.failed">["payload"]>,
+        call?: Call,
+      ) {
+        events.push({
+          ...line()("hook.failed", "system"),
+          callId: call?.id ?? null,
+          parentEventId: null,
+          payload: {
+            hookEvent,
+            command: null,
+            reason: "error",
+            output: "",
+            exitCode: null,
+            durationMs: null,
+            ...failure,
+          },
+        });
+      },
+
+      hookBlocked(hookEvent: string, command: string, message: string, call?: Call) {
+        events.push({
+          ...line()("hook.blocked", "system"),
+          callId: call?.id ?? null,
+          parentEventId: null,
+          payload: { hookEvent, command, message, endedTurn: false },
+        });
+      },
+
+      /** A model request that fails and is tried again. */
+      requestFailed(attempt: number, message: string, status: number | null = null) {
+        events.push({
+          ...line()("model.request.failed", "system"),
+          ...standalone,
+          payload: { message, status, code: null, attempt, maxAttempts: 10 },
+        });
+      },
+
       complete(call: Call, output: string, change?: AgentEventOf<"file.changed">["payload"]) {
         response = null;
         const event = line();
@@ -205,11 +245,14 @@ export function recordSession(options: SessionOptions) {
       fail(call: Call, output: string, reason: Failure = "error") {
         response = null;
         const event = line();
+        const { approvalWaitMs, ...ran } = timing(call);
+        // A refused call never ran.
+        const durationMs = reason === "refused" ? null : ran.durationMs;
         const failed: AgentEvent = {
           ...event("tool.call.failed", "tool"),
           callId: call.id,
           parentEventId: null,
-          payload: { reason, output, ...timing(call) },
+          payload: { reason, output, durationMs, approvalWaitMs },
         };
         events.push(failed);
         if (!call.command) return;
@@ -223,7 +266,7 @@ export function recordSession(options: SessionOptions) {
             reason,
             output,
             exitCode: exitCode === undefined ? null : Number(exitCode),
-            durationMs: timing(call).durationMs,
+            durationMs,
           },
         };
         events.push(commandFailed);
@@ -286,6 +329,28 @@ export function recordSession(options: SessionOptions) {
         ...main.line()("prompt.submitted", "user"),
         ...standalone,
         payload: { text },
+      });
+    },
+
+    /** A prompt that nobody typed, such as one from a schedule. */
+    automaticPrompt(text: string) {
+      main.closeResponse();
+      events.push({
+        ...main.line()("prompt.submitted", "system"),
+        ...standalone,
+        payload: { text },
+      });
+    },
+
+    goal(
+      status: AgentEventOf<"goal.updated">["payload"]["status"],
+      goal: string,
+      reason: string | null = null,
+    ) {
+      events.push({
+        ...main.line()("goal.updated", "system"),
+        ...standalone,
+        payload: { status, goal, reason },
       });
     },
 

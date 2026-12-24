@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { hookNotes } from "./hook-text.ts";
 import { OutputExcerpt } from "./OutputExcerpt.tsx";
 import type { StepRow } from "./rows.ts";
 import { stepStatus } from "./step-status.ts";
@@ -19,7 +20,7 @@ interface StepFrameProps {
 export function StepFrame({ row, longestMs, icon, type, note, children }: StepFrameProps) {
   const { flag, notes, output } = stepStatus(row);
   const { approvalWaitMs, durationMs, result } = row.call;
-  const lines = note === undefined ? notes : [...notes, note];
+  const lines = [...notes, ...(note === undefined ? [] : [note]), ...hookNotes(row)];
   const hasTiming = approvalWaitMs !== null || durationMs !== null;
 
   return (

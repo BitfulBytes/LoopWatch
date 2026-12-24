@@ -139,6 +139,37 @@ const examples: { [T in AgentEventType]: AgentEventOf<T> } = {
     actor: "system",
     payload: { decidedBy: "policy" },
   },
+  "model.request.failed": {
+    ...envelope("model.request.failed", "r0"),
+    ...standalone,
+    actor: "system",
+    payload: { message: "Overloaded", status: 529, code: null, attempt: 1, maxAttempts: 10 },
+  },
+  "hook.failed": {
+    ...envelope("hook.failed", "r0"),
+    ...ofCall,
+    actor: "system",
+    payload: {
+      hookEvent: "PreToolUse",
+      command: "lint",
+      reason: "error",
+      output: "not found",
+      exitCode: 127,
+      durationMs: 5,
+    },
+  },
+  "hook.blocked": {
+    ...envelope("hook.blocked", "r0"),
+    ...standalone,
+    actor: "system",
+    payload: { hookEvent: "Stop", command: null, message: "Run the tests", endedTurn: false },
+  },
+  "goal.updated": {
+    ...envelope("goal.updated", "r0"),
+    ...standalone,
+    actor: "system",
+    payload: { status: "not-reached", goal: "All tests pass", reason: "One test fails" },
+  },
   "collector.warning": {
     ...envelope("collector.warning", "r0"),
     ...standalone,

@@ -56,6 +56,9 @@ const ofCall = { callId: id, parentEventId: z.null() };
 /** A closer look at another event from the same transcript line, which is its parent. */
 const detailOfCall = { callId: id, parentEventId: id };
 
+/** About one tool call when it has a `callId`, and about the session when it has none. */
+const maybeOfCall = { callId: id.nullable(), parentEventId: z.null() };
+
 /** Why a call, command or test run did not complete. */
 const failureReason = z.enum(["error", "refused", "interrupted"]);
 
@@ -106,6 +109,10 @@ const anyEvent = z.discriminatedUnion("type", [
   z.strictObject({
     ...envelope,
     ...standalone,
+    /**
+     * The actor is `system` when nobody typed it: a schedule sent it, a monitor of pull requests did, or
+     * Claude Code went on by itself after a usage limit.
+     */
     type: z.literal("prompt.submitted"),
     payload: z.strictObject({ text: z.string() }),
   }),
@@ -221,6 +228,62 @@ const anyEvent = z.discriminatedUnion("type", [
     ...ofCall,
     type: z.literal("approval.denied"),
     payload: z.strictObject({ decidedBy: z.enum(["user", "policy"]).nullable() }),
+  }),
+  z.strictObject({
+    ...envelope,
+    ...standalone,
+    /** A model request failed, and the agent tried it again. One that it gave up on is a message. */
+    type: z.literal("model.request.failed"),
+    payload: z.strictObject({
+      message: id.nullable(),
+      /** HTTP status. Null when no answer came. */
+      status: z.int().nullable(),
+      /** Name of a connection error, such as `ECONNRESET`. */
+      code: id.nullable(),
+      /** Counts up from 1 until a request succeeds. */
+      attempt: count.nullable(),
+      maxAttempts: count.nullable(),
+    }),
+  }),
+  z.strictObject({
+    ...envelope,
+    ...maybeOfCall,
+    /** A hook did not work. What it was attached to went on without it. */
+    type: z.literal("hook.failed"),
+    payload: z.strictObject({
+      /** What the hook reacts to, such as `PreToolUse`. */
+      hookEvent: id.nullable(),
+      command: id.nullable(),
+      /** `cancelled` can be a timeout as well, because older versions do not tell them apart. */
+      reason: z.enum(["error", "timed-out", "cancelled"]),
+      output: z.string(),
+      exitCode: z.int().nullable(),
+      durationMs: durationMs.nullable(),
+    }),
+  }),
+  z.strictObject({
+    ...envelope,
+    ...maybeOfCall,
+    /** A hook refused something, or told the agent to fix something first. */
+    type: z.literal("hook.blocked"),
+    payload: z.strictObject({
+      hookEvent: id.nullable(),
+      command: id.nullable(),
+      message: z.string(),
+      /** The hook ended the agent's turn. One that blocks `Stop` does the opposite: the agent goes on. */
+      endedTurn: z.boolean(),
+    }),
+  }),
+  z.strictObject({
+    ...envelope,
+    ...standalone,
+    /** The user set a goal, or the agent wanted to stop and the goal was checked. */
+    type: z.literal("goal.updated"),
+    payload: z.strictObject({
+      status: z.enum(["set", "reached", "not-reached"]),
+      goal: z.string(),
+      reason: z.string().nullable(),
+    }),
   }),
   z.strictObject({
     ...envelope,
