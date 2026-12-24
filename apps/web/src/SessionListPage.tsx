@@ -1,8 +1,15 @@
-import { Link } from "wouter";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty.tsx";
 import { Page, PageMessage } from "./Page.tsx";
-import { repositoryName } from "./repository-name.ts";
-import { sessionPath } from "./routes.ts";
-import { type Repository, type SessionList, useSessionList } from "./use-session-list.ts";
+import { UnknownCircle } from "./SessionStatusIcon.tsx";
+import { SessionTable } from "./SessionTable.tsx";
+import { type SessionList, useSessionList } from "./use-session-list.ts";
 
 export function SessionListPage() {
   return (
@@ -19,34 +26,36 @@ function SessionListContent({ list }: { list: SessionList }) {
       <PageMessage title="Could not load sessions">Is the LoopWatch server running?</PageMessage>
     );
   }
-  if (list.repositories.length === 0) return <PageMessage title="No sessions yet" />;
-  return list.repositories.map((repository) => (
-    <RepositorySection key={repository.path} repository={repository} />
-  ));
+  if (list.repositories.length === 0) return <NoSessions />;
+  return <SessionTable repositories={list.repositories} />;
 }
 
-/** Placeholder rows: LW-22 adds status, outcome and timing. */
-function RepositorySection({ repository: { path, sessions } }: { repository: Repository }) {
+function NoSessions() {
   return (
-    <section aria-label={repositoryName(path)}>
-      <div className="sticky top-0 flex h-8 items-center gap-2 bg-muted px-5">
-        <h2 title={path} className="font-semibold">
-          {repositoryName(path)}
-        </h2>
-        <span className="text-muted-foreground">{sessions.length}</span>
-      </div>
-      <ul>
-        {sessions.map(({ id, firstPrompt }) => (
-          <li key={id}>
-            <Link
-              href={sessionPath(id)}
-              className="block truncate px-5 py-1.5 font-medium text-base hover:bg-accent hover:text-primary focus-visible:-outline-offset-2"
-            >
-              {firstPrompt ?? id}
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <Empty className="h-full text-left">
+      <EmptyHeader className="w-full items-start">
+        <EmptyMedia>
+          <svg aria-hidden="true" viewBox="0 0 14 14" fill="none" className="size-9">
+            <UnknownCircle strokeWidth={1} />
+          </svg>
+        </EmptyMedia>
+        <EmptyTitle>
+          <h2>No sessions yet</h2>
+        </EmptyTitle>
+        <EmptyDescription>
+          Choose a repository to follow. LoopWatch lists the Claude Code sessions you run there and
+          installs nothing in it.
+        </EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent className="items-start">
+        <code className="w-full rounded-md border bg-muted px-3 py-2">
+          bun run repos add &lt;folder&gt;
+        </code>
+        <p className="text-muted-foreground">
+          Still empty after a session? Reload this page, and check that Claude Code’s transcripts
+          aren’t turned off.
+        </p>
+      </EmptyContent>
+    </Empty>
   );
 }

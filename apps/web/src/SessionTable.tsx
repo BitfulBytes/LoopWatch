@@ -1,0 +1,145 @@
+import { cn } from "cn";
+import type { ReactNode } from "react";
+import { Link } from "wouter";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table.tsx";
+import { formatDuration } from "./format-duration.ts";
+import { formatDateAndTime, formatStart } from "./format-start.ts";
+import { RunStrip } from "./RunStrip.tsx";
+import { repositoryName } from "./repository-name.ts";
+import { sessionPath } from "./routes.ts";
+import { SessionStatusIcon } from "./SessionStatusIcon.tsx";
+import type { Repository, SessionSummary } from "./use-session-list.ts";
+
+const NUMBER = "px-3 py-0 text-right tabular-nums";
+const COLUMN_COUNT = 7;
+
+/** Every session, in one table so that the columns line up, with a sticky row per repository. */
+export function SessionTable({ repositories }: { repositories: Repository[] }) {
+  const names = repositories.map(({ path }) => repositoryName(path));
+
+  return (
+    // The page scrolls, not the table's own container, or the sticky rows would not stick.
+    <div className="min-w-[1080px] [&>[data-slot=table-container]]:overflow-visible">
+      <Table aria-label="Sessions" className="table-fixed">
+        <TableHeader className="[&_tr]:border-0">
+          <TableRow className="hover:bg-transparent">
+            <ColumnHead className="w-[34%] pl-5">Session</ColumnHead>
+            <ColumnHead className="w-[17%]">Outcome</ColumnHead>
+            <ColumnHead className="w-[18%]">Run</ColumnHead>
+            <ColumnHead className="w-[7%] text-right">
+              <Swatch className="bg-failed" />
+              Failed
+            </ColumnHead>
+            <ColumnHead className="w-[8%] text-right">
+              <Swatch className="bg-waited" />
+              Waited
+            </ColumnHead>
+            <ColumnHead className="w-[7%] text-right">Duration</ColumnHead>
+            <ColumnHead className="w-[9%] pr-5 text-right">Started</ColumnHead>
+          </TableRow>
+        </TableHeader>
+        {repositories.map(({ path, sessions }) => {
+          const name = repositoryName(path);
+          const nameIsShared = names.filter((other) => other === name).length > 1;
+          return (
+            <TableBody key={path}>
+              <TableRow className="border-0 hover:bg-transparent">
+                <TableHead
+                  scope="rowgroup"
+                  colSpan={COLUMN_COUNT}
+                  className="sticky top-[30px] z-10 h-8 bg-muted px-5"
+                >
+                  <div className="flex items-center gap-2">
+                    <h2 title={path} className="font-semibold">
+                      {name}
+                    </h2>
+                    {nameIsShared && (
+                      <span className="font-normal text-muted-foreground">{path}</span>
+                    )}
+                    <span className="font-normal text-muted-foreground">{sessions.length}</span>
+                  </div>
+                </TableHead>
+              </TableRow>
+              {sessions.map((session) => (
+                <SessionRow key={session.id} session={session} />
+              ))}
+            </TableBody>
+          );
+        })}
+      </Table>
+    </div>
+  );
+}
+
+function SessionRow({ session }: { session: SessionSummary }) {
+  const { id, status, outcome, outcomeReason, firstPrompt } = session;
+  const { failedSteps, waitingMs, durationMs, startedAt, segments } = session;
+  const nothingToReport = status === "idle" && outcome === "unknown";
+  // On the row, because the link covers the cells. The outcome can be cut off, and the start is short.
+  const tooltip = [
+    outcomeReason,
+    startedAt !== null && `Started ${formatDateAndTime(new Date(startedAt))}`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  return (
+    <TableRow title={tooltip} className="relative border-0 hover:bg-accent">
+      <TableHead scope="row" className="h-[30px] pr-3 pl-5 text-base">
+        <div className="flex items-center gap-2.5">
+          <SessionStatusIcon status={status} outcome={outcome} />
+          {/* Its ::after covers the row, so a click anywhere in the row opens the session. */}
+          <Link
+            href={sessionPath(id)}
+            className="scroll-mt-16 truncate after:absolute after:inset-0 hover:text-primary focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
+          >
+            {firstPrompt ?? id}
+          </Link>
+        </div>
+      </TableHead>
+      <TableCell className={cn("truncate px-3 py-0", nothingToReport && "text-muted-foreground")}>
+        {outcomeReason}
+      </TableCell>
+      <TableCell className="px-3 py-0">
+        {durationMs !== null && <RunStrip segments={segments} durationMs={durationMs} />}
+      </TableCell>
+      <TableCell className={NUMBER}>{failedSteps > 0 && failedSteps}</TableCell>
+      <TableCell className={NUMBER}>{waitingMs !== null && formatDuration(waitingMs)}</TableCell>
+      <TableCell className={NUMBER}>{durationMs !== null && formatDuration(durationMs)}</TableCell>
+      <TableCell className={cn(NUMBER, "pr-5 pl-0 text-muted-foreground")}>
+        {startedAt !== null && <time dateTime={startedAt}>{formatStart(new Date(startedAt))}</time>}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+function ColumnHead({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <TableHead
+      scope="col"
+      className={cn(
+        "sticky top-0 z-20 h-[30px] bg-background px-3 font-normal text-muted-foreground text-xs",
+        className,
+      )}
+    >
+      {children}
+    </TableHead>
+  );
+}
+
+/** Ties a column to its colour on the run strip. */
+function Swatch({ className }: { className: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("mr-1.5 inline-block size-2 rounded-[2px]", className)}
+    />
+  );
+}
