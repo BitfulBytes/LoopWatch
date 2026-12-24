@@ -12,7 +12,8 @@ interface TimelineRowProps {
   row: Row;
   icon: LucideIcon;
   type: string;
-  tone?: "prompt" | "failed";
+  /** `gap` is for what could not be captured or understood. */
+  tone?: "prompt" | "failed" | "gap";
   /** What happened. It gets the full width when there is no flag and there are no details. */
   children: ReactNode;
   /** A short status, such as `Exit 1`. */
@@ -45,6 +46,8 @@ export function TimelineRow({
         "relative grid scroll-my-2 grid-cols-[54px_92px_minmax(200px,5fr)_minmax(280px,9fr)_120px_56px] gap-x-4 px-5 *:py-1.5 hover:bg-accent",
         tone === "prompt" && "bg-muted font-semibold",
         failed && "bg-failed-muted",
+        tone === "gap" &&
+          "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_6px,transparent_6px_12px)]",
         selected && "outline-2 outline-ring -outline-offset-2",
       )}
     >

@@ -1,4 +1,5 @@
 import { formatDuration } from "@/lib/format-duration.ts";
+import { plural } from "@/lib/plural.ts";
 import { RunOverview } from "./RunOverview.tsx";
 import type { Row, SessionEvent } from "./rows.ts";
 import type { TimelineSummary } from "./summary.ts";
@@ -54,10 +55,6 @@ function facts(summary: TimelineSummary): string[] {
     facts.push(`${compact(tokens.used)} tokens, plus ${compact(tokens.readFromCache)} from cache`);
   }
   return facts;
-}
-
-function plural(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 function compact(count: number): string {

@@ -22,7 +22,14 @@ const DESCRIPTIONS: Record<Warning["payload"]["code"], { what: string; effect: s
 export function CollectorRow({ row }: { row: EventRow<Warning> }) {
   const { what, effect } = DESCRIPTIONS[row.event.payload.code];
   return (
-    <TimelineRow row={row} icon={TriangleAlert} type="Collector" flag="Incomplete" details={effect}>
+    <TimelineRow
+      row={row}
+      icon={TriangleAlert}
+      type="Collector"
+      tone="gap"
+      flag="Incomplete"
+      details={effect}
+    >
       {what}
     </TimelineRow>
   );

@@ -101,7 +101,7 @@ describe("fixtures", () => {
       "Collector | One transcript line could not be read | IncompleteSomething may be missing here",
     );
     expect(shown).toContain(
-      "Unmapped | example-new-record | Record type not known to LoopWatch yet",
+      "Unmapped | example-new-record | Not understoodRecord type not known to LoopWatch yet",
     );
     expect(shown).toContain("Tool | Unknown tool | The request was not recorded");
     expect(shown).toContain("Command | bun run export --format html | No result yet");
@@ -132,7 +132,7 @@ describe("rows", () => {
     const unknown = { ...event(0, "unmapped", { recordType: null }), type: "context.compacted" };
     show([unknown as unknown as SessionEvent]);
     expect(texts()).toEqual([
-      "Unmapped | context.compacted | Event type not known to LoopWatch yet",
+      "Unmapped | context.compacted | Not understoodEvent type not known to LoopWatch yet",
     ]);
   });
 
@@ -343,5 +343,64 @@ describe("filter", () => {
     ];
     rerender(<Timeline events={stored([first, ...more])} />);
     expect(texts()).toEqual(["Prompt | First", "Prompt | Second"]);
+  });
+});
+
+describe("gap notice", () => {
+  const notice = () => screen.queryByRole("status");
+  const title = "This timeline may be incomplete";
+  const warning = (code: EventOf<"collector.warning">["payload"]["code"]) =>
+    event(1, "collector.warning", { code, message: "Invented" });
+
+  it.each(Object.entries(fixtures))("is only shown for a partial capture: %s", (name, events) => {
+    show(events);
+    expect(notice() !== null).toBe(name === "partial-capture");
+  });
+
+  it("says what is missing, and shows only that when asked", () => {
+    show(fixtures["partial-capture"]);
+    expect(notice()?.textContent).toContain(title);
+    expect(notice()?.textContent).toContain(
+      "2 transcript lines could not be read, 1 transcript line could not be understood, " +
+        "1 record of a type not known to LoopWatch yet, 1 tool output only stored in shortened form",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Show gaps" }));
+    expect(rows()).toHaveLength(5);
+    expect(texts().every((text) => /^(Collector|Unmapped) /.test(text))).toBe(true);
+    expect(notice()).not.toBeNull();
+  });
+
+  it("finds gaps that the filter would hide, without adding types the session does not have", () => {
+    show([event(0, "prompt.submitted", { text: "Go" }), warning("unreadable-line")]);
+    fireEvent.click(screen.getByRole("button", { name: /^Failures only/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Show gaps" }));
+    expect(rows()).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: /^Unmapped/ })).toBeNull();
+  });
+
+  it("does not say that events are missing when only output was cut", () => {
+    show([warning("missing-output")]);
+    expect(notice()?.textContent).toContain("Some output is incomplete");
+    expect(notice()?.textContent).not.toContain(title);
+  });
+
+  it("counts a line that failed in several ways once", () => {
+    const raw = { file: "s.jsonl", offset: 10 };
+    show([
+      { ...warning("mapping-failed"), raw },
+      { ...warning("mapping-failed"), raw },
+      { ...warning("mapping-failed"), raw: { ...raw, offset: 20 } },
+    ]);
+    expect(notice()?.textContent).toContain("2 transcript lines could not be understood");
+  });
+
+  it("appears when a gap arrives in a live session", () => {
+    const stored = (events: SessionEvent[]) =>
+      events.map((event, index) => ({ position: index + 1, event }));
+    const prompt = event(0, "prompt.submitted", { text: "Go" });
+    const { rerender } = render(<Timeline events={stored([prompt])} />);
+    expect(notice()).toBeNull();
+    rerender(<Timeline events={stored([prompt, event(1, "unmapped", { recordType: "new" })])} />);
+    expect(notice()?.textContent).toContain(title);
   });
 });
