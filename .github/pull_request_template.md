@@ -24,8 +24,8 @@ and taken with sample data. CLAUDE.md says how to add them. -->
 
 ## Merge danger
 
-<!-- Two-way: reverting puts everything back. One-way: it does not. When unsure, or when there are
-decisions below, write one-way. See "What counts as one-way" in .claude/skills/review-pr/SKILL.md. -->
+<!-- Two-way: reverting puts everything back, and it merges by itself after a clean review. One-way: the
+owner merges it. .claude/skills/review-pr/SKILL.md lists what counts. When unsure, write one-way. -->
 
 **Door:** one-way or two-way
 

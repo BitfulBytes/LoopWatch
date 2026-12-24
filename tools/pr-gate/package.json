@@ -1,9 +1,0 @@
-{
-  "name": "@loopwatch-tools/pr-gate",
-  "private": true,
-  "type": "module",
-  "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "bun test"
-  }
-}
