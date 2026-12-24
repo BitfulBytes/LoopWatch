@@ -57,7 +57,8 @@ export function collectCalls(timeline: readonly TimelineEntry[]): Call[] {
 
 /**
  * Calls that are still running in an active session, in the order they started. One from before the
- * last prompt or interruption cannot be running, so its result was lost.
+ * last prompt or interruption cannot be running, so its result was lost. One without a captured request
+ * is only known from what came after it.
  */
 export function runningCalls(timeline: readonly TimelineEntry[], calls: readonly Call[]): Call[] {
   const turnStart = timeline.findLastIndex(
@@ -65,7 +66,9 @@ export function runningCalls(timeline: readonly TimelineEntry[], calls: readonly
       event.subagent === null &&
       (event.type === "prompt.submitted" || event.type === "session.interrupted"),
   );
-  return calls.filter((call) => call.result === null && call.index > turnStart);
+  return calls.filter(
+    (call) => call.tool !== null && call.result === null && call.index > turnStart,
+  );
 }
 
 function newCall(id: string, index: number): Call {

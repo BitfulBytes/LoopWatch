@@ -170,6 +170,10 @@ describe("outcome", () => {
     expect(outcomeOf(events, active)).toBe("unknown: No commands failed");
   });
 
+  it("does not call a tool running when only a file change of it was captured", () => {
+    expect(outcomeOf([prompt(0), change(1)], active)).toBe("unknown: No commands were run");
+  });
+
   it("is failed after a failed command only once the session is idle", () => {
     const events = [prompt(0), ...command("npm test", "error", [1, 2], { test: true }), reply(3)];
     expect(outcomeOf(events, active)).toBe("unknown: Last tests failed");
