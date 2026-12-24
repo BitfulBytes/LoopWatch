@@ -147,6 +147,20 @@ describe("forks", () => {
     expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
+  it("made in the desktop app mark what they repeat", () => {
+    const sessionId = "session-0";
+    const events = map([
+      prompt("p1", null, "Fix the clock", { sessionId }),
+      reply("r1", "p1", "Working on", { sessionId }),
+      { type: "file-history-snapshot" },
+      userMessage("i1", "r1", marker, { sessionId }),
+      prompt("p2", "i1", "Try another way"),
+      reply("r2", "p2", "Done."),
+    ]);
+    expect(outline(events)).toEqual(forked);
+    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
+  });
+
   it("of a fork name the closest parent", () => {
     const promptId = "prompt-p3";
     const events = map([
