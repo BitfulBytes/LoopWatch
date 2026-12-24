@@ -11,6 +11,8 @@ export function UnmappedRow({ row }: { row: EventRow }) {
       row={row}
       icon={CircleQuestionMark}
       type="Unmapped"
+      tone="gap"
+      flag="Not understood"
       details={`${isRecord ? "Record" : "Event"} type not known to LoopWatch yet`}
     >
       <span className="font-mono">
