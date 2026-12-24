@@ -113,6 +113,21 @@ bun run --cwd packages/claude-code-adapter follow
 This follows your own Claude Code sessions and prints one line per record: its type, size, position
 and how long it took to arrive. It never prints what was said, and it only reads. Stop it with Ctrl+C.
 
+## Check that transcripts are understood
+
+```bash
+bun run check-transcripts            # your own sessions
+bun run check-transcripts ~/samples  # any folder with transcripts
+```
+
+This lists what is in the transcripts that LoopWatch does not know, and calls, results and subagents that
+do not match. It only reads, and it prints names from the transcript format, counts, versions and
+positions, never what was said. A problem is not always a bug: a session that is still running has calls
+without a result.
+
+What is worth showing needs a mapper. Add the rest to `packages/claude-code-adapter/src/mapping/shapes.ts`.
+Never commit the transcripts. Write an invented line for the test instead.
+
 ## Layout
 
 | Path                           | Contents                                      |

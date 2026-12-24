@@ -10,9 +10,11 @@ const folder = process.argv[2];
 const root = folder ? resolve(folder) : transcriptRoot();
 
 // Everything named .jsonl, so that transcripts in a place LoopWatch does not look are found too.
-const files = await Array.fromAsync(
+const found = await Array.fromAsync(
   new Bun.Glob("**/*.jsonl").scan({ cwd: root, absolute: true, dot: true }),
 );
+// Workflows keep a list of their agents beside the transcripts.
+const files = found.filter((file) => basename(file) !== "journal.jsonl");
 const checker = createTranscriptChecker();
 const sessions = Map.groupBy(files.sort(), (file) => identifyTranscript(file).sessionId);
 for (const group of sessions.values()) {
