@@ -2,6 +2,7 @@ import type { AgentEvent } from "@loopwatch/shared";
 import { cleanRun } from "./sessions/clean-run.ts";
 import { compactedSession } from "./sessions/compacted-session.ts";
 import { forkedSession } from "./sessions/forked-session.ts";
+import { hooksAndRetries } from "./sessions/hooks-and-retries.ts";
 import { interruptedSession } from "./sessions/interrupted-session.ts";
 import { legitimateRetry } from "./sessions/legitimate-retry.ts";
 import { longPause } from "./sessions/long-pause.ts";
@@ -26,6 +27,7 @@ export const fixtures = {
   "parallel-calls": parallelCalls,
   "forked-session": forkedSession,
   "compacted-session": compactedSession,
+  "hooks-and-retries": hooksAndRetries,
   "relayed-request": relayedRequest,
 } satisfies Record<string, readonly AgentEvent[]>;
 

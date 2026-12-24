@@ -11,6 +11,8 @@ export const ROW_TYPES = [
   "Command",
   "File",
   "Test",
+  "Hook",
+  "Goal",
   "Context",
   "Notice",
   "Collector",
@@ -28,6 +30,10 @@ const EVENT_ROW_TYPES: Partial<Record<EventType, RowType>> = {
   "prompt.submitted": "Prompt",
   "message.relayed": "Relayed",
   "assistant.message": "Message",
+  "model.request.failed": "Model",
+  "hook.failed": "Hook",
+  "hook.blocked": "Hook",
+  "goal.updated": "Goal",
   "context.compacted": "Context",
   "model.changed": "Model",
   "agent.notice": "Notice",
@@ -46,8 +52,22 @@ export function stepType({ call, events }: StepRow): StepType {
   return events.some(({ type }) => type === "file.changed") ? "File" : "Tool";
 }
 
-/** Refused and interrupted calls are not failures. A failed model request is. */
+/**
+ * Refused and interrupted calls are not failures, and neither are hooks that blocked something or were
+ * cancelled. A failed model request is, also when it was tried again. A failed hook does not make its
+ * call a failure.
+ */
 export function hasFailed(row: Row): boolean {
   if (row.kind === "step") return row.call.result === "error";
-  return row.event.type === "assistant.message" && row.event.payload.error !== null;
+  const { event } = row;
+  switch (event.type) {
+    case "assistant.message":
+      return event.payload.error !== null;
+    case "model.request.failed":
+      return true;
+    case "hook.failed":
+      return event.payload.reason !== "cancelled";
+    default:
+      return false;
+  }
 }

@@ -9,7 +9,7 @@ import { findGaps, GAP_TYPES } from "./gaps.ts";
 import { EventInspector } from "./inspector/EventInspector.tsx";
 import { RowRenderer } from "./RowRenderer.tsx";
 import { rowType } from "./row-type.ts";
-import { buildRows } from "./rows.ts";
+import { buildRows, eventsOf } from "./rows.ts";
 import { SummaryBar } from "./SummaryBar.tsx";
 import { summarize } from "./summary.ts";
 
@@ -31,7 +31,7 @@ export function Timeline({ events }: { events: StoredEvent[] }) {
   }, [events]);
   const lastRow = rows.at(-1);
   // By time, because an older event can arrive last.
-  const latest = lastRow?.kind === "step" ? lastRow.events.at(-1) : lastRow?.event;
+  const latest = lastRow && eventsOf(lastRow).at(-1);
   const [filter, setFilter] = useState(NO_FILTER);
   const { shown, counts } = useMemo(() => filterRows(rows, filter), [rows, filter]);
 

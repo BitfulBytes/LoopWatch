@@ -18,7 +18,7 @@ function map(...records: JsonObject[]) {
 
 describe("compacting", () => {
   const compacted = (compactMetadata?: JsonObject) =>
-    map(system("c1", null, { subtype: "compact_boundary", compactMetadata }))[0];
+    map(system("c1", null, "compact_boundary", { compactMetadata }))[0];
 
   it("keeps what started it, the tokens before and after, and how long it took", () => {
     const details = { trigger: "manual", preTokens: 160_000, postTokens: 9000, durationMs: 42_000 };
@@ -42,16 +42,14 @@ describe("compacting", () => {
   });
 
   it("does not turn the summary into a prompt", () => {
-    const boundary = system("c1", null, { subtype: "compact_boundary", logicalParentUuid: "r1" });
+    const boundary = system("c1", null, "compact_boundary", { logicalParentUuid: "r1" });
     const summary = userMessage("s1", "c1", "So far...", { isCompactSummary: true });
     expect(map(boundary, summary).map(({ type }) => type)).toEqual(["context.compacted"]);
   });
 
   it("of only tool output works out the tokens after it from what was saved", () => {
     const microcompactMetadata = { trigger: "auto", preTokens: 90_000, tokensSaved: 50_000 };
-    const [event] = map(
-      system("c1", "r1", { subtype: "microcompact_boundary", microcompactMetadata }),
-    );
+    const [event] = map(system("c1", "r1", "microcompact_boundary", { microcompactMetadata }));
     expect(event?.payload).toEqual({
       removed: "tool-output",
       trigger: "auto",
@@ -64,8 +62,7 @@ describe("compacting", () => {
 
 describe("a model fallback", () => {
   const models = { originalModel: "model-a", fallbackModel: "model-b" };
-  const refusal = system("f1", "r1", {
-    subtype: "model_refusal_fallback",
+  const refusal = system("f1", "r1", "model_refusal_fallback", {
     ...models,
     scope: "session",
     apiRefusalCategory: "example",
@@ -104,8 +101,7 @@ describe("a model fallback", () => {
 
   it("because the user did not agree has its own reason", () => {
     const [event] = map(
-      system("f1", "r1", {
-        subtype: "model_consent_fallback",
+      system("f1", "r1", "model_consent_fallback", {
         ...models,
         content: "Model A requires usage credits",
       }),
@@ -119,7 +115,7 @@ describe("a model fallback", () => {
 
 describe("notices", () => {
   const notice = (level: string, content: string, more: JsonObject = {}) =>
-    map(system("n1", "r1", { subtype: "informational", level, content, ...more }));
+    map(system("n1", "r1", "informational", { level, content, ...more }));
 
   it("keep their level, and their text without terminal codes", () => {
     expect(notice("warning", "\n\u001b[1mUnknown command\u001b[22m: /tidy")).toEqual([
@@ -142,7 +138,7 @@ describe("notices", () => {
   });
 
   it("say that running subagents were stopped", () => {
-    expect(map(system("k1", "r1", { subtype: "agents_killed" }))).toEqual([
+    expect(map(system("k1", "r1", "agents_killed", {}))).toEqual([
       { type: "subagents.stopped", actor: "system", payload: {} },
     ]);
   });

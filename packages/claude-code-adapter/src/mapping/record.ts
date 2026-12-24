@@ -72,6 +72,10 @@ export function asCount(value: unknown): number | null {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
 
+export function asNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 /** The text blocks of a message, which is stored as plain text or as a list of blocks. */
 export function textBlocks(content: unknown): string[] {
   if (typeof content === "string") return [content];

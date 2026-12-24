@@ -40,6 +40,8 @@ export const createToolCallMapper: CreateEventMapper = () => {
   const requestedAt = new Map<string, number>();
   /** From `call-started`, which can come before the request in the file. Many calls have none. */
   const startedAt = new Map<string, number>();
+  /** Calls that a hook allowed or refused. Its record comes before the result, which may not say so. */
+  const allowedByHook = new Map<string, boolean>();
 
   return (record) => {
     const time = Date.parse(asString(record.data.timestamp) ?? "");
@@ -70,9 +72,12 @@ export const createToolCallMapper: CreateEventMapper = () => {
       return drafts;
     }
 
+    const decision = hookDecision(record);
+    if (decision !== null) allowedByHook.set(decision.callId, decision.allowed);
+
     const results = toolResults(record);
     return results.flatMap(({ callId, content, isError }) => {
-      const ending = findEnding(record.data, isError);
+      const ending = findEnding(record.data, isError, allowedByHook.get(callId) ?? null);
       const requested = requestedAt.get(callId);
       const started = startedAt.get(callId);
       const timing = findTiming(ending, requested, started, time);
@@ -109,9 +114,11 @@ export const createToolCallMapper: CreateEventMapper = () => {
   };
 };
 
-function findEnding(data: JsonObject, isError: boolean): Ending {
+function findEnding(data: JsonObject, isError: boolean, allowedByHook: boolean | null): Ending {
   const decision = asString(asObject(data.permissionDecision)?.decision);
-  const granted = decision === "accept" ? { granted: true, decidedBy: findDecidedBy(data) } : null;
+  let granted: Approval | null = null;
+  if (decision === "accept") granted = { granted: true, decidedBy: findDecidedBy(data) };
+  else if (decision === null && allowedByHook) granted = { granted: true, decidedBy: "policy" };
   if (!isError) return { failure: null, approval: granted, hasRun: true };
 
   // The user stopped it. Claude Code also marks these as rejected, so look at this first.
@@ -134,7 +141,24 @@ function findEnding(data: JsonObject, isError: boolean): Ending {
     const denied = { granted: false, decidedBy: findDecidedBy(data) };
     return { failure: "refused", approval: denied, hasRun: false };
   }
+  if (allowedByHook === false) {
+    const denied: Approval = { granted: false, decidedBy: "policy" };
+    return { failure: "refused", approval: denied, hasRun: false };
+  }
   return { failure: "error", approval: granted, hasRun: true };
+}
+
+/** Whether a hook let a call run. Hooks that did not decide give nothing. */
+function hookDecision({ type, data }: TranscriptRecord) {
+  const hook = type === "attachment" ? asObject(data.attachment) : null;
+  const callId = asString(hook?.toolUseID);
+  if (hook === null || callId === null) return null;
+  if (hook.type === "hook_blocking_error" && hook.hookEvent === "PreToolUse") {
+    return { callId, allowed: false };
+  }
+  if (hook.type !== "hook_permission_decision") return null;
+  if (hook.decision !== "allow" && hook.decision !== "deny") return null;
+  return { callId, allowed: hook.decision === "allow" };
 }
 
 /** Rules, modes and hooks decide without asking the user, so they are all policy. */

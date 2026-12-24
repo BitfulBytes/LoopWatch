@@ -3,8 +3,11 @@ import { CollectorRow } from "./renderers/collector.tsx";
 import { CommandRow } from "./renderers/command.tsx";
 import { CompactionRow } from "./renderers/compaction.tsx";
 import { FileRow } from "./renderers/file.tsx";
+import { GoalRow } from "./renderers/goal.tsx";
+import { HookRow } from "./renderers/hook.tsx";
 import { MessageRow } from "./renderers/message.tsx";
 import { ModelRow } from "./renderers/model.tsx";
+import { ModelRequestRow } from "./renderers/model-request.tsx";
 import { NoticeRow } from "./renderers/notice.tsx";
 import { PromptRow } from "./renderers/prompt.tsx";
 import { RelayedRow } from "./renderers/relayed.tsx";
@@ -59,6 +62,13 @@ function renderEvent(row: EventRow) {
     case "agent.notice":
     case "subagents.stopped":
       return <NoticeRow row={{ ...row, event }} />;
+    case "model.request.failed":
+      return <ModelRequestRow row={{ ...row, event }} />;
+    case "hook.failed":
+    case "hook.blocked":
+      return <HookRow row={{ ...row, event }} />;
+    case "goal.updated":
+      return <GoalRow row={{ ...row, event }} />;
     case "collector.warning":
       return <CollectorRow row={{ ...row, event }} />;
     default:

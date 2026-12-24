@@ -1,5 +1,5 @@
 import { type FileChange, fileChanges } from "./file-changes.ts";
-import type { Row, SessionEvent, StepRow } from "./rows.ts";
+import { eventsOf, type Row, type SessionEvent, type StepRow } from "./rows.ts";
 
 export interface Segment {
   /** The row it belongs to. */
@@ -29,7 +29,7 @@ export interface TimelineSummary {
 /** Works the summary out from the rows. */
 export function summarize(rows: readonly Row[]): TimelineSummary {
   const steps = rows.filter((row) => row.kind === "step");
-  const events = rows.flatMap((row) => (row.kind === "step" ? row.events : [row.event]));
+  const events = rows.flatMap(eventsOf);
   const waits = steps.flatMap(({ call }) => call.approvalWaitMs ?? []);
   const changes = steps.flatMap(fileChanges);
   const period = findPeriod(events);

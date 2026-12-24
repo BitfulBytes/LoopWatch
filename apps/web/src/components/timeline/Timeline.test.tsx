@@ -44,6 +44,7 @@ function event<T extends EventType>(
     sequence,
     occurredAt:
       seconds === null ? null : new Date(Date.UTC(2026, 0, 1, 12, 0, seconds)).toISOString(),
+    actor: type === "prompt.submitted" ? "user" : "system",
     callId: null,
     type,
     payload,
@@ -77,7 +78,13 @@ describe("fixtures", () => {
       show(events);
       const own = events.filter(({ copiedByFork }) => !copiedByFork);
       const steps = new Set(own.flatMap(({ callId }) => callId ?? []));
-      const standalone = own.filter(({ callId }) => callId === null);
+      // Failures that repeat share a row. The tests below cover those.
+      const isRepeat = (event: SessionEvent, previous?: SessionEvent) =>
+        (event.type === "model.request.failed" || event.type === "hook.failed") &&
+        previous?.type === event.type;
+      const standalone = own
+        .filter(({ callId }) => callId === null)
+        .filter((event, index, all) => !isRepeat(event, all[index - 1]));
       expect(rows()).toHaveLength(steps.size + standalone.length);
     },
   );
@@ -269,6 +276,62 @@ describe("rows", () => {
     show([event(0, "prompt.submitted", { text: "<img src=x>" })]);
     expect(texts()).toEqual(["Prompt | <img src=x>"]);
     expect(document.querySelector("img")).toBeNull();
+  });
+
+  it("shows hooks, retries, goals and automatic prompts", () => {
+    show(fixtures["hooks-and-retries"]);
+    expect(texts()).toEqual([
+      "Session | Session started",
+      "Hook | 2 SessionStart hooks timed out | Timed out",
+      "Goal | Goal set: The order page shows a total",
+      "Prompt | Show the total on the order page.",
+      "Model | The model request failed 3 times | Retried529 OverloadedConnection dropped (ECONNRESET)",
+      "Message | I'll add the total below the list of books.",
+      "Command | cat .env | RefusedNever ranA PreToolUse hook blocked this: Reading .env would expose secrets",
+      "File | src/orders.ts | +1 −1A PostToolUse hook failed: /bin/sh: example-lint: command not found | 0.3s",
+      "Message | The order page now shows the total.",
+      "Goal | Goal not reached yet | The tests have not been run since the last change.",
+      "Hook | A Stop hook kept the agent from stopping | BlockedRun the tests before you stop.",
+      "Test | bun test src/orders.test.ts | No failure reported2 PreToolUse hooks were cancelled | 2s",
+      "Message | All 4 tests pass.",
+      "Goal | Goal reached | The page shows the total, and its tests pass.",
+      "Prompt | /loop check if the build is still green | AutomaticNobody typed this",
+      "Message | The build is still green.",
+    ]);
+  });
+
+  it("starts a new row when another request fails, or other hooks do", () => {
+    const retry = (attempt: number) =>
+      event(attempt, "model.request.failed", {
+        message: null,
+        status: 529,
+        code: null,
+        attempt,
+        maxAttempts: 10,
+      });
+    const hook = (hookEvent: string, reason: "error" | "cancelled") =>
+      event(3, "hook.failed", {
+        hookEvent,
+        command: null,
+        reason,
+        output: "",
+        exitCode: null,
+        durationMs: null,
+      });
+    show([retry(1), retry(2), { ...retry(1), occurredAt: null }]);
+    expect(texts()).toEqual([
+      "Model | The model request failed 2 times | RetriedHTTP status 529",
+      "Model | The model request failed | RetriedHTTP status 529",
+    ]);
+    cleanup();
+    show([hook("Stop", "error"), hook("Stop", "cancelled"), hook("SessionStart", "cancelled")]);
+    expect(texts()).toEqual([
+      "Hook | A Stop hook failed | Failed",
+      "Hook | A Stop hook was cancelled | Cancelled",
+      "Hook | A SessionStart hook was cancelled | Cancelled",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: /^Failures only/ }));
+    expect(texts()).toEqual(["Hook | A Stop hook failed | Failed"]);
   });
 
   it("says what was attached to a prompt, also when it has no text", () => {
