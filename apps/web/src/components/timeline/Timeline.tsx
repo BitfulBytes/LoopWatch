@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { StoredEvent } from "@/session-stream.ts";
+import { EventInspector } from "./inspector/EventInspector.tsx";
 import { RowRenderer } from "./RowRenderer.tsx";
 import { buildRows } from "./rows.ts";
 import { SummaryBar } from "./SummaryBar.tsx";
@@ -21,12 +22,15 @@ export function Timeline({ events }: { events: StoredEvent[] }) {
   return (
     <>
       {latest && <SummaryBar summary={summary} latest={latest} />}
-      <div className="min-h-0 flex-1 overflow-auto">
-        <ol aria-label="Timeline" className="min-w-240 py-1">
-          {rows.map((row) => (
-            <RowRenderer key={row.id} row={row} longestMs={longestMs} />
-          ))}
-        </ol>
+      <div className="relative flex min-h-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-auto">
+          <ol aria-label="Timeline" className="min-w-240 py-1">
+            {rows.map((row) => (
+              <RowRenderer key={row.id} row={row} longestMs={longestMs} />
+            ))}
+          </ol>
+        </div>
+        <EventInspector rows={rows} />
       </div>
     </>
   );

@@ -8,10 +8,24 @@ export function sessionPath(sessionId: string): string {
 
 /** Decodes what the router leaves encoded, such as a slash. */
 export function sessionIdFromRoute(param: string): string {
+  return decode(param);
+}
+
+/** Added to a session's path, it opens the event there. */
+export function eventHash(eventId: string): string {
+  return `#${encodeURIComponent(eventId)}`;
+}
+
+/** Null when the address does not name an event. */
+export function eventIdFromHash(hash: string): string | null {
+  return decode(hash.slice(1)) || null;
+}
+
+function decode(text: string): string {
   try {
-    return decodeURIComponent(param);
+    return decodeURIComponent(text);
   } catch {
     // A malformed address that was typed by hand.
-    return param;
+    return text;
   }
 }

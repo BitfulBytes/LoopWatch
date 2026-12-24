@@ -95,6 +95,11 @@ export function eventOf<T extends EventType>(step: StepRow, type: T): EventOf<T>
   return step.events.find((event): event is EventOf<T> => event.type === type);
 }
 
+/** Every event the row stands for, in time order. */
+export function eventsOf(row: Row): SessionEvent[] {
+  return row.kind === "step" ? row.events : [row.event];
+}
+
 /** What each subagent was asked to do, by the call that launched it. */
 function subagentTasks(timeline: readonly TimelineEntry[]): Map<string, string> {
   const tasks = new Map<string, string>();
