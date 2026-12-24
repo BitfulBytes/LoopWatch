@@ -13,6 +13,7 @@
   ],
   "scripts": {
     "dev": "bun run --parallel --filter '*' dev",
+    "dev:fixtures": "LOOPWATCH_FIXTURES=1 bun run dev",
     "repos": "bun apps/server/src/repositories-cli.ts",
     "check": "bun run lint && bun run typecheck && bun run test",
     "lint": "biome check .",

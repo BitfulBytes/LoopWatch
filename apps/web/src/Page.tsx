@@ -1,0 +1,97 @@
+import { type ReactNode, useContext } from "react";
+import { Link } from "wouter";
+import { Badge } from "@/components/ui/badge.tsx";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb.tsx";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx";
+import { MockDataContext } from "./mock-data.ts";
+import { repositoryName } from "./repository-name.ts";
+import { SESSION_LIST_ROUTE } from "./routes.ts";
+
+interface PageProps {
+  title: string;
+  /** Path of the repository the page is about, shown before the title. */
+  repository?: string;
+  children: ReactNode;
+}
+
+/** The frame every page shares: the header with where you are, and a scrolling area below it. */
+export function Page({ title, repository, children }: PageProps) {
+  const mockData = useContext(MockDataContext);
+
+  return (
+    <div className="flex h-screen flex-col">
+      <title>{`${title} · LoopWatch`}</title>
+      <header className="flex h-11 flex-none items-center justify-between gap-3 border-b px-5">
+        <Breadcrumb className="min-w-0">
+          <BreadcrumbList className="flex-nowrap">
+            <BreadcrumbItem>
+              <Link
+                href={SESSION_LIST_ROUTE}
+                className="flex items-center gap-2 py-3 font-semibold text-foreground hover:text-primary"
+              >
+                <Logo />
+                LoopWatch
+              </Link>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator />
+            {repository !== undefined && (
+              <>
+                <BreadcrumbItem className="flex-none">
+                  <BreadcrumbLink render={<Link href={SESSION_LIST_ROUTE} />} title={repository}>
+                    {repositoryName(repository)}
+                  </BreadcrumbLink>
+                </BreadcrumbItem>
+                <BreadcrumbSeparator />
+              </>
+            )}
+            <BreadcrumbItem className="min-w-0">
+              <h1 aria-current="page" className="truncate font-medium text-foreground">
+                {title}
+              </h1>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
+        {mockData && <Badge variant="secondary">Mock data</Badge>}
+      </header>
+      <main className="min-h-0 flex-1 overflow-auto">{children}</main>
+    </div>
+  );
+}
+
+interface PageMessageProps {
+  title: string;
+  /** What the user can do about it. */
+  children?: ReactNode;
+}
+
+/** For a page that has nothing else to show, such as while loading. */
+export function PageMessage({ title, children }: PageMessageProps) {
+  return (
+    <Empty role="status" className="h-full">
+      <EmptyHeader>
+        <EmptyTitle>{title}</EmptyTitle>
+        {children && <EmptyDescription>{children}</EmptyDescription>}
+      </EmptyHeader>
+    </Empty>
+  );
+}
+
+function Logo() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 22 22" fill="none">
+      <path
+        d="M12.4 3.1A8 8 0 1 0 19 11"
+        className="stroke-primary"
+        strokeWidth="3.4"
+        strokeLinecap="round"
+      />
+      <circle cx="17.3" cy="6.1" r="2.6" className="fill-logo-dot" />
+    </svg>
+  );
+}

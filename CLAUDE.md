@@ -9,6 +9,9 @@ See `README.md` for commands and layout.
   Plain `bun test` at the root skips the per-workspace config, so web tests fail there.
 - Only `apps/web` tests get a DOM (`apps/web/bunfig.toml`). Call Testing Library's `cleanup` in
   `afterEach`.
+- Build UI from shadcn components. Add them from `apps/web` with `bunx --bun shadcn@latest add <name>`.
+  They land in `src/components/ui`, which Biome skips so they stay easy to update. Colours and text
+  sizes come from the theme in `src/index.css`.
 - Import local files with their `.ts` / `.tsx` extension.
 - Workspaces share code through package names (`@loopwatch/shared`), not relative paths.
 - The server must only listen on loopback.
