@@ -142,6 +142,8 @@ again from the beginning, and the store compares each line with the one it has a
 
 - **`approval.required` events:** a pending approval is often not written until it is answered.
 - **Exit code of a successful command:** only failures state one.
+- **End of a background command:** its call completes as soon as it is in the background, so it only has
+  `command.started`.
 - **Deleted files:** changes made by shell commands are not visible.
 
 ## What approvals record

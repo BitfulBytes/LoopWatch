@@ -5,6 +5,7 @@ import {
   eventId,
 } from "@loopwatch/shared";
 import { createAssistantMessageMapper } from "./assistant-message.ts";
+import { createCommandMapper } from "./command.ts";
 import type { CreateEventMapper, EventDraft } from "./event-mapper.ts";
 import { createFileChangeMapper } from "./file-change.ts";
 import { createForkTracker } from "./fork.ts";
@@ -31,6 +32,7 @@ const MAPPERS: CreateEventMapper[] = [
   createPromptMapper,
   createAssistantMessageMapper,
   createToolCallMapper,
+  createCommandMapper,
   createFileChangeMapper,
   createUnmappedMapper,
 ];
