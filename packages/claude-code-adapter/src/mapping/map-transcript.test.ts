@@ -9,6 +9,7 @@ import {
   prompt,
   reply,
   SESSION,
+  sessionDetails,
   storedLines,
   userMessage,
 } from "./sample-lines.ts";
@@ -423,6 +424,11 @@ describe("other lines", () => {
   it("give no event for the data flow records of a browser session", () => {
     const records = [...conversation, { type: "data-flow-records", sessionId: SESSION }];
     expect(map(records)).toEqual(map(conversation));
+  });
+
+  it("give no event for session details repeated around every request", () => {
+    const records = conversation.flatMap((record) => [...sessionDetails, record]);
+    expect(outline(map(records))).toEqual(outline(map(conversation)));
   });
 
   it("become unmapped when the type is not known", () => {
