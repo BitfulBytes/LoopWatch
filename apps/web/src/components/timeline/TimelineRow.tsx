@@ -1,0 +1,103 @@
+import { cn } from "cn";
+import type { LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import { formatDuration } from "@/lib/format-duration.ts";
+import { formatDateTime, formatTime } from "@/lib/format-time.ts";
+import type { Row } from "./rows.ts";
+
+interface TimelineRowProps {
+  row: Row;
+  icon: LucideIcon;
+  type: string;
+  tone?: "prompt" | "failed";
+  /** What happened. It gets the full width when there is no flag and there are no details. */
+  children: ReactNode;
+  /** A short status, such as `Exit 1`. */
+  flag?: string | null;
+  details?: ReactNode;
+  /** The bar is drawn relative to the longest step in the timeline. */
+  timing?: { waitedMs: number; ranMs: number; longestMs: number } | null;
+}
+
+/** The frame that every renderer fills in: time, type, what happened, status and duration. */
+export function TimelineRow({
+  row,
+  icon: Icon,
+  type,
+  tone,
+  children,
+  flag,
+  details,
+  timing,
+}: TimelineRowProps) {
+  const failed = tone === "failed";
+  const hasStatus = Boolean(flag) || Boolean(details);
+
+  return (
+    <li
+      id={row.id}
+      className={cn(
+        "grid scroll-mt-2 grid-cols-[54px_92px_minmax(200px,5fr)_minmax(280px,9fr)_120px_56px] gap-x-4 px-5 *:py-1.5 target:outline-2 target:outline-ring target:-outline-offset-2 hover:bg-accent",
+        tone === "prompt" && "bg-muted font-semibold",
+        failed && "bg-failed-muted",
+      )}
+    >
+      <span className="font-normal text-muted-foreground text-xs/4.5 tabular-nums">
+        {row.at !== null && (
+          <time dateTime={new Date(row.at).toISOString()} title={formatDateTime(row.at)}>
+            {formatTime(row.at)}
+          </time>
+        )}
+      </span>
+      <span className="flex items-start gap-2 font-normal text-muted-foreground">
+        <Icon
+          aria-hidden="true"
+          className={cn("mt-px size-3.75 flex-none", failed && "text-destructive")}
+        />
+        {type}
+      </span>
+      <div className={cn("wrap-anywhere min-w-0 whitespace-pre-wrap", !hasStatus && "col-span-2")}>
+        {row.subagent && (
+          <div className="font-normal text-muted-foreground">
+            {row.subagent.task === null ? "Subagent" : `Subagent: ${row.subagent.task}`}
+          </div>
+        )}
+        {children}
+      </div>
+      {hasStatus && (
+        <div className="flex min-w-0 gap-3.5">
+          {flag && (
+            <span className={cn("flex-none font-semibold", failed && "text-failed-text")}>
+              {flag}
+            </span>
+          )}
+          <div className="wrap-anywhere min-w-0 whitespace-pre-line text-muted-foreground">
+            {details}
+          </div>
+        </div>
+      )}
+      <Timing timing={timing ?? null} failed={failed} />
+    </li>
+  );
+}
+
+function Timing({ timing, failed }: { timing: TimelineRowProps["timing"]; failed: boolean }) {
+  if (!timing) return null;
+  const { waitedMs, ranMs, longestMs } = timing;
+  const width = (ms: number) => `${longestMs === 0 ? 0 : (ms / longestMs) * 100}%`;
+
+  return (
+    <>
+      <span aria-hidden="true" className="flex justify-end">
+        <span className="mt-1.25 h-2 bg-waited" style={{ width: width(waitedMs) }} />
+        <span
+          className={cn("mt-1.25 h-2 min-w-0.75", failed ? "bg-failed" : "bg-step")}
+          style={{ width: width(ranMs) }}
+        />
+      </span>
+      <span className="whitespace-nowrap text-right tabular-nums">
+        {formatDuration(waitedMs + ranMs)}
+      </span>
+    </>
+  );
+}

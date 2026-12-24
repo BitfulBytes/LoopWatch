@@ -1,5 +1,5 @@
-import { type Call, runningCalls } from "./session-calls.ts";
-import type { TimelineEntry } from "./session-timeline.ts";
+import { type Call, runningCalls } from "@loopwatch/shared/calls";
+import type { TimelineEntry } from "@loopwatch/shared/timeline";
 
 export interface SessionOutcome {
   /** `unknown` unless there is a reliable signal. */

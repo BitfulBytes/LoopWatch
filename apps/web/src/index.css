@@ -72,6 +72,8 @@
   --color-failed: #f04a0a;
   --color-waited: #ffc233;
   --color-track: #dde0e8;
+  --color-failed-text: #b93500;
+  --color-failed-muted: #fff7f3;
 }
 
 @layer base {

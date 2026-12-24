@@ -1,5 +1,5 @@
-import type { AgentEventOf } from "@loopwatch/shared";
-import type { TimelineEntry } from "./session-timeline.ts";
+import type { AgentEventOf } from "./event.ts";
+import type { TimelineEntry } from "./timeline.ts";
 
 /** Everything known about one tool call, from all events that share its call ID. */
 export interface Call {

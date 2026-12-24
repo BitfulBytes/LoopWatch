@@ -79,10 +79,10 @@ function open(path: string) {
 }
 
 const heading = (name: string) => screen.findByRole("heading", { level: 1, name });
-const eventTypes = async () => {
-  const items = await within(screen.getByRole("main")).findAllByRole("listitem");
-  return items.map((item) => item.textContent);
-};
+const rows = () => within(screen.getByRole("main")).findAllByRole("listitem");
+/** The timeline's row IDs, which are the IDs of the events they start with. */
+const rowIds = async () => (await rows()).map((item) => item.id);
+const idsOf = (events: StoredEvent[]) => events.map(({ event }) => event.id);
 
 beforeEach(() => {
   FakeEventSource.opened = [];
@@ -143,7 +143,7 @@ describe("session view", () => {
     });
     open("/sessions/clean-run");
 
-    expect(await eventTypes()).toEqual(stored.slice(0, 4).map(({ event }) => event.type));
+    expect(await rowIds()).toEqual(idsOf(stored.slice(0, 4)));
     expect(requested.filter((path) => path.includes("events"))).toHaveLength(2);
     expect(openedStream().url).toBe("/api/sessions/clean-run/stream?after=4");
   });
@@ -154,20 +154,25 @@ describe("session view", () => {
       "/api/sessions/clean-run/events?after=0": { events: [first, second], hasMore: false },
     });
     open("/sessions/clean-run");
-    await eventTypes();
+    await rowIds();
 
     const send = (message: StoredEvent) =>
       act(() => openedStream().onmessage?.({ data: JSON.stringify(message) }));
     send(third);
-    send({ ...first, position: 4 });
+    send({
+      ...second,
+      position: 4,
+      event: { ...second.event, payload: { text: "Changed" } },
+    } as StoredEvent);
 
-    expect(await eventTypes()).toEqual([second.event.type, third.event.type, first.event.type]);
+    expect(await rowIds()).toEqual(idsOf([first, second, third]));
+    expect((await rows())[1]?.textContent).toContain("Changed");
   });
 
   it("says when live updates stop, but not while the browser reconnects", async () => {
     serve({ "/api/sessions/clean-run/events?after=0": { events: stored, hasMore: false } });
     open("/sessions/clean-run");
-    await eventTypes();
+    await rowIds();
     const stream = openedStream();
 
     stream.readyState = 0;
