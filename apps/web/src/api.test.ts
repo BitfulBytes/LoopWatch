@@ -39,7 +39,10 @@ it("infers every response from the server's routes", () => {
   expectTypeOf<Page["hasMore"]>().toEqualTypeOf<boolean>();
   expectTypeOf<Page["events"][number]["position"]>().toEqualTypeOf<number>();
   type Prompt = Extract<Page["events"][number]["event"], { type: "prompt.submitted" }>;
-  expectTypeOf<Prompt["payload"]>().toEqualTypeOf<{ text: string }>();
+  expectTypeOf<Prompt["payload"]>().toEqualTypeOf<{
+    text: string;
+    attachments?: ("image" | "document")[] | undefined;
+  }>();
 });
 
 it("infers every stream message", () => {
