@@ -3,7 +3,15 @@ import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
 import { toTimeline } from "@loopwatch/shared/timeline";
 import { createTranscriptMapper } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
-import { FILE, prompt, reply, storedLines, toolCall, toolResult } from "./sample-lines.ts";
+import {
+  FILE,
+  prompt,
+  reply,
+  storedLines,
+  toolCall,
+  toolResult,
+  userMessage,
+} from "./sample-lines.ts";
 
 /** Maps a transcript as it is stored: an event that comes again replaces the first one. */
 function map(records: JsonObject[]): AgentEvent[] {
@@ -64,6 +72,21 @@ describe("a result written before its request", () => {
     const usual = map([first, bash, other, otherResult, result("a"), last]);
     const early = map([first, result("a"), otherResult, other, last, bash]);
     expect(withoutPlace(early)).toEqual(withoutPlace(usual));
+  });
+
+  it("does not repeat other results on the same line", () => {
+    const other = at(toolCall("c2", "p1", "call-2", "Read", {}), 1);
+    const block = (id: string) => ({ type: "tool_result", tool_use_id: id, content: id });
+    const both = at(userMessage("t1", "c1", ["call-1", "call-2", "call-3"].map(block)), 3);
+    const third = at(toolCall("c3", "p1", "call-3", "Read", {}), 1);
+    const mapLine = createTranscriptMapper(FILE, {
+      repositoryPath: "/work",
+      launchedByCallId: null,
+    });
+    const ended = storedLines([first, other, both, bash, third]).map((line) =>
+      mapLine(line).flatMap(({ type, callId }) => (type === "tool.call.completed" ? callId : [])),
+    );
+    expect(ended).toEqual([[], [], ["call-1", "call-2", "call-3"], ["call-1"], ["call-3"]]);
   });
 
   it("is reported at once, and points to its own line", () => {

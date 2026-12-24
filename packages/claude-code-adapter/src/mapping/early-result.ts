@@ -2,6 +2,7 @@ import type { TranscriptRecord } from "./record.ts";
 import { toolResults, toolUses } from "./tool-call.ts";
 
 interface EarlyResult<Line> {
+  callId: string;
   line: Line;
   record: TranscriptRecord;
 }
@@ -16,7 +17,7 @@ export function createEarlyResultTracker<Line>() {
 
   return (line: Line, record: TranscriptRecord): EarlyResult<Line>[] => {
     for (const { callId } of toolResults(record)) {
-      if (!requested.has(callId)) waiting.set(callId, { line, record });
+      if (!requested.has(callId)) waiting.set(callId, { callId, line, record });
     }
     if (record.type !== "assistant") return [];
     return toolUses(record).flatMap(({ callId }) => {

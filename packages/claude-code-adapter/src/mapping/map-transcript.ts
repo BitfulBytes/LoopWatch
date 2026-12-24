@@ -87,10 +87,12 @@ export function createTranscriptMapper(
     };
     const events = toEvents(line, record, draft(allMappers, record));
     for (const early of trackEarlyResults(line, record)) {
-      const drafts = draft(callMappers, early.record);
-      // They come after the request, whose line also has far more bytes than there are events.
-      const sequence = line.offset + events.length;
-      events.push(...toEvents(early.line, early.record, drafts, sequence));
+      const mapped = toEvents(early.line, early.record, draft(callMappers, early.record));
+      // The line can also hold results of other calls, which this request says nothing about.
+      for (const event of mapped.filter(({ callId }) => callId === early.callId)) {
+        // After the request, whose line also has far more bytes than there are events.
+        events.push({ ...event, sequence: line.offset + events.length });
+      }
     }
     return events;
   };
@@ -109,7 +111,6 @@ export function createTranscriptMapper(
     line: StoredLine,
     record: TranscriptRecord | null,
     drafts: EventDraft[],
-    firstSequence = line.offset,
   ): AgentEvent[] {
     const key = record?.uuid ? { uuid: record.uuid } : { offset: line.offset, subagentId };
     const branch = asString(record?.data.gitBranch);
@@ -133,7 +134,7 @@ export function createTranscriptMapper(
             ? null
             : { id: subagentId, launchedByCallId: context.launchedByCallId },
         // A line has far more bytes than events, so this never reaches the next line's offset.
-        sequence: firstSequence + position,
+        sequence: line.offset + position,
         occurredAt: timestamp(record?.data.timestamp),
         receivedAt: line.receivedAt,
         inferred: false,
