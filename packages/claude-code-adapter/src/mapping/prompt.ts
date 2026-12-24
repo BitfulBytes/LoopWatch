@@ -1,5 +1,6 @@
 import type { CreateEventMapper } from "./event-mapper.ts";
 import { isInterruptionMarker } from "./interruption-marker.ts";
+import { type ProjectMessage, relayedMessages, wakeMessages } from "./project-message.ts";
 import { asObject, messageContent, type TranscriptRecord, textBlocks } from "./record.ts";
 
 /**
@@ -75,10 +76,38 @@ function promptAttachments(record: TranscriptRecord): ("image" | "document")[] {
   });
 }
 
-export const createPromptMapper: CreateEventMapper = () => (record) => {
-  const text = promptText(record);
-  if (text === null) return [];
-  const attachments = promptAttachments(record);
-  const payload = attachments.length === 0 ? { text } : { text, attachments };
-  return [{ type: "prompt.submitted", actor: "user", payload }];
+/**
+ * What was said to the agent. A session that works for a project thread also gets messages through the
+ * project conversation. Those repeat earlier ones, so each is only used the first time.
+ */
+export const createPromptMapper: CreateEventMapper = () => {
+  const seen = new Set<string>();
+  const isNew = ({ id }: ProjectMessage) => {
+    if (id === null) return true;
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  };
+
+  return (record) => {
+    const relayed = relayedMessages(record).filter(isNew);
+    if (relayed.length > 0) {
+      return relayed.map(({ author, text }) => ({
+        type: "message.relayed",
+        actor: author === "user" ? "user" : "assistant",
+        payload: { text },
+      }));
+    }
+
+    const text = promptText(record);
+    if (text === null) return [];
+    const fromThread = wakeMessages(text);
+    const texts = fromThread.length === 0 ? [text] : fromThread.filter(isNew).map((m) => m.text);
+    const attachments = promptAttachments(record);
+    return texts.map((text) => ({
+      type: "prompt.submitted",
+      actor: "user",
+      payload: attachments.length === 0 ? { text } : { text, attachments },
+    }));
+  };
 };

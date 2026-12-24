@@ -4,6 +4,7 @@ import { CommandRow } from "./renderers/command.tsx";
 import { FileRow } from "./renderers/file.tsx";
 import { MessageRow } from "./renderers/message.tsx";
 import { PromptRow } from "./renderers/prompt.tsx";
+import { RelayedRow } from "./renderers/relayed.tsx";
 import { SessionRow } from "./renderers/session.tsx";
 import { TestRow } from "./renderers/test.tsx";
 import { ToolRow } from "./renderers/tool.tsx";
@@ -44,6 +45,8 @@ function renderEvent(row: EventRow) {
       return <SessionRow row={{ ...row, event }} />;
     case "prompt.submitted":
       return <PromptRow row={{ ...row, event }} />;
+    case "message.relayed":
+      return <RelayedRow row={{ ...row, event }} />;
     case "assistant.message":
       return <MessageRow row={{ ...row, event }} />;
     case "collector.warning":

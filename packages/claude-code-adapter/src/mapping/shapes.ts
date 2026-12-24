@@ -1,3 +1,4 @@
+import { isRelay, isWake, relayedMessages, wakeMessages } from "./project-message.ts";
 import {
   asObject,
   asString,
@@ -144,6 +145,8 @@ const KNOWN = {
     // A background task that ended, and a subagent's report, which is in its own transcript too.
     "task-notification",
     "peer",
+    // Passed on from a project conversation. Only when its messages were found. See `shapesOf`.
+    "projects-relay",
     // A reminder from Claude Code.
     "unclassified",
   ],
@@ -222,6 +225,9 @@ export function shapesOf(record: TranscriptRecord): Shape[] {
     addOrigin(data);
     for (const block of blocks(content)) add("message block", block.type);
     for (const text of textBlocks(content)) {
+      if (isWake(text) && wakeMessages(text).length === 0) {
+        add("message origin", "wake without a message");
+      }
       const tag = /^\s*<([a-z]+(?:[-_][a-z]+)+)>/.exec(text)?.[1];
       if (tag) add("message tag", tag);
     }
@@ -242,9 +248,10 @@ export function shapesOf(record: TranscriptRecord): Shape[] {
 
   function addOrigin(from: JsonObject) {
     const origin = asObject(from.origin);
-    // Sent from a project conversation. It can hold what the user asked for, so it is not known yet.
-    const isRelay = origin?.subkind === "projects-relay";
-    if (origin) add("message origin", isRelay ? "projects-relay" : origin.kind);
+    if (!origin) return;
+    if (!isRelay(record)) add("message origin", origin.kind);
+    else if (relayedMessages(record).length > 0) add("message origin", "projects-relay");
+    else add("message origin", "projects-relay without a message");
   }
 }
 
