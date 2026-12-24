@@ -182,8 +182,8 @@ describe("rows", () => {
       event(2, "model.changed", { ...changed, reason: "consent", message: "Needs credits" }),
     ]);
     expect(texts()).toEqual([
-      "Model | Switched to model-b | Model refusedmodel-a refused the request (example)",
-      "Model | One reply came from model-b | Model refusedmodel-a refused the request",
+      "Model | Switched to model-b | model-a refused the request (example)",
+      "Model | One reply came from model-b | model-a refused the request",
       "Model | Switched to model-b | Needs credits",
     ]);
   });

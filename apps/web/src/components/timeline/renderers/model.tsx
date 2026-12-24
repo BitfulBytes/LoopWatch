@@ -11,7 +11,6 @@ export function ModelRow({ row }: { row: EventRow<EventOf<"model.changed">> }) {
       row={row}
       icon={Shuffle}
       type="Model"
-      flag={isRefusal ? "Model refused" : null}
       details={
         // The message about a refusal is long and always the same. The inspector shows it.
         isRefusal

@@ -46,13 +46,13 @@ session.edit(
 );
 session.wait(6);
 session.notice("warning", "Unknown command: /comapct. Did you mean /compact?");
-session.wait(9);
+session.wait(50);
 session.compact({
   removed: "conversation",
   trigger: "manual",
   tokensBefore: 158_300,
   tokensAfter: 9100,
-  durationMs: 64_000,
+  durationMs: 44_000,
 });
 session.wait(2);
 session.prompt("Now check the import with a subagent.");
