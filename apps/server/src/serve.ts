@@ -4,5 +4,11 @@ import { createApp } from "./app.ts";
 export const LOOPBACK_HOST = "127.0.0.1";
 
 export function serve(port: number) {
-  return Bun.serve({ hostname: LOOPBACK_HOST, port, fetch: createApp().fetch });
+  return Bun.serve({
+    hostname: LOOPBACK_HOST,
+    port,
+    fetch: createApp().fetch,
+    // Bun's default closes a live stream that has been quiet for 10 seconds.
+    idleTimeout: 0,
+  });
 }
