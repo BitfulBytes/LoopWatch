@@ -1,3 +1,4 @@
+import { hasCode } from "./find-transcripts.ts";
 import { asObject, asString, identifyTranscript } from "./mapping/record.ts";
 
 /**
@@ -10,12 +11,11 @@ import { asObject, asString, identifyTranscript } from "./mapping/record.ts";
  */
 export async function readLaunchingCall(file: string): Promise<string | null> {
   if (identifyTranscript(file).subagentId === null) return null;
-  const meta = Bun.file(file.replace(/\.jsonl$/, ".meta.json"));
-  if (!(await meta.exists())) return null;
-  const text = await meta.text();
   try {
+    const text = await Bun.file(file.replace(/\.jsonl$/, ".meta.json")).text();
     return asString(asObject(JSON.parse(text))?.toolUseId);
-  } catch {
-    return null;
+  } catch (error) {
+    if (error instanceof SyntaxError || hasCode(error, "ENOENT")) return null;
+    throw error;
   }
 }
