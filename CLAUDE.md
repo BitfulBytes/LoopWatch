@@ -13,8 +13,7 @@ See `README.md` for commands and layout.
   They land in `src/components/ui`, which Biome skips so they stay easy to update. Colours and text
   sizes come from the theme in `src/index.css`.
 - Import local files with their `.ts` / `.tsx` extension.
-- Put generic helpers in their own folder, such as `src/utils`, not beside the component or feature that
-  first needed them.
+- In `apps/web`, generic helpers go in `src/lib`, not beside the component that first needed them.
 - Workspaces share code through package names (`@loopwatch/shared`), not relative paths.
 - The server must only listen on loopback.
 - This repo is public. Never commit captured session content, secrets or personal paths.
