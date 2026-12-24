@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import { testClient } from "hono/testing";
 import { createApp } from "./app.ts";
-import { MemoryEventStore } from "./memory-event-store.ts";
+import { MemorySessionStore } from "./memory-session-store.ts";
 import { samplePrompt } from "./sample-event.ts";
 
-function setup(...events: Parameters<MemoryEventStore["append"]>[0]) {
-  const store = new MemoryEventStore();
+function setup(...events: Parameters<MemorySessionStore["append"]>[0]) {
+  const store = new MemorySessionStore();
   store.append(events);
   const app = createApp(store);
   return { store, app, api: testClient(app).api };
@@ -134,11 +134,11 @@ describe("streaming a session", () => {
 
     expect(await stream.next()).toEqual({
       id: "2",
-      data: { type: "event", position: 2, event: samplePrompt("a", 2) },
+      data: { position: 2, event: samplePrompt("a", 2) },
     });
     const next = stream.next();
     store.append([samplePrompt("b", 1), samplePrompt("a", 3)]);
-    expect(await next).toMatchObject({ id: "4", data: { type: "event", position: 4 } });
+    expect(await next).toMatchObject({ id: "4", data: { position: 4 } });
     await stream.close();
   });
 
@@ -148,17 +148,6 @@ describe("streaming a session", () => {
 
     expect(await stream.next()).toMatchObject({ id: "3" });
     await stream.close();
-  });
-
-  it("says when the session was rebuilt, then closes", async () => {
-    const { app, store } = setup(samplePrompt("a", 1));
-    const stream = await open(app, "?after=1");
-    const next = stream.next();
-    store.rebuildSession("a", [samplePrompt("a", 1)]);
-
-    expect(await next).toEqual({ id: undefined, data: { type: "rebuilt" } });
-    expect(await stream.next()).toBeNull();
-    expect(store.readEvents("a", 0, 10)).toMatchObject([{ position: 2 }]);
   });
 
   it("rejects an unknown session", async () => {

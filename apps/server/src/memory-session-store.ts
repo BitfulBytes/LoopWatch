@@ -1,19 +1,18 @@
 import type { AgentEvent } from "@loopwatch/shared";
-import type { EventStore, SessionChange, StoredEvent } from "./event-store.ts";
+import type { StoredEvent } from "./event-store.ts";
+import type { SessionStore } from "./session-store.ts";
 import {
   type RepositorySessions,
   type SessionSummary,
   summarizeSession,
 } from "./session-summary.ts";
 
-type Listener = (change: SessionChange) => void;
-
 /** Holds everything in memory until the SQLite store replaces it. Nothing survives a restart. */
-export class MemoryEventStore implements EventStore {
+export class MemorySessionStore implements SessionStore {
   #lastPosition = 0;
   readonly #eventIds = new Set<string>();
   readonly #sessions = new Map<string, StoredEvent[]>();
-  readonly #listeners = new Map<string, Set<Listener>>();
+  readonly #listeners = new Map<string, Set<() => void>>();
 
   append(events: AgentEvent[]) {
     const changed = new Set<string>();
@@ -24,16 +23,8 @@ export class MemoryEventStore implements EventStore {
       changed.add(event.sessionId);
       stored += 1;
     }
-    for (const sessionId of changed) this.#notify(sessionId, "appended");
+    for (const sessionId of changed) this.#notify(sessionId);
     return { stored, duplicates: events.length - stored };
-  }
-
-  /** Replaces a session's events, as after a mapper fix. They all get new positions. */
-  rebuildSession(sessionId: string, events: AgentEvent[]) {
-    for (const { event } of this.#sessions.get(sessionId) ?? []) this.#eventIds.delete(event.id);
-    this.#sessions.delete(sessionId);
-    for (const event of events) this.#insert(event);
-    this.#notify(sessionId, "rebuilt");
   }
 
   listSessions(): RepositorySessions[] {
@@ -61,7 +52,7 @@ export class MemoryEventStore implements EventStore {
     return start === -1 ? [] : events.slice(start, start + limit);
   }
 
-  subscribe(sessionId: string, onChange: Listener) {
+  subscribe(sessionId: string, onChange: () => void) {
     const listeners = this.#listeners.get(sessionId) ?? new Set();
     this.#listeners.set(sessionId, listeners);
     listeners.add(onChange);
@@ -79,8 +70,8 @@ export class MemoryEventStore implements EventStore {
     this.#sessions.set(event.sessionId, events);
   }
 
-  #notify(sessionId: string, change: SessionChange) {
-    for (const listener of this.#listeners.get(sessionId) ?? []) listener(change);
+  #notify(sessionId: string) {
+    for (const listener of this.#listeners.get(sessionId) ?? []) listener();
   }
 }
 

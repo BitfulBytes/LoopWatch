@@ -40,11 +40,8 @@ it("infers every response from the server's routes", () => {
 
 it("infers every stream message", () => {
   type Message = InferResponseType<typeof session.stream.$get, 200>;
-  expectTypeOf<Message["type"]>().toEqualTypeOf<"event" | "rebuilt">();
-
-  type EventMessage = Extract<Message, { type: "event" }>;
-  expectTypeOf<EventMessage["position"]>().toEqualTypeOf<number>();
-  type Failure = Extract<EventMessage["event"], { type: "command.failed" }>;
+  expectTypeOf<Message["position"]>().toEqualTypeOf<number>();
+  type Failure = Extract<Message["event"], { type: "command.failed" }>;
   expectTypeOf<Failure["payload"]["exitCode"]>().toEqualTypeOf<number | null>();
 });
 

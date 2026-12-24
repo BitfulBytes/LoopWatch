@@ -106,8 +106,22 @@ After a mapper fix, events are deleted and created again from the other three ta
 
 - Claude Code keeps long output, and the call that launched a subagent, in separate files that may later
   be deleted. Both are copied when first read, to `full_outputs` and `transcripts.launched_by_call_id`.
-- Rebuilt events get a new `position`. The server tells open pages that the session was rebuilt, and
-  they reload it.
+- Rebuilt events get a new `position`, so an open page receives them again. It keeps one event per `id`,
+  and the latest replaces the older one.
+- An event that the fix no longer creates, or creates under another `id`, stays on an open page until it
+  is refreshed.
+
+### 8. A replaced transcript keeps both versions
+
+Claude Code only ever added to its files in our tests. If a file is replaced anyway, the reader starts
+again from the beginning, and the store compares each line with the one it has at that offset.
+
+- From the first difference on, the old lines move to a transcript named `replaced-<n>:<file>`, together
+  with their full outputs and events. The new lines are stored under the normal name.
+- Old events stay in the timeline, because they did happen. Records that are in both versions give one
+  event.
+- An `id` can hold a byte offset, so an old and a new line can lead to the same one. The event from the
+  newer line then takes the place of the old one, with a new `position`.
 
 ## Left out because nothing can fill it
 
