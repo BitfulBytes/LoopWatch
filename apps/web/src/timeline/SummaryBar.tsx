@@ -1,4 +1,4 @@
-import { formatDuration } from "../format-duration.ts";
+import { formatDuration } from "../lib/format-duration.ts";
 import { RunOverview } from "./RunOverview.tsx";
 import type { SessionEvent } from "./rows.ts";
 import type { TimelineSummary } from "./summary.ts";
