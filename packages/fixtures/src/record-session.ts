@@ -253,6 +253,7 @@ export function recordSession(options: SessionOptions) {
 
     return {
       line,
+      nextSequence: () => sequence++,
       agent,
       closeResponse() {
         response = null;
@@ -286,6 +287,34 @@ export function recordSession(options: SessionOptions) {
         ...standalone,
         payload: { text },
       });
+    },
+
+    /** Repeats the parent's main transcript under this session's ID. The fork starts at the prompt. */
+    forkFrom(parent: readonly AgentEvent[], text: string) {
+      const parentId = parent[0]?.sessionId ?? null;
+      const own = (id: string) => id.replace(`${parentId}:`, `${sessionId}:`);
+      for (const event of parent) {
+        // A fork gives one `session.forked` in place of the start.
+        if (event.subagent !== null || event.type === "session.started") continue;
+        events.push({
+          ...event,
+          id: own(event.id),
+          parentEventId: event.parentEventId && own(event.parentEventId),
+          sessionId,
+          sequence: main.nextSequence(),
+          receivedAt: new Date(now + READ_DELAY_MS).toISOString(),
+          copiedByFork: true,
+        } as AgentEvent);
+      }
+      const event = main.line();
+      events.push(
+        {
+          ...event("session.forked", "system"),
+          ...standalone,
+          payload: { parentSessionId: parentId },
+        },
+        { ...event("prompt.submitted", "user"), ...standalone, payload: { text } },
+      );
     },
 
     /** The user stops the agent, and Claude Code leaves its marker. */

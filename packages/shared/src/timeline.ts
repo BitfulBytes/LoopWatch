@@ -30,3 +30,12 @@ export function toTimeline(events: readonly AgentEvent[]): TimelineEntry[] {
         a.event.sequence - b.event.sequence,
     );
 }
+
+/**
+ * Leaves out what a fork repeats from its parent, so that it starts where the fork does. A fork that
+ * has nothing of its own yet keeps what it repeats, or it would look empty.
+ */
+export function ownWork<T extends { copiedByFork: boolean }>(items: readonly T[]): T[] {
+  const own = items.filter((item) => !item.copiedByFork);
+  return own.length > 0 ? own : [...items];
+}

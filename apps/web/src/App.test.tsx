@@ -238,6 +238,35 @@ describe("session view", () => {
     expect(openedStream().url).toBe(`${path}/stream?after=${stored.length}`);
   });
 
+  describe("of a fork", () => {
+    const events = fixtures["forked-session"].map((event, index) => ({
+      position: index + 1,
+      event,
+    }));
+    const page = { "/api/sessions/forked-session/events?after=0": { events, hasMore: false } };
+
+    it("is named by its own first prompt, and links to its parent by name", async () => {
+      const parent = summary({ id: "clean-run", firstPrompt: "Filter by language" });
+      serve({
+        ...page,
+        "/api/sessions": { repositories: [{ path: "/work/bookshop-api", sessions: [parent] }] },
+        "/api/sessions/clean-run/events?after=0": { events: stored, hasMore: false },
+      });
+      open("/sessions/forked-session");
+      await heading("Now let customers filter by price as well.");
+      fireEvent.click(await screen.findByRole("link", { name: "Filter by language" }));
+      await heading("Let customers filter the book list by language.");
+    });
+
+    it("says when its parent is not stored", async () => {
+      serve({ ...page, "/api/sessions": { repositories: [] } });
+      open("/sessions/forked-session");
+      expect(
+        await screen.findByText("Forked from session clean-ru, which LoopWatch has not stored"),
+      ).toBeDefined();
+    });
+  });
+
   it("says when the session is unknown", async () => {
     serve({});
     open("/sessions/nope");

@@ -1,3 +1,4 @@
+import { ownWork } from "@loopwatch/shared/timeline";
 import { useMemo, useState } from "react";
 import { PageMessage } from "@/components/Page.tsx";
 import type { StoredEvent } from "@/session-stream.ts";
@@ -12,16 +13,21 @@ import { buildRows } from "./rows.ts";
 import { SummaryBar } from "./SummaryBar.tsx";
 import { summarize } from "./summary.ts";
 
-/** Everything that happened in a session, in time order, below a summary of it. */
+/**
+ * Everything that happened in a session, in time order, below a summary of it. A fork starts where it
+ * left its parent.
+ */
 export function Timeline({ events }: { events: StoredEvent[] }) {
-  const { rows, summary, gaps, longestMs } = useMemo(() => {
-    const rows = buildRows(events);
+  const { allRows, rows, summary, gaps, longestMs } = useMemo(() => {
+    const allRows = buildRows(events);
+    // Not from the events, so that a call the parent started is left out with its result.
+    const rows = ownWork(allRows);
     const durations = rows.map((row) =>
       row.kind === "step" ? (row.call.durationMs ?? 0) + (row.call.approvalWaitMs ?? 0) : 0,
     );
     // Not `Math.max(...durations)`, which fails on very long lists.
     const longestMs = durations.reduce((longest, ms) => Math.max(longest, ms), 0);
-    return { rows, summary: summarize(rows), gaps: findGaps(rows), longestMs };
+    return { allRows, rows, summary: summarize(rows), gaps: findGaps(rows), longestMs };
   }, [events]);
   const lastRow = rows.at(-1);
   // By time, because an older event can arrive last.
@@ -56,8 +62,8 @@ export function Timeline({ events }: { events: StoredEvent[] }) {
             </ol>
           )}
         </div>
-        {/* All rows, so that a link works and the panel stays open whatever the filter hides. */}
-        <EventInspector rows={rows} />
+        {/* All rows, so that a link works and the panel stays open whatever the timeline hides. */}
+        <EventInspector rows={allRows} />
       </div>
     </>
   );

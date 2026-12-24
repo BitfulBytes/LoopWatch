@@ -1,11 +1,18 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { fixtures } from "@loopwatch/fixtures";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ROW_TYPES } from "./row-type.ts";
 import type { EventOf, EventType, SessionEvent } from "./rows.ts";
 import { Timeline } from "./Timeline.tsx";
 
-afterEach(cleanup);
+// A fork's row asks for the name of its parent.
+beforeEach(() => {
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function show(events: readonly SessionEvent[]) {
   render(<Timeline events={events.map((event, index) => ({ position: index + 1, event }))} />);
@@ -64,12 +71,16 @@ const failed = (failure: Partial<Failure>) =>
   );
 
 describe("fixtures", () => {
-  it.each(Object.entries(fixtures))("shows every event of %s once", (_name, events) => {
-    show(events);
-    const steps = new Set(events.flatMap(({ callId }) => callId ?? []));
-    const standalone = events.filter(({ callId }) => callId === null);
-    expect(rows()).toHaveLength(steps.size + standalone.length);
-  });
+  it.each(Object.entries(fixtures))(
+    "shows every event of %s once, except what a fork repeats",
+    (_name, events) => {
+      show(events);
+      const own = events.filter(({ copiedByFork }) => !copiedByFork);
+      const steps = new Set(own.flatMap(({ callId }) => callId ?? []));
+      const standalone = own.filter(({ callId }) => callId === null);
+      expect(rows()).toHaveLength(steps.size + standalone.length);
+    },
+  );
 
   it("gives one row to a call, named by the most specific thing known about it", () => {
     show(fixtures["clean-run"]);
@@ -222,16 +233,33 @@ describe("summary", () => {
     expect(links.filter((link) => link.title.includes("Waited for you 8m 00s"))).toHaveLength(1);
   });
 
-  it("leaves out what a fork repeats, but still lists it", () => {
+  it("starts a fork where it left its parent", () => {
     const copied = { copiedByFork: true };
     show([
       event(0, "prompt.submitted", { text: "Old" }, copied),
+      event(1, "unmapped", { recordType: "old" }, copied),
       event(1000, "session.forked", { parentSessionId: "3be702aa-1" }),
       event(1005, "prompt.submitted", { text: "New" }),
     ]);
     expect(screen.getByText("Took 5s")).toBeDefined();
-    expect(texts()[1]).toBe("Session | Forked from session 3be702aa");
-    expect(rows()).toHaveLength(3);
+    expect(texts()).toEqual(["Session | Forked from session 3be702aa", "Prompt | New"]);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("leaves out a call that the parent started, also when its result is not marked", () => {
+    const [started, command] = push() as [SessionEvent, SessionEvent];
+    show([
+      { ...started, copiedByFork: true },
+      { ...command, copiedByFork: true },
+      completed(null),
+      event(60, "prompt.submitted", { text: "New" }),
+    ]);
+    expect(texts()).toEqual(["Prompt | New"]);
+  });
+
+  it("shows what a fork repeats while it has nothing of its own", () => {
+    show([event(0, "prompt.submitted", { text: "Old" }, { copiedByFork: true })]);
+    expect(texts()).toEqual(["Prompt | Old"]);
   });
 
   it("takes the branch from the latest event by time, not the last to arrive", () => {
