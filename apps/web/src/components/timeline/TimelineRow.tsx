@@ -11,6 +11,7 @@ import { LongText } from "./LongText.tsx";
 import { OutputExcerpt } from "./OutputExcerpt.tsx";
 import { rowType } from "./row-type.ts";
 import { eventsOf, type Row } from "./rows.ts";
+import { useHighlight } from "./use-highlight.ts";
 
 const LINES = 6;
 /** More, because prompts are what people look for. */
@@ -51,18 +52,21 @@ export function TimelineRow({
   const failed = tone === "failed";
   const activity = activityOf(rowType(row));
   const selected = useIsSelected(eventsOf(row));
+  const { isHighlighted, handlers } = useHighlight(row.id);
   const contentId = useId();
   const hasStatus = Boolean(flag) || Boolean(details) || Boolean(output);
 
   return (
     <li
       id={row.id}
+      {...handlers}
       className={cn(
         "relative grid scroll-my-2 grid-cols-[54px_92px_minmax(200px,5fr)_minmax(280px,9fr)_120px_56px] gap-x-4 px-5 *:py-1.5 hover:bg-accent",
         tone === "prompt" && "bg-muted font-semibold",
         failed && "bg-failed-muted",
         tone === "gap" &&
           "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_6px,transparent_6px_12px)]",
+        isHighlighted && "inset-shadow-[3px_0] inset-shadow-primary bg-accent",
         selected && "outline-2 outline-ring -outline-offset-2",
       )}
     >

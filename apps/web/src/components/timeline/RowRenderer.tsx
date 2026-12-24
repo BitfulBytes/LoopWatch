@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { type ComponentType, memo } from "react";
 import { CollectorRow } from "./renderers/collector.tsx";
 import { CommandRow } from "./renderers/command.tsx";
 import { CompactionRow } from "./renderers/compaction.tsx";
@@ -33,13 +33,13 @@ const STEP_RENDERERS: Record<StepType, ComponentType<{ row: StepRow; longestMs: 
 
 /**
  * Picks the renderer for a row. To show a new event type, add a file to `renderers`, a case here and its
- * type to `row-type.ts`.
+ * type to `row-type.ts`. A row that stays when the filter or the selected period changes is not drawn again.
  */
-export function RowRenderer({ row, longestMs }: RowRendererProps) {
+export const RowRenderer = memo(function RowRenderer({ row, longestMs }: RowRendererProps) {
   if (row.kind === "event") return renderEvent(row);
   const Step = STEP_RENDERERS[stepType(row)];
   return <Step row={row} longestMs={longestMs} />;
-}
+});
 
 function renderEvent(row: EventRow) {
   const { event } = row;
