@@ -529,11 +529,21 @@ describe("other lines", () => {
     expect(map([{ ...hooks, hookErrors: ["failed"] }])).toMatchObject([{ type: "unmapped" }]);
   });
 
-  it("become unmapped when the progress of a tool holds the work of a subagent", () => {
+  it("give no event for progress, also when it repeats the work of a subagent", () => {
     const progress = (type: string) => ({ type: "progress", data: { type } });
-    expect(map([progress("hook_progress")])).toEqual([]);
-    expect(map([progress("agent_progress")])).toMatchObject([
-      { type: "unmapped", payload: { recordType: "agent_progress" } },
+    expect(map([progress("hook_progress"), progress("agent_progress")])).toEqual([]);
+  });
+
+  it("know the blocks of tools that run on the server", () => {
+    const content = [
+      { type: "server_tool_use", id: "srv-1", name: "web_search", input: { query: "clocks" } },
+      { type: "web_search_tool_result", tool_use_id: "srv-1", content: [] },
+    ];
+    const events = map([{ type: "assistant", message: { content } }]);
+    expect(events.map(({ type }) => type)).toEqual([
+      "session.started",
+      "tool.call.started",
+      "tool.call.completed",
     ]);
   });
 

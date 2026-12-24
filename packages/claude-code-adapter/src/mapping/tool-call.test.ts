@@ -256,6 +256,71 @@ describe("a call that the user stopped", () => {
   });
 });
 
+describe("a tool that runs on the server", () => {
+  /** A reply with blocks as they are written for such a tool. */
+  const serverReply = (uuid: string, seconds: number, ...content: JsonObject[]) =>
+    reply(uuid, "p1", "", {
+      message: { id: "msg-1", model: "some-model", content },
+      ...at(seconds),
+    });
+  const call = { type: "server_tool_use", id: "srv-1", name: "advisor", input: {} };
+  const answer = (type: string, content: unknown, more: JsonObject = {}) => ({
+    type,
+    tool_use_id: "srv-1",
+    content,
+    ...more,
+  });
+
+  it("has its request and result from the replies", () => {
+    const advice = { type: "advisor_result", text: "Start with the test" };
+    const events = map([
+      serverReply("a1", 0, call),
+      serverReply("a2", 8, answer("advisor_tool_result", advice)),
+    ]);
+    expect(events).toMatchObject([
+      {
+        type: "tool.call.started",
+        actor: "assistant",
+        callId: "srv-1",
+        payload: { tool: "advisor", input: {}, modelResponse: { id: "msg-1" } },
+      },
+      {
+        type: "tool.call.completed",
+        actor: "tool",
+        callId: "srv-1",
+        payload: { output: [advice], durationMs: 8000, approvalWaitMs: null },
+      },
+    ]);
+    expect(events).toHaveLength(2);
+  });
+
+  it.each<[string, JsonObject, JsonObject[] | string]>([
+    [
+      "names an error",
+      answer("advisor_tool_result", {
+        type: "advisor_tool_result_error",
+        error_code: "overloaded",
+      }),
+      [{ type: "advisor_tool_result_error", error_code: "overloaded" }],
+    ],
+    ["is marked as one", answer("tool_result", "Not found", { is_error: true }), "Not found"],
+  ])("has failed when its result %s", (_, block, output) => {
+    const failed = { type: "tool.call.failed", reason: "error", durationMs: 1000 };
+    expect(results([serverReply("a1", 0, call), serverReply("a2", 1, block)])).toMatchObject([
+      { ...failed, output },
+    ]);
+  });
+
+  it("has no duration when one record holds both", () => {
+    const blocks = [{ type: "text", text: "Found it" }];
+    const events = map([serverReply("a1", 0, call, answer("tool_result", blocks))]);
+    expect(events).toMatchObject([
+      { type: "tool.call.started" },
+      { type: "tool.call.completed", payload: { output: blocks, durationMs: null } },
+    ]);
+  });
+});
+
 describe("a cut output", () => {
   const cut =
     "<persisted-output>\nOutput too large (106.3KB). Full output saved to: /x/tool-results/b1.txt\n\nPreview (first 2KB):\n1\n...\n</persisted-output>";
