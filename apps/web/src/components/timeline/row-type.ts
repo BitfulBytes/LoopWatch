@@ -9,6 +9,9 @@ export const ROW_TYPES = [
   "Command",
   "File",
   "Test",
+  "Context",
+  "Model",
+  "Notice",
   "Collector",
   "Unmapped",
 ] as const;
@@ -23,6 +26,10 @@ const EVENT_ROW_TYPES: Partial<Record<EventType, RowType>> = {
   "session.interrupted": "Session",
   "prompt.submitted": "Prompt",
   "assistant.message": "Message",
+  "context.compacted": "Context",
+  "model.changed": "Model",
+  "agent.notice": "Notice",
+  "subagents.stopped": "Notice",
   "collector.warning": "Collector",
 };
 

@@ -76,6 +76,11 @@ export function attachment(uuid: string, parentUuid: string, content: JsonObject
   return { ...conversation(uuid, parentUuid), type: "attachment", attachment: content };
 }
 
+/** Something Claude Code itself did or said, with the subtype in `more`. */
+export function system(uuid: string, parentUuid: string | null, more: JsonObject) {
+  return { ...conversation(uuid, parentUuid), type: "system", isMeta: false, ...more };
+}
+
 /** Written when Claude Code leaves a session. */
 export const costState = { type: "cost-state", sessionId: SESSION, totalCostUSD: 0.01 };
 

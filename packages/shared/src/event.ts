@@ -232,6 +232,56 @@ const anyEvent = z.discriminatedUnion("type", [
   z.strictObject({
     ...envelope,
     ...standalone,
+    /** Something was removed from what the model sees. It is all still in the transcript. */
+    type: z.literal("context.compacted"),
+    payload: z.strictObject({
+      /** The conversation became a summary, or only old tool output was taken out. */
+      removed: z.enum(["conversation", "tool-output"]),
+      trigger: z.enum(["auto", "manual"]).nullable(),
+      tokensBefore: count.nullable(),
+      tokensAfter: count.nullable(),
+      durationMs: durationMs.nullable(),
+    }),
+  }),
+  z.strictObject({
+    ...envelope,
+    ...standalone,
+    /** The agent switched to another model by itself. A switch by the user is not recorded. */
+    type: z.literal("model.changed"),
+    payload: z.strictObject({
+      from: id.nullable(),
+      to: id.nullable(),
+      /** The first model refused the request, or the user did not agree to what it needs. */
+      reason: z.enum(["refusal", "consent"]),
+      /** What the refusal was about, such as `cyber`. */
+      refusalCategory: id.nullable(),
+      /** The first model stays in use after this one reply. */
+      onlyThisReply: z.boolean(),
+      /** What the agent told the user about it. */
+      message: z.string(),
+    }),
+  }),
+  z.strictObject({
+    ...envelope,
+    ...standalone,
+    /** Subagents that ran in the background were stopped. The source does not say which, or by whom. */
+    type: z.literal("subagents.stopped"),
+    payload: empty,
+  }),
+  z.strictObject({
+    ...envelope,
+    ...standalone,
+    /** Something the agent program told the user, not the model. */
+    type: z.literal("agent.notice"),
+    payload: z.strictObject({
+      /** As the source names it, such as `warning`. */
+      level: id.nullable(),
+      text: z.string(),
+    }),
+  }),
+  z.strictObject({
+    ...envelope,
+    ...standalone,
     type: z.literal("collector.warning"),
     payload: z.strictObject({
       code: z.enum(["unreadable-line", "mapping-failed", "missing-output"]),

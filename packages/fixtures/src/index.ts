@@ -1,5 +1,6 @@
 import type { AgentEvent } from "@loopwatch/shared";
 import { cleanRun } from "./sessions/clean-run.ts";
+import { compactedSession } from "./sessions/compacted-session.ts";
 import { forkedSession } from "./sessions/forked-session.ts";
 import { interruptedSession } from "./sessions/interrupted-session.ts";
 import { legitimateRetry } from "./sessions/legitimate-retry.ts";
@@ -23,6 +24,7 @@ export const fixtures = {
   "legitimate-retry": legitimateRetry,
   "parallel-calls": parallelCalls,
   "forked-session": forkedSession,
+  "compacted-session": compactedSession,
 } satisfies Record<string, readonly AgentEvent[]>;
 
 export type FixtureName = keyof typeof fixtures;

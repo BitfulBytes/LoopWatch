@@ -73,6 +73,12 @@ const KNOWN = {
     "turn_duration",
     "bridge_status",
     "away_summary",
+    "compact_boundary",
+    "microcompact_boundary",
+    "model_refusal_fallback",
+    "model_consent_fallback",
+    "agents_killed",
+    "informational",
   ],
   attachment: [
     "queued_command",
@@ -136,7 +142,14 @@ const KNOWN = {
     "file",
     "edited_text_file",
   ],
-  "reply block": ["text", "thinking", "redacted_thinking", "tool_use"],
+  "reply block": [
+    "text",
+    "thinking",
+    "redacted_thinking",
+    "tool_use",
+    // Repeats the `model_refusal_fallback` record of the same request.
+    "fallback",
+  ],
   "message block": ["text", "image", "document", "tool_result"],
   "result block": ["text", "image", "tool_reference"],
   "message origin": [
