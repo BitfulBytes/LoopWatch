@@ -2,7 +2,10 @@ import { basename, dirname } from "node:path";
 import type { TranscriptLine } from "../read-lines.ts";
 
 /** What is stored for each transcript line, which is all that mapping may use. */
-export type StoredLine = Pick<TranscriptLine, "file" | "offset" | "text" | "receivedAt">;
+export type StoredLine = Pick<TranscriptLine, "file" | "offset" | "text" | "receivedAt"> & {
+  /** From `readFullOutput`, stored when the line was first read. */
+  fullOutput?: string | null;
+};
 
 export type JsonObject = Record<string, unknown>;
 
@@ -18,6 +21,8 @@ export interface TranscriptRecord {
   copiedByFork: boolean;
   /** The session the most recent copied record came from, when known. */
   forkParentId: string | null;
+  /** The complete output, when this record holds a cut one and the full text was found. */
+  fullOutput: string | null;
 }
 
 /**
@@ -54,4 +59,14 @@ export function textBlocks(content: unknown): string[] {
 /** Content of a `user` or `assistant` record. */
 export function messageContent(record: TranscriptRecord): unknown {
   return asObject(record.data.message)?.content;
+}
+
+/** The blocks of one type in a message, such as `tool_use`. */
+export function contentBlocks(record: TranscriptRecord, type: string): JsonObject[] {
+  const content = messageContent(record);
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((item) => {
+    const block = asObject(item);
+    return block?.type === type ? [block] : [];
+  });
 }

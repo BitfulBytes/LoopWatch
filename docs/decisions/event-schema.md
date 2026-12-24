@@ -144,7 +144,15 @@ again from the beginning, and the store compares each line with the one it has a
 - **Exit code of a successful command:** only failures state one.
 - **Deleted files:** changes made by shell commands are not visible.
 
-## Still to check
+## What approvals record
 
-`decidedBy` on approval events allows `user`, `policy` or null when unknown. No real approval record was
-sampled, so check these values against real records before any real sessions are stored.
+Checked against throwaway sessions in 2.1.303, 2.1.357 and 2.1.358 (LW-16).
+
+- `decidedBy` is `user` when the user answered, and `policy` when a rule, a mode or a hook decided
+  without asking. It is null when the transcript names something we do not know.
+- An approval is only written with the result. Its `occurredAt` is the time of `call-started`, or null
+  when the call has none.
+- A call that the user stopped is `interrupted`, not `refused`. Older versions write the same for both,
+  so there it is always `interrupted`, without an approval event.
+- A wait is only reported when the user decided, or when a stopped call does not record who did.
+- With parallel calls, the wait can include the time another call was running.

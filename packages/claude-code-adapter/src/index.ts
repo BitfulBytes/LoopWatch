@@ -6,4 +6,5 @@ export {
   type TranscriptContext,
 } from "./mapping/map-transcript.ts";
 export type { StoredLine } from "./mapping/record.ts";
+export { readFullOutput } from "./read-full-output.ts";
 export type { TranscriptLine } from "./read-lines.ts";
