@@ -5,8 +5,8 @@ import { modelResponse } from "./model-response.ts";
 import {
   asObject,
   asString,
+  contentBlocks,
   type JsonObject,
-  messageContent,
   type TranscriptRecord,
 } from "./record.ts";
 
@@ -175,7 +175,7 @@ function elapsed(from: number | undefined, to: number | undefined): number | nul
 }
 
 function toolUses(record: TranscriptRecord) {
-  return blocks(record, "tool_use").flatMap((block) => {
+  return contentBlocks(record, "tool_use").flatMap((block) => {
     const callId = asString(block.id);
     const tool = asString(block.name);
     if (callId === null || tool === null) return [];
@@ -186,18 +186,9 @@ function toolUses(record: TranscriptRecord) {
 function toolResults(record: TranscriptRecord) {
   // `api-request-blob` records repeat results too, so the type matters.
   if (record.type !== "user") return [];
-  return blocks(record, "tool_result").flatMap((block) => {
+  return contentBlocks(record, "tool_result").flatMap((block) => {
     const callId = asString(block.tool_use_id);
     if (callId === null) return [];
     return [{ callId, content: block.content ?? null, isError: block.is_error === true }];
-  });
-}
-
-function blocks(record: TranscriptRecord, type: string): JsonObject[] {
-  const content = messageContent(record);
-  if (!Array.isArray(content)) return [];
-  return content.flatMap((item) => {
-    const block = asObject(item);
-    return block?.type === type ? [block] : [];
   });
 }

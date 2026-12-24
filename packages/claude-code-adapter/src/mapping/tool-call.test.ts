@@ -2,7 +2,15 @@ import { describe, expect, it } from "bun:test";
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
 import { createTranscriptMapper } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
-import { FILE, reply, SESSION, storedLines, userMessage } from "./sample-lines.ts";
+import {
+  FILE,
+  reply,
+  SESSION,
+  storedLines,
+  toolCall,
+  toolResult,
+  userMessage,
+} from "./sample-lines.ts";
 
 const KINDS = ["tool.call.", "approval.", "collector.warning"];
 
@@ -100,6 +108,17 @@ describe("a successful call", () => {
       { callId: "call-1", payload: { output: "one", durationMs: 9000 } },
     ]);
   });
+});
+
+it("comes before the file change that is a detail of it", () => {
+  const mapLine = createTranscriptMapper(FILE, { repositoryPath: "/work", launchedByCallId: null });
+  const events = storedLines([
+    toolCall("c1", "p1", "call-1", "Write", { file_path: "/work/a", content: "" }),
+    toolResult("t1", "c1", "call-1", "File created successfully at: /work/a"),
+  ]).flatMap(mapLine);
+  const [completed, change] = events.slice(-2);
+  expect(completed?.type).toBe("tool.call.completed");
+  expect(change).toMatchObject({ type: "file.changed", parentEventId: completed?.id });
 });
 
 describe("a failed call", () => {

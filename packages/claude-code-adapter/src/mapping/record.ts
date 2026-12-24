@@ -60,3 +60,13 @@ export function textBlocks(content: unknown): string[] {
 export function messageContent(record: TranscriptRecord): unknown {
   return asObject(record.data.message)?.content;
 }
+
+/** The blocks of one type in a message, such as `tool_use`. */
+export function contentBlocks(record: TranscriptRecord, type: string): JsonObject[] {
+  const content = messageContent(record);
+  if (!Array.isArray(content)) return [];
+  return content.flatMap((item) => {
+    const block = asObject(item);
+    return block?.type === type ? [block] : [];
+  });
+}

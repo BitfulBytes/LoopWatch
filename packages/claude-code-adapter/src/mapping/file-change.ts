@@ -1,12 +1,6 @@
 import type { AgentEventOf } from "@loopwatch/shared";
 import type { CreateEventMapper } from "./event-mapper.ts";
-import {
-  asObject,
-  asString,
-  type JsonObject,
-  messageContent,
-  type TranscriptRecord,
-} from "./record.ts";
+import { asObject, asString, contentBlocks, type JsonObject } from "./record.ts";
 
 type FileChange = AgentEventOf<"file.changed">["payload"];
 
@@ -32,7 +26,7 @@ export const createFileChangeMapper: CreateEventMapper = () => {
 
   return (record) => {
     if (record.type === "assistant") {
-      for (const block of blocks(record, "tool_use")) {
+      for (const block of contentBlocks(record, "tool_use")) {
         const id = asString(block.id);
         const call = fileCall(block);
         if (id !== null && call !== null) calls.set(id, call);
@@ -42,7 +36,7 @@ export const createFileChangeMapper: CreateEventMapper = () => {
     if (record.type !== "user") return [];
 
     // Claude Code writes one record per result, also for calls that ran in parallel.
-    const [result] = blocks(record, "tool_result");
+    const [result] = contentBlocks(record, "tool_result");
     const callId = asString(result?.tool_use_id);
     const call = callId === null ? undefined : calls.get(callId);
     if (result === undefined || callId === null || call === undefined) return [];
@@ -65,15 +59,6 @@ export const createFileChangeMapper: CreateEventMapper = () => {
     ];
   };
 };
-
-function blocks(record: TranscriptRecord, type: string): JsonObject[] {
-  const content = messageContent(record);
-  if (!Array.isArray(content)) return [];
-  return content.flatMap((item) => {
-    const block = asObject(item);
-    return block?.type === type ? [block] : [];
-  });
-}
 
 function fileCall(block: JsonObject): FileCall | null {
   const tool = asString(block.name);

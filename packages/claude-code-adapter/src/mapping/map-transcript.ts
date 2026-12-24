@@ -29,9 +29,9 @@ const MAPPERS: CreateEventMapper[] = [
   createInterruptionMapper,
   createSessionMapper,
   createPromptMapper,
-  createFileChangeMapper,
   createAssistantMessageMapper,
   createToolCallMapper,
+  createFileChangeMapper,
   createUnmappedMapper,
 ];
 
