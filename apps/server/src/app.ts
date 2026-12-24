@@ -1,8 +1,8 @@
 import { zValidator } from "@hono/zod-validator";
-import { agentEventSchema } from "@loopwatch/shared";
 import { type Context, Hono } from "hono";
 import { z } from "zod";
 import type { StoredEvent } from "./event-store.ts";
+import { localOnly } from "./local-only.ts";
 import { MemorySessionStore } from "./memory-session-store.ts";
 import type { SessionStore } from "./session-store.ts";
 import { streamMessages } from "./stream-messages.ts";
@@ -13,7 +13,8 @@ const PAGE_SIZE = 500;
 const cursor = z.string().regex(/^\d+$/).transform(Number).pipe(z.int());
 const fromCursor = z.object({ after: cursor.optional() });
 
-const newEvents = z.object({ events: z.array(agentEventSchema) });
+/** The store validates each event, so that one invalid event does not hold back the others. */
+const newEvents = z.object({ events: z.array(z.unknown()) });
 
 /** Gives every error response the same shape. */
 function rejectInvalid(
@@ -34,6 +35,7 @@ export function createApp(
   { mockData = false }: AppOptions = {},
 ) {
   return new Hono()
+    .use(localOnly)
     .get("/api/health", (c) => c.json({ status: "ok" as const, mockData }))
     .post("/api/events", zValidator("json", newEvents, rejectInvalid), (c) =>
       c.json(store.append(c.req.valid("json").events), 200),

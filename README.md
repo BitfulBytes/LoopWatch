@@ -16,7 +16,7 @@ bun install
 bun run dev
 ```
 
-Then open <http://127.0.0.1:5173>. The list is empty, because storing sessions is not built yet. To work
+Then open <http://127.0.0.1:5173>. The list is empty, because LoopWatch does not store your own sessions yet. To work
 with invented sessions from `packages/fixtures` instead, run:
 
 ```bash

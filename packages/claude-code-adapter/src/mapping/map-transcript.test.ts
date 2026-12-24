@@ -90,19 +90,21 @@ describe("sessions", () => {
     expect(outline(map([...conversation, prompt("p2", "r1", "Thanks")]))).toEqual([
       "session.started",
       "prompt.submitted",
+      "assistant.message",
       "prompt.submitted",
     ]);
   });
 
   it("are resumed when there is activity after Claude Code left", () => {
     const events = map([...conversation, costState, costState, prompt("p2", "r1", "One more")]);
-    expect(outline(events).slice(2)).toEqual(["session.resumed (inferred)", "prompt.submitted"]);
+    expect(outline(events).slice(3)).toEqual(["session.resumed (inferred)", "prompt.submitted"]);
   });
 
   it("do not get an end that nobody recorded", () => {
     expect(outline(map([...conversation, costState]))).toEqual([
       "session.started",
       "prompt.submitted",
+      "assistant.message",
     ]);
   });
 });
@@ -110,9 +112,11 @@ describe("sessions", () => {
 describe("forks", () => {
   const forked = [
     "prompt.submitted (copied)",
+    "assistant.message (copied)",
     "session.interrupted (copied)",
     "session.forked",
     "prompt.submitted",
+    "assistant.message",
   ];
   const marker = [{ type: "text", text: "[Request interrupted by user]" }];
 
@@ -126,7 +130,7 @@ describe("forks", () => {
       reply("r2", "p2", "Done."),
     ]);
     expect(outline(events)).toEqual(forked);
-    expect(events[2]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("made with --fork-session mark what they repeat", () => {
@@ -139,7 +143,7 @@ describe("forks", () => {
       reply("r2", "p2", "Done."),
     ]);
     expect(outline(events)).toEqual(forked);
-    expect(events[2]?.payload).toEqual({ parentSessionId: "session-0" });
+    expect(events[3]?.payload).toEqual({ parentSessionId: "session-0" });
   });
 
   it("of a fork name the closest parent", () => {
@@ -173,7 +177,7 @@ describe("interruptions", () => {
     "come from the marker %s",
     (text) => {
       const events = map([...conversation, userMessage("i1", "r1", [{ type: "text", text }])]);
-      expect(outline(events).slice(2)).toEqual(["session.interrupted"]);
+      expect(outline(events).slice(3)).toEqual(["session.interrupted"]);
     },
   );
 
@@ -184,12 +188,12 @@ describe("interruptions", () => {
       attachment("a1", "p2", { type: "date" }),
       prompt("p3", "r1", "Instead"),
     ]);
-    expect(outline(events).slice(2)).toEqual([
+    expect(outline(events).slice(3)).toEqual([
       "prompt.submitted",
       "session.interrupted (inferred)",
       "prompt.submitted",
     ]);
-    expect(events[3]?.occurredAt).toBeNull();
+    expect(events[4]?.occurredAt).toBeNull();
   });
 
   it("are inferred for the very first prompt", () => {
@@ -300,14 +304,110 @@ describe("prompts", () => {
   });
 });
 
+describe("assistant messages", () => {
+  const usage = {
+    input_tokens: 10,
+    output_tokens: 20,
+    cache_read_input_tokens: 30,
+    cache_creation_input_tokens: 40,
+  };
+  const modelResponse = {
+    id: "msg-1",
+    model: "some-model",
+    usage: { inputTokens: 10, outputTokens: 20, cacheReadTokens: 30, cacheCreationTokens: 40 },
+  };
+
+  /** One record of a model response, which has one block of it. */
+  function part(uuid: string, parentUuid: string, block: JsonObject, id = "msg-1") {
+    return reply(uuid, parentUuid, "", {
+      message: { id, model: "some-model", content: [block], usage },
+    });
+  }
+
+  function messages(events: AgentEvent[]) {
+    return events.flatMap((event) => (event.type === "assistant.message" ? [event] : []));
+  }
+
+  it("keep the full text, the model and the usage", () => {
+    const text = `  ${"long line\n".repeat(5000)}end `;
+    const [message] = messages(map([part("r1", "p1", { type: "text", text })]));
+    expect(message).toMatchObject({
+      id: `${SESSION}:r1:assistant.message`,
+      actor: "assistant",
+      payload: { text, modelResponse, error: null },
+    });
+  });
+
+  it("split across lines name the same response, so its usage counts once", () => {
+    const events = messages(
+      map([
+        prompt("p1", null, "Fix the clock"),
+        part("r1", "p1", { type: "thinking", thinking: "Hidden" }),
+        part("r2", "r1", { type: "text", text: "First" }),
+        part("r3", "r2", { type: "tool_use", id: "call-1", name: "Bash", input: {} }),
+        part("r4", "r3", { type: "text", text: "Second" }),
+        part("r5", "r4", { type: "text", text: "Third" }, "msg-2"),
+      ]),
+    );
+    expect(events.map(({ payload }) => [payload.text, payload.modelResponse?.id])).toEqual([
+      ["First", "msg-1"],
+      ["Second", "msg-1"],
+      ["Third", "msg-2"],
+    ]);
+
+    const outputTokens = new Map(
+      events.map(({ payload }) => [
+        payload.modelResponse?.id,
+        payload.modelResponse?.usage?.outputTokens ?? 0,
+      ]),
+    );
+    expect([...outputTokens.values()]).toEqual([20, 20]);
+  });
+
+  it("have no usage when the line does not state it", () => {
+    const message = { id: "msg-1", model: "some-model", content: "Hello" };
+    const [event] = messages(map([reply("r1", "p1", "", { message })]));
+    expect(event?.payload.modelResponse).toEqual({ id: "msg-1", model: "some-model", usage: null });
+  });
+
+  it("show a failed request as an error, not as a model response", () => {
+    const text = "API Error: 400";
+    const message = { id: "x", model: "<synthetic>", content: [{ type: "text", text }], usage };
+    const failed = (more: JsonObject) =>
+      messages(map([reply("r1", "p1", "", { message, isApiErrorMessage: true, ...more })]))[0];
+    expect(failed({ error: "rate_limit" })?.payload).toEqual({
+      text,
+      modelResponse: null,
+      error: "rate_limit",
+    });
+    expect(failed({})?.payload.error).toBe("unknown");
+    const namesModel = { ...message, model: "some-model" };
+    expect(failed({ message: namesModel })?.payload.modelResponse).toBeNull();
+  });
+
+  it.each<[string, JsonObject]>([
+    ["thinking", { type: "thinking", thinking: "Hidden" }],
+    ["tool calls", { type: "tool_use", id: "call-1", name: "Bash", input: {} }],
+    ["blank text", { type: "text", text: "\n\n" }],
+  ])("leave out %s", (_, block) => {
+    expect(messages(map([part("r1", "p1", block)]))).toEqual([]);
+  });
+
+  it("leave out the empty reply that a resumed session fills in", () => {
+    const content = [{ type: "text", text: "No response requested." }];
+    const message = { id: "x", model: "<synthetic>", content };
+    expect(messages(map([reply("r1", "p1", "", { message })]))).toEqual([]);
+  });
+});
+
 describe("subagents", () => {
   const file = `/transcripts/-work-demo/${SESSION}/subagents/agent-a1.jsonl`;
 
   it("have no session or prompt events, but can be interrupted", () => {
     const text = "[Request interrupted by user]";
     const events = map([...conversation, userMessage("i1", "r1", [{ type: "text", text }])], file);
-    expect(events).toHaveLength(1);
-    expect(events[0]).toMatchObject({
+    expect(outline(events)).toEqual(["assistant.message", "session.interrupted"]);
+    expect(events[1]).toMatchObject({
       type: "session.interrupted",
       sessionId: SESSION,
       subagent: { id: "a1", launchedByCallId: "call-1" },
@@ -332,6 +432,6 @@ describe("other lines", () => {
   it.each(["{ half", "[]", "null", ""])("give a warning for %j and mapping goes on", (text) => {
     const events = map([text, ...conversation]);
     expect(events[0]?.payload).toMatchObject({ code: "unreadable-line" });
-    expect(outline(events).slice(1)).toEqual(["session.started", "prompt.submitted"]);
+    expect(outline(events).slice(1)).toEqual(outline(map(conversation)));
   });
 });
