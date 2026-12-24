@@ -3,7 +3,7 @@ import { open, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { findTranscripts, isTranscript, transcriptRoot } from "./find-transcripts.ts";
 import { isLineStart, readLines, type TranscriptLine } from "./read-lines.ts";
-import { hasCode } from "./utils/has-code.ts";
+import { hasCode } from "./has-code.ts";
 
 export interface FollowOptions {
   /**
