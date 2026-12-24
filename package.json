@@ -12,6 +12,7 @@
     "tools/*"
   ],
   "scripts": {
+    "start": "bun run --cwd apps/web build && LOOPWATCH_WEB_FOLDER=apps/web/dist bun apps/server/src/main.ts",
     "dev": "bun run --parallel --filter '*' dev",
     "dev:fixtures": "LOOPWATCH_FIXTURES=1 bun run dev",
     "dev:replay": "LOOPWATCH_FIXTURES=empty bun run dev",
