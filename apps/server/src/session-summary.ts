@@ -1,6 +1,6 @@
 import type { AgentEvent } from "@loopwatch/shared";
 import { collectCalls, runningCalls } from "@loopwatch/shared/calls";
-import { toTimeline } from "@loopwatch/shared/timeline";
+import { ownWork, toTimeline } from "@loopwatch/shared/timeline";
 import { readIdleAfterMs } from "./idle-after.ts";
 import { buildRunStrip, type RunSegment } from "./run-strip.ts";
 import { findOutcome, type SessionOutcome } from "./session-outcome.ts";
@@ -56,8 +56,7 @@ export function summarizeSession(
   events: readonly AgentEvent[],
   { idleAfterMs = IDLE_AFTER_MS, now = Date.now() }: SummaryOptions = {},
 ): SessionSummary {
-  const own = events.filter((event) => !event.copiedByFork);
-  const timeline = toTimeline(own.length > 0 ? own : events);
+  const timeline = toTimeline(ownWork(events));
   const calls = collectCalls(timeline);
 
   const startedAt = timeline.find(({ at }) => at !== null)?.at ?? null;

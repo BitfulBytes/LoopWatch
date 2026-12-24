@@ -1,12 +1,19 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { fixtures } from "@loopwatch/fixtures";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { eventHash, sessionPath } from "@/routes.ts";
 import type { EventOf, EventType, SessionEvent } from "../rows.ts";
 import { Timeline } from "../Timeline.tsx";
 
-beforeEach(() => window.history.replaceState(null, "", sessionPath("s")));
-afterEach(cleanup);
+// A fork's row asks for the name of its parent.
+beforeEach(() => {
+  window.history.replaceState(null, "", sessionPath("s"));
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 const timeline = (events: readonly SessionEvent[]) => (
   <Timeline events={events.map((event, index) => ({ position: index + 1, event }))} />

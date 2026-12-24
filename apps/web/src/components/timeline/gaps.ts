@@ -10,8 +10,7 @@ export type GapKind = EventOf<"collector.warning">["payload"]["code"] | "unmappe
 export type Gaps = ReadonlyMap<GapKind, number>;
 
 /**
- * What a fork repeats counts too, because the timeline shows it. One transcript line can fail in several
- * ways, and counts once for each kind.
+ * One transcript line can fail in several ways, and counts once for each kind.
  */
 export function findGaps(rows: readonly Row[]): Gaps {
   const sources = new Map<GapKind, Set<string>>();

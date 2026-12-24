@@ -26,15 +26,10 @@ export interface TimelineSummary {
   segments: Segment[];
 }
 
-/**
- * Works the summary out from the rows. What a fork repeats from its parent is left out, as it is in the
- * session list. A fork that has nothing of its own yet is summarized from what it repeats.
- */
+/** Works the summary out from the rows. */
 export function summarize(rows: readonly Row[]): TimelineSummary {
-  const own = rows.filter((row) => !row.copiedByFork);
-  const counted = own.length > 0 ? own : rows;
-  const steps = counted.filter((row) => row.kind === "step");
-  const events = counted.flatMap((row) => (row.kind === "step" ? row.events : [row.event]));
+  const steps = rows.filter((row) => row.kind === "step");
+  const events = rows.flatMap((row) => (row.kind === "step" ? row.events : [row.event]));
   const waits = steps.flatMap(({ call }) => call.approvalWaitMs ?? []);
   const changes = steps.flatMap(fileChanges);
   const period = findPeriod(events);
