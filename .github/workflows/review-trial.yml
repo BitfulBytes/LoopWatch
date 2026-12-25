@@ -22,27 +22,13 @@ jobs:
       matrix:
         include:
           - { pr: 47, base: 470c92294dce91aa5352d2e7aca59c6114ef6906, head: 613ad1e7a68017b36c2880b883dbf9ae34faac16, model: claude-sonnet-5-5, skill: old }
-          - { pr: 47, base: 470c92294dce91aa5352d2e7aca59c6114ef6906, head: 613ad1e7a68017b36c2880b883dbf9ae34faac16, model: claude-opus-5-6, skill: new }
-          - { pr: 47, base: 470c92294dce91aa5352d2e7aca59c6114ef6906, head: 613ad1e7a68017b36c2880b883dbf9ae34faac16, model: claude-sonnet-5-5, skill: new }
           - { pr: 48, base: 27fddeb5e5f8eb35326333d287c21c1dc9a9ec80, head: fb82568cc76f2a2b67a944cd1452bbc30f64a945, model: claude-sonnet-5-5, skill: old }
-          - { pr: 48, base: 27fddeb5e5f8eb35326333d287c21c1dc9a9ec80, head: fb82568cc76f2a2b67a944cd1452bbc30f64a945, model: claude-opus-5-6, skill: new }
-          - { pr: 48, base: 27fddeb5e5f8eb35326333d287c21c1dc9a9ec80, head: fb82568cc76f2a2b67a944cd1452bbc30f64a945, model: claude-sonnet-5-5, skill: new }
           - { pr: 49, base: 04d3db4fa0d5ef90d1efac1619d6e97380a04fe5, head: cbb5b6a6dcf4e55b50088d63def3b38c9e9875c1, model: claude-sonnet-5-5, skill: old }
-          - { pr: 49, base: 04d3db4fa0d5ef90d1efac1619d6e97380a04fe5, head: cbb5b6a6dcf4e55b50088d63def3b38c9e9875c1, model: claude-opus-5-6, skill: new }
           - { pr: 50, base: f4c070000a3c683248649498e99a3d2e69d6d97f, head: 011a73eb59827bc150cbd5e3efceaa848ae87b5a, model: claude-sonnet-5-5, skill: old }
-          - { pr: 50, base: f4c070000a3c683248649498e99a3d2e69d6d97f, head: 011a73eb59827bc150cbd5e3efceaa848ae87b5a, model: claude-opus-5-6, skill: new }
-          - { pr: 50, base: f4c070000a3c683248649498e99a3d2e69d6d97f, head: 011a73eb59827bc150cbd5e3efceaa848ae87b5a, model: claude-sonnet-5-5, skill: slash }
           - { pr: 51, base: 51e73991bb52f092ad79deab2500b85868b39c5e, head: 4b99e61d66c7aee0b3162475a8381c32c668c611, model: claude-sonnet-5-5, skill: old }
-          - { pr: 51, base: 51e73991bb52f092ad79deab2500b85868b39c5e, head: 4b99e61d66c7aee0b3162475a8381c32c668c611, model: claude-opus-5-6, skill: new }
-          - { pr: 51, base: 51e73991bb52f092ad79deab2500b85868b39c5e, head: 4b99e61d66c7aee0b3162475a8381c32c668c611, model: claude-sonnet-5-5, skill: new }
           - { pr: 52, base: 5a17b4daa4addd5616abb1079e929e4b7e156907, head: d18adead45ce14030162cf8178d3c7537683edd8, model: claude-sonnet-5-5, skill: old }
-          - { pr: 52, base: 5a17b4daa4addd5616abb1079e929e4b7e156907, head: d18adead45ce14030162cf8178d3c7537683edd8, model: claude-opus-5-6, skill: new }
           - { pr: 53, base: ff5118fd1a95f5d8b9d412239c60d0477298553d, head: 17d1467cb77a5e67f4fdd62bb4df8fab10a583ba, model: claude-sonnet-5-5, skill: old }
-          - { pr: 53, base: ff5118fd1a95f5d8b9d412239c60d0477298553d, head: 17d1467cb77a5e67f4fdd62bb4df8fab10a583ba, model: claude-opus-5-6, skill: new }
           - { pr: 54, base: 4ae1847e2fa6473e0bc555cfa7017dc97b56c27f, head: ed0e45cd6031be7047b30f128fdb469969549d9b, model: claude-sonnet-5-5, skill: old }
-          - { pr: 54, base: 4ae1847e2fa6473e0bc555cfa7017dc97b56c27f, head: ed0e45cd6031be7047b30f128fdb469969549d9b, model: claude-opus-5-6, skill: new }
-          - { pr: 54, base: 4ae1847e2fa6473e0bc555cfa7017dc97b56c27f, head: ed0e45cd6031be7047b30f128fdb469969549d9b, model: claude-sonnet-5-5, skill: new }
-          - { pr: 6, base: 7976d4cede44f536dd6df66ce719891bc713b275, head: eab573df1a3a568c4235e03e88a53bc6cfa70bd5, model: claude-opus-5-6, skill: new }
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -95,7 +81,7 @@ jobs:
             --model ${{ matrix.model }}
             --add-dir pr-head
             --allowedTools "${{ matrix.skill == 'old' && 'Skill,Agent,' || '' }}Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git merge-base:*),Bash(git rev-parse:*)"
-            --disallowedTools "${{ matrix.skill == 'old' && '' || 'Skill,Agent,' }}Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**)"
+            --disallowedTools "${{ matrix.skill != 'old' && 'Skill,Agent,' || '' }}Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**)"
             --json-schema '${{ steps.prepare.outputs.schema }}'
       - name: Steps
         if: always()
