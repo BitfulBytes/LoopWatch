@@ -4,6 +4,21 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>LoopWatch</title>
+    <script>
+      // Here and not in a module, so that it runs before the first paint. `src/color-mode.ts` does the rest.
+      (() => {
+        let chosen = null;
+        try {
+          chosen = localStorage.getItem("loopwatch-color-mode");
+        } catch {
+          // The browser blocks storage, so there is no choice to follow.
+        }
+        const isDark =
+          chosen === "dark" ||
+          (chosen !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", isDark);
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
