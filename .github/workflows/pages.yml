@@ -1,9 +1,10 @@
-# Publishes the web app at https://bitfulbytes.github.io/LoopWatch/. Until LW-85 it only runs when started by
-# hand. It needs "GitHub Actions" as the source in the repository settings, under Pages.
+# Publishes the web app at https://bitfulbytes.github.io/LoopWatch/ after every merge. It needs "GitHub Actions" as the source in the repository settings, under Pages.
 name: Pages
 
 on:
-  workflow_dispatch:
+  push:
+    branches: [main]
+  workflow_dispatch: # pr-gate.yml starts this after it merges
 
 permissions: {}
 

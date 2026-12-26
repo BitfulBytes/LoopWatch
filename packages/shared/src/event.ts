@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// Zod otherwise tries to compile its checks with `eval`, which the content security policy of the web app
+// blocks and reports. It has to be set before the schemas below are made.
+z.config({ jitless: true });
+
 export const EVENT_SCHEMA_VERSION = 1;
 
 const id = z.string().min(1);
