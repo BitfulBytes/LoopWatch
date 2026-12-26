@@ -10,7 +10,7 @@ interface Started {
 
 /**
  * Groups summaries by repository, the one with the newest session first. The server lists sessions with
- * it, and the web app uses it to put live changes in the same order.
+ * it, and the web app uses it to put added sessions in the same order.
  */
 export function groupByRepository<Summary extends Started>(
   sessions: Iterable<Listed<Summary>>,

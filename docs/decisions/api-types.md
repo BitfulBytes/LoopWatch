@@ -1,6 +1,7 @@
 # API types come from the server's routes
 
-**Status:** accepted (LW-9), December 2026.
+**Status:** accepted (LW-9), December 2026. Since LW-79 the web app no longer uses the API. It shows
+sessions from its own memory, with types from `packages/shared`. This still describes the server until it is removed.
 **Tested with:** Hono 5.0.5, TypeScript 7.1.2 and the [event schema](event-schema.md), in a throwaway prototype.
 
 ## Decision
@@ -43,8 +44,7 @@ The adapter creates events and the server validates them, so both need the schem
 event types through the API.
 
 The session summary and its types are there too, because the transcript viewer works them out in the
-browser (LW-73). The web app takes those types from `packages/shared`. A type test in `apps/web` still
-checks what the list route returns.
+browser (LW-73). The web app takes those types from `packages/shared`.
 
 ### 3. Stream messages get their type from one server helper
 

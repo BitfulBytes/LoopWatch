@@ -103,8 +103,8 @@ time to first token and retries, which we do not need now.
 - **A pending approval may be invisible.** In 9 of 17 runs the call was not written until the user
   answered. The timeline should say "no activity observed", never "stuck".
 - **Assistant text appears when complete.** Text cut off by a killed process is lost.
-- **Session end is inferred.** Sessions can be resumed, so "ended" was never final. Treat a session as
-  idle after a quiet period, and allow a report to be requested at any time.
+- **Session end is inferred.** Sessions can be resumed, so "ended" was never final. Every session
+  can be opened, and none is shown as active or idle (LW-79).
 - **Early interruptions have no marker.** Pressing Esc before any reply leaves a prompt with no answer
   (6 of 6). Infer it and label it as inferred. Later interruptions are marked.
 - **Not available from any source we tried:** files changed by shell commands, and reliable thinking

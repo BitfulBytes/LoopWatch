@@ -1,4 +1,4 @@
-import { collectCalls, runningCalls } from "./calls.ts";
+import { collectCalls } from "./calls.ts";
 import type { AgentEvent } from "./event.ts";
 import { buildRunStrip, type RunSegment } from "./run-strip.ts";
 import { findOutcome, type SessionOutcome } from "./session-outcome.ts";
@@ -7,8 +7,6 @@ import { ownWork, toTimeline } from "./timeline.ts";
 
 export interface SessionSummary {
   id: string;
-  /** Sessions can always be resumed, so there is no "ended". */
-  status: "active" | "idle";
   /** Null when no event says when it happened. */
   startedAt: string | null;
   /** From the first event to the last, including the time between turns. */
@@ -33,59 +31,30 @@ export interface RepositorySessions {
   sessions: SessionSummary[];
 }
 
-export interface SummaryOptions {
-  /** How long a session must be quiet before it is idle. */
-  idleAfterMs: number;
-  /** The current time, in milliseconds since 1970. */
-  now?: number;
-}
-
-/** When an active session becomes idle if nothing more happens, in milliseconds. Null when it is idle. */
-export function idleFrom(
-  { status, startedAt, durationMs }: SessionSummary,
-  idleAfterMs: number,
-): number | null {
-  if (status === "idle" || startedAt === null || durationMs === null) return null;
-  return Date.parse(startedAt) + durationMs + idleAfterMs;
-}
-
 /**
- * Works out a session's summary from its events alone, in any order, so it can always be rebuilt. The
- * result only changes with the events and, for the status and what depends on it, with the time.
+ * Works out a session's summary from its events alone, in any order, so it can always be rebuilt.
  *
  * What a fork repeats from its parent is left out, or the parent's time and failures would count
  * twice. A fork that has nothing of its own yet is summarized from what it repeats.
  */
-export function summarizeSession(
-  id: string,
-  events: readonly AgentEvent[],
-  { idleAfterMs, now = Date.now() }: SummaryOptions,
-): SessionSummary {
+export function summarizeSession(id: string, events: readonly AgentEvent[]): SessionSummary {
   const timeline = toTimeline(ownWork(events));
   const calls = collectCalls(timeline);
 
   const startedAt = timeline.find(({ at }) => at !== null)?.at ?? null;
   const endedAt = timeline.at(-1)?.at ?? null;
-  const active = endedAt !== null && now - endedAt < idleAfterMs;
 
   const waits = calls.flatMap((call) => call.approvalWaitMs ?? []);
 
   return {
     id,
-    status: active ? "active" : "idle",
     startedAt: startedAt === null ? null : new Date(startedAt).toISOString(),
     durationMs: startedAt === null || endedAt === null ? null : endedAt - startedAt,
-    ...findOutcome(timeline, calls, active),
+    ...findOutcome(timeline, calls),
     title: sessionTitle(events),
     failedSteps: calls.filter((call) => call.result === "error").length,
     waitingMs: waits.length === 0 ? null : waits.reduce((sum, wait) => sum + wait, 0),
     segments:
-      startedAt === null || endedAt === null
-        ? []
-        : buildRunStrip(calls, {
-            startedAt,
-            endedAt,
-            running: active ? runningCalls(timeline, calls) : [],
-          }),
+      startedAt === null || endedAt === null ? [] : buildRunStrip(calls, { startedAt, endedAt }),
   };
 }

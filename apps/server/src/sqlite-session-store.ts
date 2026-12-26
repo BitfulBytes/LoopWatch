@@ -1,11 +1,10 @@
 import { groupByRepository } from "@loopwatch/shared/group-by-repository";
 import { type ListedSession, toListed } from "@loopwatch/shared/listed-session";
 import type { Appended, Batch, EventStore } from "./event-store.ts";
-import { IDLE_AFTER_MS } from "./idle-after.ts";
 import { SessionListeners } from "./session-listeners.ts";
 import type { AppendSummary, SessionStore } from "./session-store.ts";
 
-interface IdleSession {
+interface KnownSession {
   /** Differs once the session's events change. */
   version: string;
   listed: ListedSession;
@@ -16,10 +15,10 @@ export class SqliteSessionStore implements SessionStore {
   readonly #events: EventStore;
   readonly #listeners = new SessionListeners();
   /**
-   * Summaries of idle sessions by ID, so that listing does not read every stored event again. They
-   * hold until the session's events change. An active session also changes with time.
+   * Summaries by session ID, so that listing does not read every stored event again. They hold until the
+   * session's events change.
    */
-  #idle = new Map<string, IdleSession>();
+  #known = new Map<string, KnownSession>();
 
   constructor(events: EventStore) {
     this.#events = events;
@@ -49,22 +48,22 @@ export class SqliteSessionStore implements SessionStore {
   }
 
   listSessions() {
-    const idle = new Map<string, IdleSession>();
+    const next = new Map<string, KnownSession>();
     const listed = this.#events.sessions().flatMap(({ id, lastPosition, eventCount }) => {
       const version = `${lastPosition}/${eventCount}`;
-      const known = this.#idle.get(id);
+      const known = this.#known.get(id);
       const current = known?.version === version ? known.listed : this.listedSession(id);
-      if (current?.summary.status === "idle") idle.set(id, { version, listed: current });
+      if (current) next.set(id, { version, listed: current });
       return current ?? [];
     });
-    this.#idle = idle;
+    this.#known = next;
     return groupByRepository(listed);
   }
 
   listedSession(sessionId: string) {
     const stored = this.readEvents(sessionId, 0, Number.MAX_SAFE_INTEGER);
     const events = stored.map(({ event }) => event);
-    return toListed(sessionId, events, { idleAfterMs: IDLE_AFTER_MS });
+    return toListed(sessionId, events);
   }
 
   hasSession(sessionId: string) {

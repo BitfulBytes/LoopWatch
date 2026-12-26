@@ -1,17 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { type FixtureName, fixtures } from "@loopwatch/fixtures";
 import { type AgentEvent, type AgentEventOf, type AgentEventType, eventId } from "./event.ts";
-import { type SummaryOptions, summarizeSession } from "./session-summary.ts";
+import { summarizeSession } from "./session-summary.ts";
 
 const START = Date.parse("2026-01-01T12:00:00.000Z");
 const at = (seconds: number) => new Date(START + seconds * 1000).toISOString();
 
-/** Long after every session here, so they are idle unless a test says otherwise. */
-const LATER = Date.parse("2027-01-01T00:00:00.000Z");
-
-function summarize(events: readonly AgentEvent[], options: Partial<SummaryOptions> = {}) {
-  return summarizeSession("s", events, { idleAfterMs: 600_000, now: LATER, ...options });
-}
+const summarize = (events: readonly AgentEvent[]) => summarizeSession("s", events);
 const summarizeFixture = (name: FixtureName) => summarize(fixtures[name]);
 
 type Overrides = Partial<
@@ -96,32 +91,6 @@ const change = (seconds: number) =>
     { callId: "edit" },
   );
 
-describe("status", () => {
-  const events = [prompt(0), reply(60)];
-  const after = (seconds: number) => START + (60 + seconds) * 1000;
-
-  it("is active until the session was quiet for long enough", () => {
-    expect(summarize(events, { now: after(599) }).status).toBe("active");
-    expect(summarize(events, { now: after(600) }).status).toBe("idle");
-  });
-
-  it("uses the configured quiet period", () => {
-    expect(summarize(events, { now: after(30), idleAfterMs: 30_000 }).status).toBe("idle");
-  });
-
-  it("is active again after a resume", () => {
-    const resumed = [...events, event(86_400, "session.resumed", {}), prompt(86_400)];
-    const now = START + 86_401_000;
-    expect(summarize(events, { now }).status).toBe("idle");
-    expect(summarize(resumed, { now })).toMatchObject({ status: "active", startedAt: at(0) });
-  });
-
-  it("goes by when events happened, not when they were read", () => {
-    const readNow = events.map((stored) => ({ ...stored, receivedAt: at(9_000) }));
-    expect(summarize(readNow, { now: START + 9_000_000 }).status).toBe("idle");
-  });
-});
-
 describe("outcome of the sample sessions", () => {
   it.each<[FixtureName, string, string]>([
     ["clean-run", "changed", "2 files changed, +2 −2 · not tested since"],
@@ -142,66 +111,27 @@ describe("outcome of the sample sessions", () => {
 
 describe("outcome", () => {
   /** Such as "tested: Last tests had no failure · 1 step". */
-  const outcomeOf = (events: AgentEvent[], options?: Partial<SummaryOptions>) => {
-    const { outcome, outcomeReason, outcomeDetail } = summarize(events, options);
+  const outcomeOf = (events: AgentEvent[]) => {
+    const { outcome, outcomeReason, outcomeDetail } = summarize(events);
     return `${outcome}: ${[outcomeReason, outcomeDetail].filter(Boolean).join(" · ")}`;
   };
-  const active = { now: START + 60_000 };
   const test = { test: true };
   const passed = (from: number) => command("npm test", "completed", [from, from + 1], test);
   const failed = (from: number) => command("npm test", "error", [from, from + 1], test);
 
-  describe("while active", () => {
-    it("names the running command, and forgets it when idle", () => {
-      const events = [prompt(0), ...command("npm test", null, [1, 1], test)];
-      expect(outcomeOf(events, active)).toBe("working: Running npm test · 1 step");
-      expect(outcomeOf(events)).toBe("ran-commands: Ran 1 command · tests did not finish");
-    });
-
-    it("names a running tool with its input", () => {
-      const input = { file_path: "/work/example/src/a.ts" };
-      const read = event(
-        1,
-        "tool.call.started",
-        { tool: "Read", input, modelResponse: null },
-        { callId: "read" },
-      );
-      expect(outcomeOf([prompt(0), read], active)).toBe("working: Running Read src/a.ts · 1 step");
-    });
-
-    it("is working while a reply is due, and ready after it", () => {
-      const events = [prompt(0), ...command("ls", "completed", [1, 2])];
-      expect(outcomeOf([prompt(0)], active)).toBe("working: Working on a reply");
-      expect(outcomeOf(events, active)).toBe("working: Working on a reply · 1 step");
-      expect(outcomeOf([...events, reply(3)], active)).toBe("ready: Replied · 1 step");
-      expect(outcomeOf([event(0, "session.started", {})], active)).toBe(
-        "ready: Nothing recorded yet",
-      );
-    });
-
-    it("does not call a command running when a later prompt shows its result was lost", () => {
-      const events = [prompt(0), ...command("npm run lint", null, [1, 1]), prompt(5)];
-      expect(outcomeOf(events, active)).toBe("working: Working on a reply · 1 step");
-    });
-
-    it("does not call a tool running when only a file change of it was captured", () => {
-      expect(outcomeOf([prompt(0), change(1), reply(2)], active)).toBe(
-        "ready: Replied · 1 file changed",
-      );
-    });
-
-    it("shows an interruption and a failed model request at once", () => {
-      const interrupted = event(1, "session.interrupted", {});
-      expect(outcomeOf([prompt(0), interrupted], active)).toStartWith("interrupted: ");
-      const events = [prompt(0), reply(1, "overloaded")];
-      expect(outcomeOf(events, active)).toBe("failed: The last model request failed");
-      expect(outcomeOf([...events, prompt(2), reply(3)], active)).toBe("ready: Replied");
-    });
+  it("says when the tests did not finish", () => {
+    const events = [prompt(0), ...command("npm test", null, [1, 1], test)];
+    expect(outcomeOf(events)).toBe("ran-commands: Ran 1 command · tests did not finish");
   });
 
-  it("is failed after a failed command only once the session is idle", () => {
+  it("is failed after a failed model request, until the next prompt", () => {
+    const events = [prompt(0), reply(1, "overloaded")];
+    expect(outcomeOf(events)).toBe("failed: The last model request failed");
+    expect(outcomeOf([...events, prompt(2), reply(3)])).toBe("answered: Answered");
+  });
+
+  it("is failed after a failed command, also when a reply followed", () => {
     const events = [prompt(0), ...failed(1), reply(3)];
-    expect(outcomeOf(events, active)).toBe("ready: Replied · 1 step");
     expect(outcomeOf(events)).toBe("failed: Failed on npm test · 1 step");
   });
 
@@ -388,18 +318,6 @@ describe("run strip", () => {
     });
   });
 
-  it("draws a running command up to the last event", () => {
-    const events = [
-      prompt(0),
-      ...command("npm run lint", null, [10, 10]),
-      ...command("npm test", "completed", [10, 50]),
-    ];
-    // Both start together, so they show as one step.
-    expect(summarize(events, { now: START + 60_000 }).segments).toEqual([
-      { startMs: 10_000, durationMs: 40_000, kind: "step" },
-    ]);
-  });
-
   it("stays within the session when a call's request was lost", () => {
     const result = { output: "", durationMs: 90_000, approvalWaitMs: null };
     const events = [prompt(0), event(5, "tool.call.completed", result, { callId: "lost" })];
@@ -467,7 +385,6 @@ it.each(Object.keys(fixtures) as FixtureName[])("is the same for %s in any order
 
 it("knows nothing about time when no event has one", () => {
   expect(summarize([event(null, "prompt.submitted", { text: "Hi" })])).toMatchObject({
-    status: "idle",
     startedAt: null,
     durationMs: null,
     segments: [],

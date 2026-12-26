@@ -1,10 +1,10 @@
+import type { AgentEvent, AgentEventOf } from "@loopwatch/shared";
 import { type Call, collectCalls, runningCalls } from "@loopwatch/shared/calls";
 import { type TimelineEntry, toTimeline } from "@loopwatch/shared/timeline";
-import type { StoredEvent } from "@/session-stream.ts";
 
-export type SessionEvent = StoredEvent["event"];
+export type SessionEvent = AgentEvent;
 export type EventType = SessionEvent["type"];
-export type EventOf<T extends EventType> = Extract<SessionEvent, { type: T }>;
+export type EventOf<T extends EventType> = AgentEventOf<T>;
 
 interface BaseRow {
   /** ID of the row's first event. */
@@ -59,8 +59,8 @@ const STEP_TYPES: ReadonlySet<string> = new Set<EventType>([
  * The rows of the timeline, in the order things started. All events of one tool call share a row, so a
  * test run is not shown again as a command and as a tool call. Failures that repeat share one as well.
  */
-export function buildRows(stored: readonly StoredEvent[]): Row[] {
-  const timeline = toTimeline(stored.map(({ event }) => event));
+export function buildRows(events: readonly SessionEvent[]): Row[] {
+  const timeline = toTimeline(events);
   const calls = new Map(collectCalls(timeline).map((call) => [call.id, call]));
   const running = new Set(runningCalls(timeline, [...calls.values()]));
   const tasks = subagentTasks(timeline);

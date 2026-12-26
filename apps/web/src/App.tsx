@@ -2,12 +2,12 @@ import { Route, Switch } from "wouter";
 import { Page, PageMessage } from "./components/Page.tsx";
 import { SessionListPage } from "./components/SessionListPage.tsx";
 import { SessionPage } from "./components/SessionPage.tsx";
-import { MockDataContext, useMockData } from "./mock-data.ts";
+import { MockDataContext } from "./mock-data.ts";
 import { SESSION_LIST_ROUTE, SESSION_ROUTE, sessionIdFromRoute } from "./routes.ts";
 
-export function App() {
+export function App({ mockData = false }: { mockData?: boolean }) {
   return (
-    <MockDataContext value={useMockData()}>
+    <MockDataContext value={mockData}>
       <Switch>
         <Route path={SESSION_LIST_ROUTE}>
           <SessionListPage />

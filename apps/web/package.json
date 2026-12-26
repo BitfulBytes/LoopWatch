@@ -15,7 +15,6 @@
     "@loopwatch/shared": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
-    "hono": "^5.0.5",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -23,7 +22,6 @@
   },
   "devDependencies": {
     "@loopwatch/fixtures": "workspace:*",
-    "@loopwatch/server": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

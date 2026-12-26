@@ -186,12 +186,6 @@ describe.each([
   ["SQLite", setupSqlite],
 ])("streaming the session list from %s", (_, create) => {
   const open = (app: ReturnType<typeof createApp>) => openStream(app, "/api/sessions/stream");
-  /** A prompt that was sent this long ago. */
-  const promptAgo = (sessionId: string, n: number, ms: number) => {
-    const at = new Date(Date.now() - ms).toISOString();
-    return samplePrompt(sessionId, n, { occurredAt: at, receivedAt: at });
-  };
-  const IDLE_AFTER_MS = 10 * 60 * 1000;
 
   it("sends the whole list, then only new and changed sessions", async () => {
     const { app, api, store } = create(samplePrompt("a", 2), samplePrompt("b", 1));
@@ -231,27 +225,6 @@ describe.each([
       { summary: { id: "b" } },
     ]);
     expect(performance.now() - sentAt).toBeGreaterThan(900);
-    await stream.close();
-  });
-
-  it("says when a session becomes idle, without a new event", async () => {
-    const { app } = create(
-      promptAgo("quiet", 1, IDLE_AFTER_MS - 300),
-      promptAgo("busy", 1, 0),
-      samplePrompt("old", 1),
-    );
-    const stream = await open(app);
-    expect((await stream.next())?.data.repositories[0].sessions).toMatchObject([
-      { id: "busy", status: "active" },
-      { id: "quiet", status: "active" },
-      { id: "old", status: "idle" },
-    ]);
-    const { data } = (await stream.next()) ?? {};
-    expect(data).toMatchObject({
-      type: "changed",
-      sessions: [{ summary: { id: "quiet", status: "idle" } }],
-    });
-    expect(data.sessions).toHaveLength(1);
     await stream.close();
   });
 

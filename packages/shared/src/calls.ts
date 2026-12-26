@@ -70,8 +70,8 @@ export function callTimes({ requestedAt, resultAt, durationMs, approvalWaitMs }:
 }
 
 /**
- * Calls that are still running in an active session, in the order they started. One from before the
- * last prompt or interruption cannot be running, so its result was lost. One without a captured request
+ * Calls that may have been running when the session was saved, in the order they started. One from before
+ * the last prompt or interruption was not, so its result was lost. One without a captured request
  * is only known from what came after it.
  */
 export function runningCalls(timeline: readonly TimelineEntry[], calls: readonly Call[]): Call[] {

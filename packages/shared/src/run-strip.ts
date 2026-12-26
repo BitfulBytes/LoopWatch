@@ -19,7 +19,7 @@ const RESOLUTION = 200;
  */
 export function buildRunStrip(
   calls: readonly Call[],
-  session: { startedAt: number; endedAt: number; running: readonly Call[] },
+  session: { startedAt: number; endedAt: number },
 ): RunSegment[] {
   const segments = calls.flatMap((call) => segmentsOf(call, session));
   const gap = (session.endedAt - session.startedAt) / RESOLUTION;
@@ -36,12 +36,11 @@ export function buildRunStrip(
 /** The time spent waiting for approval, if any, and then the call itself. */
 function segmentsOf(
   call: Call,
-  { startedAt, endedAt, running }: { startedAt: number; endedAt: number; running: readonly Call[] },
+  { startedAt, endedAt }: { startedAt: number; endedAt: number },
 ): RunSegment[] {
   const times = callTimes(call);
   if (times === null) return [];
   const { waitedFrom, ranAt } = times;
-  const stoppedAt = running.includes(call) ? endedAt : times.endedAt;
 
   /** Kept within the session, because a start worked out from a duration can fall before it. */
   const segment = (kind: RunSegment["kind"], from: number, to: number): RunSegment => {
@@ -49,7 +48,7 @@ function segmentsOf(
     const end = Math.min(Math.max(to, start), endedAt);
     return { startMs: start - startedAt, durationMs: end - start, kind };
   };
-  const run = segment(call.result === "error" ? "failed" : "step", ranAt, stoppedAt);
+  const run = segment(call.result === "error" ? "failed" : "step", ranAt, times.endedAt);
   return ranAt > waitedFrom ? [segment("waited", waitedFrom, ranAt), run] : [run];
 }
 
