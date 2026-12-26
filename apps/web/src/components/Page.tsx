@@ -18,6 +18,7 @@ import {
 import { MockDataContext } from "../mock-data.ts";
 import { repositoryName } from "../repository-name.ts";
 import { SESSION_LIST_ROUTE } from "../routes.ts";
+import { ColorModeButton } from "./ColorModeButton.tsx";
 import { FileProblems } from "./FileProblems.tsx";
 
 interface PageProps {
@@ -69,6 +70,7 @@ export function Page({ title, repository, actions, children }: PageProps) {
         <div className="flex flex-none items-center gap-2">
           {mockData && <Badge variant="secondary">Mock data</Badge>}
           {actions}
+          <ColorModeButton />
         </div>
       </header>
       <FileProblems />
