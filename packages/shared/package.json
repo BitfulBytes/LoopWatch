@@ -7,8 +7,11 @@
     "./calls": "./src/calls.ts",
     "./file-changes": "./src/file-changes.ts",
     "./group-by-repository": "./src/group-by-repository.ts",
+    "./listed-session": "./src/listed-session.ts",
+    "./opened-sessions": "./src/opened-sessions.ts",
     "./plural": "./src/plural.ts",
     "./prompt": "./src/prompt.ts",
+    "./session-summary": "./src/session-summary.ts",
     "./session-title": "./src/session-title.ts",
     "./timeline": "./src/timeline.ts",
     "./tool-input": "./src/tool-input.ts"
@@ -19,5 +22,8 @@
   },
   "dependencies": {
     "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@loopwatch/fixtures": "workspace:*"
   }
 }

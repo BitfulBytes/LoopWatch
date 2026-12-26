@@ -1,10 +1,9 @@
-import type { AgentEvent } from "@loopwatch/shared";
-import { collectCalls, runningCalls } from "@loopwatch/shared/calls";
-import { sessionTitle } from "@loopwatch/shared/session-title";
-import { ownWork, toTimeline } from "@loopwatch/shared/timeline";
-import { readIdleAfterMs } from "./idle-after.ts";
+import { collectCalls, runningCalls } from "./calls.ts";
+import type { AgentEvent } from "./event.ts";
 import { buildRunStrip, type RunSegment } from "./run-strip.ts";
 import { findOutcome, type SessionOutcome } from "./session-outcome.ts";
+import { sessionTitle } from "./session-title.ts";
+import { ownWork, toTimeline } from "./timeline.ts";
 
 export interface SessionSummary {
   id: string;
@@ -34,20 +33,20 @@ export interface RepositorySessions {
   sessions: SessionSummary[];
 }
 
-/** Read once, so that an invalid setting stops the server when it starts. */
-const IDLE_AFTER_MS = readIdleAfterMs(process.env.LOOPWATCH_IDLE_MINUTES);
-
 export interface SummaryOptions {
   /** How long a session must be quiet before it is idle. */
-  idleAfterMs?: number;
+  idleAfterMs: number;
   /** The current time, in milliseconds since 1970. */
   now?: number;
 }
 
 /** When an active session becomes idle if nothing more happens, in milliseconds. Null when it is idle. */
-export function idleFrom({ status, startedAt, durationMs }: SessionSummary): number | null {
+export function idleFrom(
+  { status, startedAt, durationMs }: SessionSummary,
+  idleAfterMs: number,
+): number | null {
   if (status === "idle" || startedAt === null || durationMs === null) return null;
-  return Date.parse(startedAt) + durationMs + IDLE_AFTER_MS;
+  return Date.parse(startedAt) + durationMs + idleAfterMs;
 }
 
 /**
@@ -60,7 +59,7 @@ export function idleFrom({ status, startedAt, durationMs }: SessionSummary): num
 export function summarizeSession(
   id: string,
   events: readonly AgentEvent[],
-  { idleAfterMs = IDLE_AFTER_MS, now = Date.now() }: SummaryOptions = {},
+  { idleAfterMs, now = Date.now() }: SummaryOptions,
 ): SessionSummary {
   const timeline = toTimeline(ownWork(events));
   const calls = collectCalls(timeline);

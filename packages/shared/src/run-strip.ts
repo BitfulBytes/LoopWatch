@@ -1,4 +1,4 @@
-import { type Call, callTimes } from "@loopwatch/shared/calls";
+import { type Call, callTimes } from "./calls.ts";
 
 export interface RunSegment {
   /** Counted from the start of the session. */

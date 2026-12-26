@@ -1,3 +1,4 @@
+import type { SessionSummary } from "@loopwatch/shared/session-summary";
 import { cn } from "cn";
 import {
   CircleCheck,
@@ -7,7 +8,6 @@ import {
   SquareTerminal,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import type { SessionSummary } from "../use-session-list.ts";
 
 type Outcome = SessionSummary["outcome"];
 

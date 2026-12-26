@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, type Mock, spyOn } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fixtures } from "@loopwatch/fixtures";
 import { type EventStore, openEventStore } from "./event-store.ts";
 import { MemorySessionStore } from "./memory-session-store.ts";
 import { samplePrompt } from "./sample-event.ts";
@@ -77,6 +78,15 @@ it("lists sessions like the in-memory store", () => {
   expect(store.listSessions()).toEqual(memory.listSessions());
   expect(store.hasSession("old")).toBe(true);
   expect(store.hasSession("unknown")).toBe(false);
+});
+
+it("lists every invented session like the in-memory store", () => {
+  const memory = new MemorySessionStore();
+  for (const sample of Object.values(fixtures)) {
+    memory.append([...sample]);
+    store.append([...sample]);
+  }
+  expect(store.listSessions()).toEqual(memory.listSessions());
 });
 
 it("only reads the events of idle sessions again when they changed", () => {

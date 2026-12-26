@@ -1,6 +1,7 @@
 import { groupByRepository } from "@loopwatch/shared/group-by-repository";
+import { type ListedSession, toListed } from "@loopwatch/shared/listed-session";
 import type { Appended, Batch, EventStore } from "./event-store.ts";
-import { type ListedSession, toListed } from "./listed-session.ts";
+import { IDLE_AFTER_MS } from "./idle-after.ts";
 import { SessionListeners } from "./session-listeners.ts";
 import type { AppendSummary, SessionStore } from "./session-store.ts";
 
@@ -61,7 +62,9 @@ export class SqliteSessionStore implements SessionStore {
   }
 
   listedSession(sessionId: string) {
-    return toListed(sessionId, this.readEvents(sessionId, 0, Number.MAX_SAFE_INTEGER));
+    const stored = this.readEvents(sessionId, 0, Number.MAX_SAFE_INTEGER);
+    const events = stored.map(({ event }) => event);
+    return toListed(sessionId, events, { idleAfterMs: IDLE_AFTER_MS });
   }
 
   hasSession(sessionId: string) {

@@ -1,6 +1,11 @@
-import type { ListedSession } from "./listed-session.ts";
+import type { ListedSession } from "@loopwatch/shared/listed-session";
+import {
+  idleFrom,
+  type RepositorySessions,
+  type SessionSummary,
+} from "@loopwatch/shared/session-summary";
+import { IDLE_AFTER_MS } from "./idle-after.ts";
 import type { SessionStore } from "./session-store.ts";
-import { idleFrom, type RepositorySessions, type SessionSummary } from "./session-summary.ts";
 
 /** The whole list comes first, also after a reconnect. Then only the sessions that changed. */
 export type SessionListMessage =
@@ -29,7 +34,7 @@ export async function followSessionList(
   signal.addEventListener("abort", () => wake());
 
   function noteIdleTime(summary: SessionSummary) {
-    const time = idleFrom(summary);
+    const time = idleFrom(summary, IDLE_AFTER_MS);
     if (time !== null) idleTimes.set(summary.id, time);
   }
 

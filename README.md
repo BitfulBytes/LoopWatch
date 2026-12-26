@@ -134,7 +134,7 @@ Never commit the transcripts. Write an invented line for the test instead.
 | ------------------------------ | --------------------------------------------- |
 | `apps/server`                  | Local service (Bun, Hono), owns the API types |
 | `apps/web`                     | Web UI (React, Vite, Tailwind, shadcn/ui)     |
-| `packages/shared`              | Event schema, its validation, timeline order  |
+| `packages/shared`              | Event schema, timeline order, session summary |
 | `packages/claude-code-adapter` | Claude Code capture and event mapping         |
 | `packages/fixtures`            | Invented sessions for tests and UI work       |
 | `docs/decisions`               | Technical decisions                           |

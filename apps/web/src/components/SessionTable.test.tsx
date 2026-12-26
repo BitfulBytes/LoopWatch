@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import type { SessionSummary } from "@loopwatch/shared/session-summary";
 import { cleanup, render, screen, within } from "@testing-library/react";
-import type { SessionSummary } from "../use-session-list.ts";
 import { SessionTable } from "./SessionTable.tsx";
 
 const failed: SessionSummary = {
