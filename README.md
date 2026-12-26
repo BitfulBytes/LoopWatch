@@ -54,6 +54,18 @@ bun run check
 `bun run format` fixes formatting and safe lint issues. To run only the tests, use `bun run test`;
 plain `bun test` at the root does not give the web tests a DOM.
 
+## Publish
+
+The Pages workflow builds the web app and puts it on GitHub Pages. For now, it only runs when started by
+hand. Pages serves it from `/LoopWatch/`, so it has a build of its own:
+
+```bash
+bun run --cwd apps/web build:pages
+```
+
+Pages answers an unknown address with `404.html`. That is a copy of the app, so a session's address can be
+opened and reloaded.
+
 ## Ports
 
 `bun run start` uses only 4600. `bun run dev` uses 4600 for the server and 5173 for the web app. All

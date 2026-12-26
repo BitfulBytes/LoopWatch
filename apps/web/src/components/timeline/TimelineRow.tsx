@@ -4,7 +4,7 @@ import { type ReactNode, useId } from "react";
 import { Link } from "wouter";
 import { formatDuration } from "@/lib/format-duration.ts";
 import { formatTime } from "@/lib/format-time.ts";
-import { eventHash } from "@/routes.ts";
+import { eventLink } from "@/routes.ts";
 import { useIsSelected } from "@/use-selected-event.ts";
 import { type Activity, activityOf } from "./activity.ts";
 import { LongText } from "./LongText.tsx";
@@ -83,7 +83,7 @@ export function TimelineRow({
         />
         {/* Covers the whole row, so that a click anywhere selects it. */}
         <Link
-          href={eventHash(row.id)}
+          href={eventLink(row.id)}
           aria-describedby={contentId}
           aria-current={selected || undefined}
           className="after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
