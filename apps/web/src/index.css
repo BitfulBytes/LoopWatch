@@ -3,11 +3,12 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/archivo";
 
-/* There is no dark theme yet. This stops shadcn's dark styles from following the system setting. */
+/* `color-mode.ts` puts the class on the root element, because the button can overrule the system setting. */
 @custom-variant dark (&:is(.dark *));
 
 /* The names that shadcn components expect, with the colours of our designs. */
 :root {
+  color-scheme: light;
   --radius: 0.5rem;
   --background: #ffffff;
   --foreground: #1c1f2b;
@@ -27,6 +28,66 @@
   --border: #e9ebf0;
   --input: #e9ebf0;
   --ring: #2036c4;
+
+  /* Ours, not shadcn's. */
+  --logo-dot: #f04a0a;
+  --step: #8b92a5;
+  --failed: #f04a0a;
+  --waited: #ffc233;
+  --waited-stripe: color-mix(in srgb, var(--waited), white 45%);
+  --tested: #1b7f4d;
+  --track: #dde0e8;
+
+  /*
+   * One for each group of row types in `components/timeline/activity.ts`. They stay apart from each other
+   * and from failed and waited for colour-blind people, and stand out from the background by 3:1 or more.
+   */
+  --prompt: #1f3385;
+  --message: #1387cc;
+  --tool: #066357;
+  --command: #7534d8;
+  --file: #4e943e;
+  --test: #cc1993;
+  --failed-text: #b93500;
+  --failed-muted: #fff7f3;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #15171e;
+  --foreground: #e6e8ef;
+  --card: #15171e;
+  --card-foreground: #e6e8ef;
+  --popover: #15171e;
+  --popover-foreground: #e6e8ef;
+  --primary: #97a3ff;
+  --primary-foreground: #10132a;
+  --secondary: #1d2029;
+  --secondary-foreground: #e6e8ef;
+  --muted: #1d2029;
+  --muted-foreground: #9ca3b5;
+  --accent: #232733;
+  --accent-foreground: #e6e8ef;
+  --destructive: #ff6a33;
+  --border: #2b2f3b;
+  --input: #2b2f3b;
+  --ring: #97a3ff;
+
+  --logo-dot: #f1562a;
+  --step: #7f879b;
+  --failed: #f1562a;
+  --waited: #ffc233;
+  --waited-stripe: #dda936;
+  --tested: #4cc38a;
+  --track: #353a48;
+  --prompt: #c8d0fe;
+  --message: #3baefd;
+  --tool: #15908c;
+  --command: #946cee;
+  --file: #6ec179;
+  --test: #f349b5;
+  --failed-text: #ff8b5e;
+  --failed-muted: #271b1a;
 }
 
 @theme inline {
@@ -67,25 +128,24 @@
   --color-ring: var(--ring);
 
   /* Ours, not shadcn's. */
-  --color-logo-dot: #f04a0a;
-  --color-step: #8b92a5;
-  --color-failed: #f04a0a;
-  --color-waited: #ffc233;
-  --color-tested: #1b7f4d;
-  --color-track: #dde0e8;
+  --color-logo-dot: var(--logo-dot);
+  --color-step: var(--step);
+  --color-failed: var(--failed);
+  --color-waited: var(--waited);
+  --color-waited-stripe: var(--waited-stripe);
+  --color-tested: var(--tested);
+  --color-track: var(--track);
+  --color-prompt: var(--prompt);
+  --color-message: var(--message);
+  --color-tool: var(--tool);
+  --color-command: var(--command);
+  --color-file: var(--file);
+  --color-test: var(--test);
+  --color-failed-text: var(--failed-text);
+  --color-failed-muted: var(--failed-muted);
 
-  /*
-   * One for each group of row types in `components/timeline/activity.ts`. They stay apart from each other
-   * and from failed and waited for colour-blind people, and stand out from the background by 3:1 or more.
-   */
-  --color-prompt: #1f3385;
-  --color-message: #1387cc;
-  --color-tool: #066357;
-  --color-command: #7534d8;
-  --color-file: #4e943e;
-  --color-test: #cc1993;
-  --color-failed-text: #b93500;
-  --color-failed-muted: #fff7f3;
+  /* Text on waited and failed, which are bright in both modes. */
+  --color-on-signal: #1c1f2b;
 }
 
 /* Stripes, so that waiting does not depend on its colour. */
@@ -93,7 +153,7 @@
   background-image: repeating-linear-gradient(
     135deg,
     var(--color-waited) 0 3px,
-    color-mix(in srgb, var(--color-waited), white 45%) 3px 6px
+    var(--color-waited-stripe) 3px 6px
   );
 }
 

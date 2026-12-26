@@ -12,6 +12,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { MockDataContext } from "../mock-data.ts";
 import { repositoryName } from "../repository-name.ts";
 import { SESSION_LIST_ROUTE } from "../routes.ts";
+import { ColorModeButton } from "./ColorModeButton.tsx";
 
 interface PageProps {
   title: string;
@@ -57,7 +58,10 @@ export function Page({ title, repository, children }: PageProps) {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        {mockData && <Badge variant="secondary">Mock data</Badge>}
+        <div className="flex flex-none items-center gap-2">
+          {mockData && <Badge variant="secondary">Mock data</Badge>}
+          <ColorModeButton />
+        </div>
       </header>
       <main className="min-h-0 flex-1 overflow-auto [overflow-anchor:none]">{children}</main>
     </div>

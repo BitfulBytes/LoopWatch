@@ -182,7 +182,7 @@ function SegmentLink({ segment, activity, scale, tooltip, isHidden }: SegmentLin
       aria-label={label}
       {...handlers}
       className={cn(
-        "absolute flex items-center overflow-hidden rounded-[2px] font-medium text-[11px]/3.5 text-foreground ring-1 ring-background transition-[opacity,box-shadow]",
+        "absolute flex items-center overflow-hidden rounded-[2px] font-medium text-[11px]/3.5 text-on-signal ring-1 ring-background transition-[opacity,box-shadow]",
         kind === "activity" && `top-0.75 h-2 ${activity.fill}`,
         // Calls run in parallel, so segments can overlap. Failures and waits go on top.
         kind === "waited" && "z-1 h-3.5 bg-waited-stripes",
