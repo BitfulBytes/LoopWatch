@@ -2,8 +2,9 @@
 import { basename, relative, resolve } from "node:path";
 import { type CheckReport, createTranscriptChecker, type Finding } from "./check-transcripts.ts";
 import { isTranscript, transcriptRoot } from "./find-transcripts.ts";
-import { identifyTranscript, type StoredLine } from "./mapping/record.ts";
+import { identifyTranscript } from "./identify-transcript.ts";
 import type { Shape } from "./mapping/shapes.ts";
+import { splitLines } from "./mapping/split-lines.ts";
 import { readLaunchingCall } from "./read-launching-call.ts";
 
 const folder = process.argv[2];
@@ -15,6 +16,7 @@ const found = await Array.fromAsync(
 );
 // Workflows keep a list of their agents beside the transcripts.
 const files = found.filter((file) => basename(file) !== "journal.jsonl");
+const receivedAt = new Date().toISOString();
 const checker = createTranscriptChecker();
 const sessions = Map.groupBy(files.sort(), (file) => identifyTranscript(file).sessionId);
 for (const group of sessions.values()) {
@@ -22,7 +24,7 @@ for (const group of sessions.values()) {
     await Promise.all(
       group.map(async (file) => ({
         file,
-        lines: await readStoredLines(file),
+        lines: splitLines(await Bun.file(file).bytes(), { file, receivedAt }),
         launchedByCallId: await readLaunchingCall(file),
       })),
     ),
@@ -36,18 +38,6 @@ if (!folder) {
   );
   console.log(`\nFiles that LoopWatch does not follow: ${skipped.length}`);
   for (const name of names) console.log(`  in ${hideIds(name) || basename(root)}`);
-}
-
-async function readStoredLines(file: string): Promise<StoredLine[]> {
-  const receivedAt = new Date().toISOString();
-  const texts = (await Bun.file(file).text()).split("\n");
-  if (texts.at(-1) === "") texts.pop();
-  let offset = 0;
-  return texts.map((text) => {
-    const line = { file, offset, text, receivedAt };
-    offset += Buffer.byteLength(text) + 1;
-    return line;
-  });
 }
 
 function print(report: CheckReport) {

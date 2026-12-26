@@ -3,6 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
+import { identifyTranscript } from "./identify-transcript.ts";
 import { createTranscriptMapper } from "./mapping/map-transcript.ts";
 import type { JsonObject } from "./mapping/record.ts";
 import {
@@ -84,7 +85,7 @@ describe("parallel and nested subagents", () => {
 
   async function map(file: string, records: JsonObject[]) {
     const launchedByCallId = await readLaunchingCall(file);
-    const mapLine = createTranscriptMapper(file, {
+    const mapLine = createTranscriptMapper(identifyTranscript(file), {
       repositoryPath: "/work/demo",
       launchedByCallId,
     });

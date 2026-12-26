@@ -1,7 +1,8 @@
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
+import { identifyTranscript } from "./identify-transcript.ts";
 import { createForkTracker } from "./mapping/fork.ts";
 import { createTranscriptMapper } from "./mapping/map-transcript.ts";
-import { asObject, asString, identifyTranscript, type StoredLine } from "./mapping/record.ts";
+import { asObject, asString, type StoredLine } from "./mapping/record.ts";
 import {
   addRecords,
   createSessionRecords,
@@ -59,7 +60,7 @@ export function createTranscriptChecker() {
     const requested = new Set<string>();
     const [first] = transcripts;
     const session = createSessionRecords(first ? identifyTranscript(first.file).sessionId : "");
-    for (const { file, lines } of transcripts) addRecords(session, file, lines);
+    for (const { lines } of transcripts) addRecords(session, lines);
     for (const transcript of transcripts) checkTranscript(transcript, requested, session);
 
     for (const { file, lines, launchedByCallId } of transcripts) {
@@ -77,8 +78,9 @@ export function createTranscriptChecker() {
     session: SessionRecords,
   ) {
     totals.transcripts += 1;
-    const { sessionId, subagentId } = identifyTranscript(file);
-    const map = createTranscriptMapper(file, { repositoryPath: "/", launchedByCallId });
+    const identity = identifyTranscript(file);
+    const { sessionId, subagentId } = identity;
+    const map = createTranscriptMapper(identity, { repositoryPath: "/", launchedByCallId });
     const trackFork = createForkTracker(sessionId);
     const eventIds = new Set<string>();
     const open = new Map<string, Place>();

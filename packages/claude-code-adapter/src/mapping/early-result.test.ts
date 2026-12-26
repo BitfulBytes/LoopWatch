@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
 import { toTimeline } from "@loopwatch/shared/timeline";
+import { identifyTranscript } from "../identify-transcript.ts";
 import { createTranscriptMapper } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
 import {
@@ -15,7 +16,10 @@ import {
 
 /** Maps a transcript as it is stored: an event that comes again replaces the first one. */
 function map(records: JsonObject[]): AgentEvent[] {
-  const mapLine = createTranscriptMapper(FILE, { repositoryPath: "/work", launchedByCallId: null });
+  const mapLine = createTranscriptMapper(identifyTranscript(FILE), {
+    repositoryPath: "/work",
+    launchedByCallId: null,
+  });
   const events = new Map<string, AgentEvent>();
   for (const event of storedLines(records).flatMap(mapLine)) {
     expect(agentEventSchema.parse(event)).toEqual(event);
@@ -79,7 +83,7 @@ describe("a result written before its request", () => {
     const block = (id: string) => ({ type: "tool_result", tool_use_id: id, content: id });
     const both = at(userMessage("t1", "c1", ["call-1", "call-2", "call-3"].map(block)), 3);
     const third = at(toolCall("c3", "p1", "call-3", "Read", {}), 1);
-    const mapLine = createTranscriptMapper(FILE, {
+    const mapLine = createTranscriptMapper(identifyTranscript(FILE), {
       repositoryPath: "/work",
       launchedByCallId: null,
     });

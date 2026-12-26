@@ -1,11 +1,7 @@
 import { basename, dirname, join } from "node:path";
+import { identifyTranscript, subagentSessionFolder } from "./identify-transcript.ts";
 import { savedOutputPath } from "./mapping/cut-output.ts";
-import {
-  asObject,
-  identifyTranscript,
-  type StoredLine,
-  subagentSessionFolder,
-} from "./mapping/record.ts";
+import { asObject, type StoredLine } from "./mapping/record.ts";
 
 /**
  * Reads the full text of an output that is cut in this line. Null when nothing is cut, or when the

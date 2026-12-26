@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
+import { identifyTranscript } from "../identify-transcript.ts";
 import { createTranscriptMapper } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
 import {
@@ -16,7 +17,10 @@ const KINDS = ["tool.call.", "approval.", "collector.warning"];
 
 /** Maps a transcript, and gives the events about its tool calls after checking them. */
 function map(records: JsonObject[], fullOutput?: string): AgentEvent[] {
-  const mapLine = createTranscriptMapper(FILE, { repositoryPath: "/work", launchedByCallId: null });
+  const mapLine = createTranscriptMapper(identifyTranscript(FILE), {
+    repositoryPath: "/work",
+    launchedByCallId: null,
+  });
   return storedLines(records)
     .map((line, index) => (index === records.length - 1 ? { ...line, fullOutput } : line))
     .flatMap(mapLine)
@@ -116,7 +120,10 @@ describe("a successful call", () => {
 });
 
 it("comes before the file change that is a detail of it", () => {
-  const mapLine = createTranscriptMapper(FILE, { repositoryPath: "/work", launchedByCallId: null });
+  const mapLine = createTranscriptMapper(identifyTranscript(FILE), {
+    repositoryPath: "/work",
+    launchedByCallId: null,
+  });
   const events = storedLines([
     toolCall("c1", "p1", "call-1", "Write", { file_path: "/work/a", content: "" }),
     toolResult("t1", "c1", "call-1", "File created successfully at: /work/a"),
