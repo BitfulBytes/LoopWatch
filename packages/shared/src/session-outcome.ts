@@ -59,7 +59,8 @@ export function findOutcome(
   const commands = calls.filter((call) => call.isCommand);
   const tests = calls.filter((call) => call.isTest);
   const lastTest = lastFinished(tests);
-  const unresolved = [lastFinished(commands), lastTest].find(
+  const lastKnownTest = lastTest?.hasTestResult ? lastTest : undefined;
+  const unresolved = [lastFinished(commands), lastKnownTest].find(
     (call) => call?.result === "error" && call.resultIndex > lastChange,
   );
   if (unresolved) {
@@ -78,15 +79,18 @@ export function findOutcome(
       (call.result === null || call.result === "interrupted") &&
       call.index > (lastTest?.index ?? -1),
   );
-  if (lastTest?.result === "completed" && !unfinishedTest && lastTest.index > lastChange) {
+  const isUpToDate = lastTest !== undefined && !unfinishedTest && lastTest.index > lastChange;
+  if (isUpToDate && lastKnownTest?.result === "completed") {
     const outcomeReason = "Last tests had no failure";
     return { outcome: "tested", outcomeReason, outcomeDetail: work };
   }
   if (changes.files > 0) {
     let outcomeDetail = "no tests run";
     if (unfinishedTest) outcomeDetail = "tests did not finish";
-    else if (lastTest) {
-      outcomeDetail = lastTest.result === "error" ? "last tests failed" : "not tested since";
+    else if (lastKnownTest?.result === "error") {
+      outcomeDetail = "last tests failed";
+    } else if (lastTest) {
+      outcomeDetail = isUpToDate ? "test result unknown" : "not tested since";
     }
     return { outcome: "changed", outcomeReason: describeChanges(changes), outcomeDetail };
   }

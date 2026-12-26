@@ -171,6 +171,52 @@ describe("a command in the background", () => {
   });
 });
 
+describe("a command that runs tests", () => {
+  const onlyTests = (events: AgentEvent[]) => events.filter(({ type }) => type.startsWith("test."));
+
+  it("has test events, which are details of the command", () => {
+    const events = map([request("npm test"), success("ok")]);
+    expect(onlyTests(events)).toMatchObject([
+      {
+        type: "test.started",
+        actor: "assistant",
+        callId: "call-1",
+        parentEventId: `${SESSION}:c-call-1:command.started`,
+        inferred: true,
+      },
+      {
+        type: "test.completed",
+        actor: "tool",
+        callId: "call-1",
+        parentEventId: `${SESSION}:t-call-1:command.completed`,
+        inferred: true,
+      },
+    ]);
+  });
+
+  it("says that the tests failed", () => {
+    const events = map([request("npm test"), failure("Exit code 1")]);
+    expect(onlyTests(events).at(-1)).toMatchObject({
+      type: "test.failed",
+      parentEventId: `${SESSION}:t-call-1:command.failed`,
+    });
+  });
+
+  it.each([
+    ["npm test | tail", success("1 failed")],
+    ["npm test | tail", failure("Exit code 1")],
+    ["npm test", success("Command running in background with ID: b1.", { backgroundTaskId: "b1" })],
+  ])("has only its start when nothing says how the tests ended: %s", (command, result) => {
+    const events = map([request(command), result]);
+    expect(onlyTests(events).map(({ type }) => type)).toEqual(["test.started"]);
+  });
+
+  it("has them when the result was written first", () => {
+    const events = map([success("ok"), request("npm test")]);
+    expect(onlyTests(events).map(({ type }) => type)).toEqual(["test.started", "test.completed"]);
+  });
+});
+
 it("is not reported for other tools, or for a result whose request was lost", () => {
   const read = toolCall("c1", "p1", "call-1", "Read", { file_path: "/work/demo/a" });
   expect(onlyCommands(map([read, success("tick")]))).toEqual([]);

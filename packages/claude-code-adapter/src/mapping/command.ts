@@ -1,6 +1,7 @@
 import type { AgentEventOf } from "@loopwatch/shared";
 import type { CreateEventMapper, EventDraft } from "./event-mapper.ts";
 import { asObject, asString, type TranscriptRecord, textBlocks } from "./record.ts";
+import { findTestRun, type TestRun } from "./test-command.ts";
 import { createToolCallMapper } from "./tool-call.ts";
 
 type Output = AgentEventOf<"tool.call.completed">["payload"]["output"];
@@ -14,10 +15,14 @@ const SHELL_TOOLS = new Set(["Bash", "PowerShell"]);
  *
  * A command that went to the background only has its start. Its call completes at once, while the
  * command is still running.
+ *
+ * A command that runs tests also gives test events. How the tests ended is left out when the command does
+ * not tell.
  */
 export const createCommandMapper: CreateEventMapper = () => {
   const mapToolCall = createToolCallMapper();
-  const commandCalls = new Set<string>();
+  /** The commands without a result yet, and the tests that they run. */
+  const commandCalls = new Map<string, TestRun | null>();
 
   return (record) => {
     // Claude Code writes one record per call and one per result, also for calls that ran in parallel.
@@ -25,28 +30,38 @@ export const createCommandMapper: CreateEventMapper = () => {
       if (call.type === "tool.call.started") {
         const command = asString(asObject(call.payload.input)?.command);
         if (!call.callId || !SHELL_TOOLS.has(call.payload.tool) || command === null) return [];
-        commandCalls.add(call.callId);
+        const testRun = findTestRun(command);
+        commandCalls.set(call.callId, testRun);
         return [
           detail(call, {
             type: "command.started",
             // The shell keeps its directory between calls, and the record has the current one.
             payload: { command, cwd: asString(record.data.cwd) },
           }),
+          ...(testRun ? [testDetail(call, "started")] : []),
         ];
       }
 
       if (call.type === "tool.call.completed" || call.type === "tool.call.failed") {
-        if (!call.callId || !commandCalls.delete(call.callId)) return [];
+        const testRun = commandCalls.get(call.callId ?? "");
+        if (!call.callId || testRun === undefined) return [];
+        commandCalls.delete(call.callId);
         const output = outputText(call.payload.output);
         const { durationMs } = call.payload;
         if (call.type === "tool.call.failed") {
           const { reason } = call.payload;
           const exitCode = reason === "error" ? findExitCode(output) : null;
           const payload = { reason, output, exitCode, durationMs };
-          return [detail(call, { type: "command.failed", payload })];
+          return [
+            detail(call, { type: "command.failed", payload }),
+            ...(testRun?.reportsResult ? [testDetail(call, "failed")] : []),
+          ];
         }
         if (isInBackground(record, output)) return [];
-        return [detail(call, { type: "command.completed", payload: { output, durationMs } })];
+        return [
+          detail(call, { type: "command.completed", payload: { output, durationMs } }),
+          ...(testRun?.reportsResult ? [testDetail(call, "completed")] : []),
+        ];
       }
     }
     return [];
@@ -58,6 +73,22 @@ type Detail<D = CommandDraft> = D extends CommandDraft ? Pick<D, "type" | "paylo
 
 function detail({ type, actor, callId }: EventDraft, draft: Detail): EventDraft {
   return { ...draft, actor, callId, parentType: type } as EventDraft;
+}
+
+/** Always inferred, because only the text of the command says that it runs tests. */
+function testDetail(
+  { actor, callId }: EventDraft,
+  state: "started" | "completed" | "failed",
+): EventDraft {
+  const parentType = `command.${state}` as const;
+  return {
+    type: `test.${state}`,
+    actor,
+    callId,
+    parentType,
+    inferred: true,
+    payload: {},
+  } as EventDraft;
 }
 
 function outputText(output: Output): string {

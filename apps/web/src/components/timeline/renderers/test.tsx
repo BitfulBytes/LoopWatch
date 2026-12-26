@@ -3,16 +3,18 @@ import type { StepRow } from "../rows.ts";
 import { StepFrame } from "../StepFrame.tsx";
 
 export function TestRow({ row, longestMs }: { row: StepRow; longestMs: number }) {
+  const { command, hasTestResult, result } = row.call;
+  // Weaker than "passed", which nothing records.
+  const ending = hasTestResult ? "No failure reported" : "Test result unknown";
   return (
     <StepFrame
       row={row}
       longestMs={longestMs}
       icon={FlaskConical}
       type="Test"
-      // Weaker than "passed", which nothing records.
-      note={row.call.result === "completed" ? "No failure reported" : undefined}
+      note={result === "completed" ? ending : undefined}
     >
-      {row.call.command ?? "Unknown command"}
+      {command ?? "Unknown command"}
     </StepFrame>
   );
 }

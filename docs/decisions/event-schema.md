@@ -41,6 +41,11 @@ general one:
 Claude Code records a command, not a test run. LoopWatch recognises tests from the command text, which
 can be wrong. `test.completed` means only that the command reported no failure.
 
+- Common test runners are recognised, and scripts named after tests (LW-89). A script such as `bun run check`
+  can run tests too, but its name does not say so, so it is not.
+- A test run without `test.completed` or `test.failed` has an unknown result. In `bun test | tail`, the command
+  returns what `tail` does. In the background, it is still running.
+
 ### 5. `id` is built from the source
 
 - `id` is `<session>:<record>:<type>`, so reading a line twice gives the same event. The record

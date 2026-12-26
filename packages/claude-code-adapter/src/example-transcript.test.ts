@@ -83,6 +83,7 @@ describe("the example transcript", () => {
     const command = "npm test -- tests/reports/daily-sales.test.ts";
     const runs = calls().filter((call) => call.command === command);
     expect(runs.map(({ result }) => result)).toEqual(["error", "completed"]);
+    expect(ofType("test.started")).toHaveLength(6);
     const [failed, passed] = runs.map(({ resultAt }) => resultAt ?? Number.NaN);
     const changedAt = ofType("file.changed").map(({ occurredAt }) => Date.parse(occurredAt ?? ""));
     expect(changedAt.some((at) => at > Number(failed) && at < Number(passed))).toBe(true);
