@@ -3,6 +3,8 @@
 A web page for understanding coding-agent sessions and improving the next run. It opens Claude Code
 transcripts in your browser, without a server.
 
+**Open it at <https://bitfulbytes.github.io/LoopWatch/>.**
+
 ## Requirements
 
 [Bun](https://bun.sh) 1.5 or later (the version CI uses is in `.bun-version`). Node.js is not needed.
@@ -46,8 +48,7 @@ plain `bun test` at the root does not give the web tests a DOM.
 
 ## Publish
 
-The Pages workflow builds the web app and puts it on GitHub Pages. For now, it only runs when started by
-hand. Pages serves it from `/LoopWatch/`, so it has a build of its own:
+The Pages workflow builds the web app and puts it on GitHub Pages after every merge to `main`. Pages serves it from `/LoopWatch/`, so it has a build of its own:
 
 ```bash
 bun run --cwd apps/web build:pages
@@ -56,6 +57,10 @@ bun run --cwd apps/web build:pages
 Pages answers an unknown address with `404.html`. That is a copy of the app, so a session's address can be
 opened and reloaded. `example.html` is another copy, because sites that preview a shared link to the
 example do not read the page that comes with a "not found".
+
+Builds have a content security policy (`apps/web/content-security-policy.ts`). It stops the page from
+loading anything from other sites or sending anything to them. Development has no policy, so check a build
+after adding something that loads files or runs code in a new way.
 
 ## Check that transcripts are understood
 

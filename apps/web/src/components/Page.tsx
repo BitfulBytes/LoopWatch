@@ -84,11 +84,11 @@ export function PageFrame({ documentTitle, breadcrumbs, actions, children }: Pag
             <BreadcrumbItem>
               <Link
                 href={SESSION_LIST_ROUTE}
-                className="flex items-center gap-2 py-3 font-semibold text-foreground transition-colors hover:text-primary"
+                className="-mx-2 flex items-center gap-2 px-2 py-3 font-semibold text-foreground transition-colors hover:text-primary"
               >
                 <Logo />
-                {/* In a narrow window the title needs the room. */}
-                <span className={breadcrumbs ? "max-md:sr-only" : undefined}>LoopWatch</span>
+                {/* Beside the name, a repository that is also called LoopWatch looks like a repetition. */}
+                <span className={breadcrumbs ? "sr-only" : undefined}>LoopWatch</span>
               </Link>
             </BreadcrumbItem>
             {breadcrumbs}
