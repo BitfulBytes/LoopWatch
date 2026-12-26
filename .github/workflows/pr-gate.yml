@@ -133,3 +133,5 @@ jobs:
 
           gh pr merge "$PR_NUMBER" --squash --match-head-commit "$HEAD_SHA"
           gh workflow run ci.yml --ref main # a merge with this token does not start it
+          # Going live (LW-85) turns this on, to publish each merge:
+          # gh workflow run pages.yml --ref main

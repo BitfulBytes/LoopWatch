@@ -7,7 +7,7 @@ import type { OpenedSessions } from "@loopwatch/shared/opened-sessions";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "./App.tsx";
 import { openedFixtures } from "./opened-fixtures.ts";
-import { addSessions, clearSessions } from "./opened-sessions.ts";
+import { clearSessions, openSessions } from "./opened-sessions.ts";
 
 type Sessions = Record<string, readonly AgentEvent[]>;
 
@@ -17,9 +17,9 @@ const opened = (sessions: Sessions): OpenedSessions => ({
   ),
   events: new Map(Object.entries(sessions)),
 });
-const add = (sessions: Sessions) => act(() => addSessions(opened(sessions)));
-const addFixtures = (...names: FixtureName[]) =>
-  add(Object.fromEntries(names.map((name) => [name, fixtures[name]])));
+const openAll = (sessions: Sessions) => act(() => openSessions(opened(sessions)));
+const openFixtures = (...names: FixtureName[]) =>
+  openAll(Object.fromEntries(names.map((name) => [name, fixtures[name]])));
 
 function open(path: string) {
   window.history.replaceState(null, "", path);
@@ -44,7 +44,7 @@ afterEach(() => {
 
 describe("session list", () => {
   it("links to each session, by its title", () => {
-    addFixtures("clean-run", "forked-session");
+    openFixtures("clean-run", "forked-session");
     open("/");
     expect(screen.getByRole("heading", { name: "bookshop-api" })).toBeDefined();
     expect(links().map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
@@ -56,24 +56,24 @@ describe("session list", () => {
   it("says so when none are open, also after clearing them", () => {
     open("/");
     expect(screen.getByRole("heading", { name: "No sessions open" })).toBeDefined();
-    addFixtures("clean-run");
+    openFixtures("clean-run");
     expect(names()).toEqual([FILTER_BY_LANGUAGE]);
     act(clearSessions);
     expect(screen.getByRole("heading", { name: "No sessions open" })).toBeDefined();
   });
 
   it("puts added sessions in their place, and keeps the focus", () => {
-    addFixtures("clean-run");
+    openFixtures("clean-run");
     open("/");
     const [link] = links();
     link?.focus();
-    addFixtures("forked-session");
+    openFixtures("clean-run", "forked-session");
     expect(names()).toEqual([FILTER_BY_PRICE, FILTER_BY_LANGUAGE]);
     expect(document.activeElement).toBe(link as HTMLElement);
   });
 
   it("opens a session, and goes back to the same list", () => {
-    addFixtures("clean-run");
+    openFixtures("clean-run");
     open("/");
     fireEvent.click(screen.getByRole("link", { name: FILTER_BY_LANGUAGE }));
     expect(heading(FILTER_BY_LANGUAGE)).toBeDefined();
@@ -86,24 +86,24 @@ describe("session list", () => {
 });
 
 describe("session view", () => {
-  it("shows a longer version of the session when that is added", () => {
+  it("shows a longer version of the session when that is opened", () => {
     const events = fixtures["clean-run"];
-    add({ "clean-run": events.slice(0, 2) });
+    openAll({ "clean-run": events.slice(0, 2) });
     open("/sessions/clean-run");
     expect(rowIds()).toEqual(events.slice(0, 2).map(({ id }) => id));
-    add({ "clean-run": events.slice(0, 4) });
+    openAll({ "clean-run": events.slice(0, 4) });
     expect(rowIds()).toEqual(events.slice(0, 4).map(({ id }) => id));
   });
 
   it.each(["a/b?c", "%41", "100%", "a b"])("opens the session whose ID is %j", (id) => {
-    add({ [id]: fixtures["clean-run"] });
+    openAll({ [id]: fixtures["clean-run"] });
     open("/");
     fireEvent.click(screen.getByRole("link", { name: FILTER_BY_LANGUAGE }));
     expect(rowIds()).not.toBeEmpty();
   });
 
   it("links a fork to its parent by name", () => {
-    addFixtures("clean-run", "forked-session");
+    openFixtures("clean-run", "forked-session");
     open("/sessions/forked-session");
     expect(heading(FILTER_BY_PRICE)).toBeDefined();
     fireEvent.click(screen.getByRole("link", { name: FILTER_BY_LANGUAGE }));
@@ -111,7 +111,7 @@ describe("session view", () => {
   });
 
   it("says when a fork's parent is not open", () => {
-    addFixtures("forked-session");
+    openFixtures("forked-session");
     open("/sessions/forked-session");
     expect(screen.getByText("Forked from session clean-ru, which is not open")).toBeDefined();
   });
@@ -126,7 +126,7 @@ describe("session view", () => {
 
 it("shows every invented session without a request", () => {
   const fetched: Mock<typeof fetch> = spyOn(globalThis, "fetch");
-  act(() => addSessions(openedFixtures));
+  act(() => openSessions(openedFixtures));
   open("/");
   expect(links()).toHaveLength(Object.keys(fixtures).length);
   cleanup();

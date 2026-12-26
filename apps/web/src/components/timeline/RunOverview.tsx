@@ -5,7 +5,7 @@ import { memo, type Ref, type RefObject, useMemo, useRef, useState } from "react
 import { Link } from "wouter";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
 import { formatTime, timeTicks } from "@/lib/format-time.ts";
-import { eventHash } from "@/routes.ts";
+import { eventLink } from "@/routes.ts";
 import { ACTIVITIES, type Activity, activityOf } from "./activity.ts";
 import type { FilteredRows } from "./filter.ts";
 import { ListPosition } from "./ListPosition.tsx";
@@ -178,7 +178,7 @@ function SegmentLink({ segment, activity, scale, tooltip, isHidden }: SegmentLin
       handle={tooltip}
       payload={label}
       delay={0}
-      render={<Link href={eventHash(row.id)} />}
+      render={<Link href={eventLink(row.id)} />}
       aria-label={label}
       {...handlers}
       className={cn(

@@ -90,7 +90,7 @@ export const createToolCallMapper: CreateEventMapper = () => {
         started,
         ended: time,
         isQuestion: questions.has(callId),
-        othersEnded: [...endedAt].flatMap(([id, ended]) => (id === callId ? [] : ended)),
+        othersEnded: () => [...endedAt].flatMap(([id, ended]) => (id === callId ? [] : ended)),
       });
       if (!Number.isNaN(time)) endedAt.set(callId, time);
 
@@ -209,8 +209,8 @@ interface CallTimes {
   started: number | undefined;
   ended: number;
   isQuestion: boolean;
-  /** When the calls before it ended. */
-  othersEnded: readonly number[];
+  /** When the calls before it ended. Listing them takes long in a long session, and few calls need it. */
+  othersEnded: () => readonly number[];
 }
 
 function findTiming(
@@ -237,10 +237,10 @@ function findTiming(
 function askedAt(
   requested: number | undefined,
   answered: number | undefined,
-  othersEnded: readonly number[],
+  othersEnded: () => readonly number[],
 ): number | undefined {
   if (requested === undefined || answered === undefined) return undefined;
-  const previousEnded = othersEnded.findLast((time) => time <= answered);
+  const previousEnded = othersEnded().findLast((time) => time <= answered);
   return Math.max(requested, previousEnded ?? requested);
 }
 

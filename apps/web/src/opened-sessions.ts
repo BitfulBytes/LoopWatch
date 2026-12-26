@@ -1,4 +1,3 @@
-import { groupByRepository } from "@loopwatch/shared/group-by-repository";
 import type { OpenedSessions } from "@loopwatch/shared/opened-sessions";
 import { useSyncExternalStore } from "react";
 
@@ -14,34 +13,16 @@ export function useOpenedSessions(): OpenedSessions {
 }
 
 /**
- * Adds sessions to the ones that are open. A session that is open already is replaced, unless the added
- * one has fewer events, because then it comes from an older copy of the file.
+ * Replaces the sessions that are open. To add some, give the ones that are open as well: a new file can
+ * change an earlier session, so `openTranscripts` maps all files again.
  */
-export function addSessions(added: OpenedSessions) {
-  const events = new Map(opened.events);
-  const listed = new Map(listedSessions(opened));
-  for (const [id, session] of listedSessions(added)) {
-    const addedEvents = added.events.get(id) ?? [];
-    if (addedEvents.length < (events.get(id)?.length ?? 0)) continue;
-    events.set(id, addedEvents);
-    listed.set(id, session);
-  }
-  replace({ repositories: groupByRepository(listed.values()), events });
+export function openSessions(sessions: OpenedSessions) {
+  opened = sessions;
+  for (const listener of listeners) listener();
 }
 
 export function clearSessions() {
-  replace(NONE);
-}
-
-function listedSessions({ repositories }: OpenedSessions) {
-  return repositories.flatMap(({ path, sessions }) =>
-    sessions.map((summary) => [summary.id, { path, summary }] as const),
-  );
-}
-
-function replace(next: OpenedSessions) {
-  opened = next;
-  for (const listener of listeners) listener();
+  openSessions(NONE);
 }
 
 function subscribe(listener: () => void) {
