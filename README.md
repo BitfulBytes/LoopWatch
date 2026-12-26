@@ -9,8 +9,9 @@ A local-first playground for understanding coding-agent sessions and improving t
 ## Status
 
 LoopWatch is becoming a transcript viewer: a web page that opens Claude Code transcripts in the browser,
-without a server. The pages no longer show live sessions, and cannot open your own files yet. To follow
-live sessions, use the last version that did, and its README:
+without a server. Drop your transcripts on the page, or choose them with the button. They are `.jsonl`
+files in `~/.claude/projects`, which is a hidden folder. They stay in the browser's memory, so a refresh
+clears them. The pages no longer show live sessions. To follow live sessions, use the last version that did, and its README:
 
 ```bash
 git checkout local-capture
@@ -28,7 +29,8 @@ bun run dev:fixtures
 Then open <http://127.0.0.1:5173>. It opens the invented sessions from `packages/fixtures` in the web app
 itself, and the page says "Mock data". The app reloads when you change the code.
 
-`bun run dev` starts the web app without any sessions, and the server.
+`bun run dev` starts the web app without any sessions, and the server. For files to open there, write the
+example session with `bun run write-example <folder>`.
 
 To send the server a session event by event, start it without any and replay one:
 

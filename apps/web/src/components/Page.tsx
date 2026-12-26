@@ -8,20 +8,29 @@ import {
   BreadcrumbList,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb.tsx";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty.tsx";
 import { MockDataContext } from "../mock-data.ts";
 import { repositoryName } from "../repository-name.ts";
 import { SESSION_LIST_ROUTE } from "../routes.ts";
+import { FileProblems } from "./FileProblems.tsx";
 
 interface PageProps {
   title: string;
   /** Path of the repository the page is about, shown before the title. */
   repository?: string;
+  /** Buttons for the whole page, at the end of the header. */
+  actions?: ReactNode;
   children: ReactNode;
 }
 
 /** The frame every page shares: the header with where you are, and a scrolling area below it. */
-export function Page({ title, repository, children }: PageProps) {
+export function Page({ title, repository, actions, children }: PageProps) {
   const mockData = useContext(MockDataContext);
 
   return (
@@ -57,8 +66,12 @@ export function Page({ title, repository, children }: PageProps) {
             </BreadcrumbItem>
           </BreadcrumbList>
         </Breadcrumb>
-        {mockData && <Badge variant="secondary">Mock data</Badge>}
+        <div className="flex flex-none items-center gap-2">
+          {mockData && <Badge variant="secondary">Mock data</Badge>}
+          {actions}
+        </div>
       </header>
+      <FileProblems />
       <main className="min-h-0 flex-1 overflow-auto [overflow-anchor:none]">{children}</main>
     </div>
   );
@@ -68,16 +81,19 @@ interface PageMessageProps {
   title: string;
   /** What the user can do about it. */
   children?: ReactNode;
+  /** A button that does it. */
+  action?: ReactNode;
 }
 
 /** For a page that has nothing else to show. */
-export function PageMessage({ title, children }: PageMessageProps) {
+export function PageMessage({ title, children, action }: PageMessageProps) {
   return (
     <Empty role="status" className="h-full">
       <EmptyHeader>
         <EmptyTitle>{title}</EmptyTitle>
         {children && <EmptyDescription>{children}</EmptyDescription>}
       </EmptyHeader>
+      {action && <EmptyContent>{action}</EmptyContent>}
     </Empty>
   );
 }
