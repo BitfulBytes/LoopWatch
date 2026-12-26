@@ -10,10 +10,9 @@ function at(uuid: string, second: number, more: JsonObject = {}): JsonObject {
 }
 
 function session(sessionId: string, records: JsonObject[]) {
-  const file = `/transcripts/-work-demo/${sessionId}.jsonl`;
   const session = createSessionRecords(sessionId);
   // Copies carry the ID of the session they are in, unless a test says otherwise.
-  addRecords(session, file, storedLines(records.map((record) => ({ sessionId, ...record }))));
+  addRecords(session, storedLines(records.map((record) => ({ sessionId, ...record }))));
   return session;
 }
 

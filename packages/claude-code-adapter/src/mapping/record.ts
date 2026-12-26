@@ -1,11 +1,16 @@
-import { basename, dirname } from "node:path";
-import type { TranscriptLine } from "../read-lines.ts";
-
-/** What is stored for each transcript line, which is all that mapping may use. */
-export type StoredLine = Pick<TranscriptLine, "file" | "offset" | "text" | "receivedAt"> & {
+/** One line of a transcript, which is all that mapping may use. */
+export interface StoredLine {
+  /** Names the transcript, usually with its path. */
+  file: string;
+  /** Byte offset where the line starts. */
+  offset: number;
+  /** The line without its line ending. It may not be valid JSON. */
+  text: string;
+  /** When LoopWatch read the line, as an ISO 8601 timestamp. */
+  receivedAt: string;
   /** From `readFullOutput`, stored when the line was first read. */
   fullOutput?: string | null;
-};
+}
 
 export type JsonObject = Record<string, unknown>;
 
@@ -23,29 +28,6 @@ export interface TranscriptRecord {
   forkParentId: string | null;
   /** The complete output, when this record holds a cut one and the full text was found. */
   fullOutput: string | null;
-}
-
-/**
- * Session and subagent of a transcript, from `<session>.jsonl`, `<session>/subagents/agent-<id>.jsonl`
- * or `<session>/subagents/workflows/<workflow>/agent-<id>.jsonl`. Lines that cannot be parsed belong to
- * a session too.
- */
-export function identifyTranscript(file: string): { sessionId: string; subagentId: string | null } {
-  const name = basename(file, ".jsonl");
-  const session = subagentSessionFolder(file);
-  if (session === null) return { sessionId: name, subagentId: null };
-  return { sessionId: basename(session), subagentId: name.replace(/^agent-/, "") };
-}
-
-/** The `<session>` folder that a subagent's transcript is in. Null for the main agent. */
-export function subagentSessionFolder(file: string): string | null {
-  const folder = dirname(file);
-  if (basename(folder) === "subagents") return dirname(folder);
-  const workflows = dirname(folder);
-  const isWorkflow = basename(workflows) === "workflows";
-  return isWorkflow && basename(dirname(workflows)) === "subagents"
-    ? dirname(dirname(workflows))
-    : null;
 }
 
 /** The folder the session was in when this line was written. Not every line says so. */

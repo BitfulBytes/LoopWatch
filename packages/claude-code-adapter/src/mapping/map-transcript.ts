@@ -13,18 +13,13 @@ import { createFileChangeMapper } from "./file-change.ts";
 import { createForkTracker } from "./fork.ts";
 import { createGoalMapper } from "./goal.ts";
 import { createHookMapper } from "./hook.ts";
+import type { TranscriptIdentity } from "./identify-records.ts";
 import { createInterruptionMapper } from "./interruption.ts";
 import { createModelChangeMapper } from "./model-change.ts";
 import { createModelRequestMapper } from "./model-request.ts";
 import { createNoticeMapper } from "./notice.ts";
 import { createPromptMapper } from "./prompt.ts";
-import {
-  asObject,
-  asString,
-  identifyTranscript,
-  type StoredLine,
-  type TranscriptRecord,
-} from "./record.ts";
+import { asObject, asString, type StoredLine, type TranscriptRecord } from "./record.ts";
 import { createSessionMapper } from "./session.ts";
 import { createToolCallMapper } from "./tool-call.ts";
 import { createUnmappedMapper } from "./unmapped.ts";
@@ -74,13 +69,15 @@ export interface TranscriptContext {
  * A tool result can be written before its request. It is mapped at once with what is known, and again
  * when the request arrives. Those events have the same IDs and a higher sequence, and replace the first.
  *
+ * The identity comes from `identifyRecords`, or from `identifyTranscript` when the file is still where
+ * Claude Code wrote it.
+ *
  * It only uses its arguments. Claude Code's own files may be gone when events are rebuilt.
  */
 export function createTranscriptMapper(
-  file: string,
+  { sessionId, subagentId }: TranscriptIdentity,
   context: TranscriptContext,
 ): (line: StoredLine) => AgentEvent[] {
-  const { sessionId, subagentId } = identifyTranscript(file);
   const trackFork = createForkTracker(sessionId, context.repeatedFrom);
   const trackEarlyResults = createEarlyResultTracker<StoredLine>();
   const mappers = MAPPERS.map((create) => ({ create, map: create() }));

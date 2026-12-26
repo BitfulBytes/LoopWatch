@@ -1,12 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
+import { identifyTranscript } from "../identify-transcript.ts";
 import { createTranscriptMapper } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
 import { attachment, FILE, storedLines, system, toolCall, toolResult } from "./sample-lines.ts";
 
 /** Maps a transcript, checks every event against the schema and gives those of the types asked for. */
 function map(records: JsonObject[], ...types: AgentEvent["type"][]): AgentEvent[] {
-  const mapLine = createTranscriptMapper(FILE, {
+  const mapLine = createTranscriptMapper(identifyTranscript(FILE), {
     repositoryPath: "/work/demo",
     launchedByCallId: null,
   });

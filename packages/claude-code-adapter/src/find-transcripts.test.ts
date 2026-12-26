@@ -3,7 +3,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { findTranscripts, isTranscript, transcriptRoot } from "./find-transcripts.ts";
-import { identifyTranscript } from "./mapping/record.ts";
+import { identifyTranscript } from "./identify-transcript.ts";
 
 it("looks in the home folder unless CLAUDE_CONFIG_DIR is set", () => {
   expect(transcriptRoot({})).toBe(join(homedir(), ".claude", "projects"));

@@ -1,6 +1,6 @@
-import { stripVTControlCharacters } from "node:util";
 import type { CreateEventMapper } from "./event-mapper.ts";
 import { asString, type JsonObject } from "./record.ts";
+import { stripTerminalCodes } from "./strip-terminal-codes.ts";
 
 /** What Claude Code itself told the user, which the model does not see. */
 export const createNoticeMapper: CreateEventMapper =
@@ -11,7 +11,7 @@ export const createNoticeMapper: CreateEventMapper =
       return [{ type: "subagents.stopped", actor: "system", payload: {} }];
     }
     if (data.subtype !== "informational") return [];
-    const text = stripVTControlCharacters(asString(data.content) ?? "").trim();
+    const text = stripTerminalCodes(asString(data.content) ?? "").trim();
     if (isHookProgress(data, text)) return [];
     const payload = { level: asString(data.level), text };
     return [{ type: "agent.notice", actor: "system", payload }];

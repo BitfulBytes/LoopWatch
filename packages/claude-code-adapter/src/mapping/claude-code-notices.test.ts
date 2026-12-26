@@ -1,12 +1,13 @@
 import { describe, expect, it } from "bun:test";
 import { agentEventSchema } from "@loopwatch/shared";
+import { identifyTranscript } from "../identify-transcript.ts";
 import { createTranscriptMapper } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
 import { FILE, prompt, reply, storedLines, system, userMessage } from "./sample-lines.ts";
 
 /** The events of a system record in the middle of a conversation, without the conversation's own. */
 function map(...records: JsonObject[]) {
-  const mapLine = createTranscriptMapper(FILE, {
+  const mapLine = createTranscriptMapper(identifyTranscript(FILE), {
     repositoryPath: "/work/demo",
     launchedByCallId: null,
   });

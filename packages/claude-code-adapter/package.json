@@ -2,10 +2,13 @@
   "name": "@loopwatch/claude-code-adapter",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./mapping": "./src/mapping/index.ts"
+  },
   "scripts": {
     "follow": "bun src/follow-cli.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.browser.json",
     "test": "bun test"
   },
   "dependencies": {

@@ -136,11 +136,12 @@ export function captureTranscripts(options: CaptureOptions): Capture {
     let map = mapper?.map;
     const callFound = before !== null && before.launchedByCallId !== launchedByCallId;
     if (!map || mapper?.nextOffset !== first.offset || callFound) {
-      const { sessionId } = identifyTranscript(file);
+      const identity = identifyTranscript(file);
+      const { sessionId } = identity;
       const repeated = before === null ? null : createRepeatedRecordFinder(events)(sessionId);
       if (repeated?.undecided) undecided.add(sessionId);
       const repeatedFrom = repeated?.origins;
-      map = createTranscriptMapper(file, { repositoryPath, launchedByCallId, repeatedFrom });
+      map = createTranscriptMapper(identity, { repositoryPath, launchedByCallId, repeatedFrom });
       const earlier = events.linesOf(file).filter(({ offset }) => offset < first.offset);
       const remapped = earlier.flatMap(map);
       if (callFound) replaceEarlier(earlier, remapped);

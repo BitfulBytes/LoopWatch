@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { type AgentEventOf, agentEventSchema } from "@loopwatch/shared";
+import { identifyTranscript } from "../identify-transcript.ts";
 import { createTranscriptMapper } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
 import { FILE, SESSION, storedLines, toolCall, toolResult } from "./sample-lines.ts";
@@ -11,7 +12,7 @@ const SUBAGENT_FILE = `/transcripts/-work-demo/${SESSION}/subagents/agent-a1.jso
 
 /** Maps a transcript, and checks the file changes in it against the schema. */
 function changes(records: JsonObject[], file = FILE): AgentEventOf<"file.changed">[] {
-  const mapLine = createTranscriptMapper(file, {
+  const mapLine = createTranscriptMapper(identifyTranscript(file), {
     repositoryPath: "/work/demo",
     launchedByCallId: null,
   });
