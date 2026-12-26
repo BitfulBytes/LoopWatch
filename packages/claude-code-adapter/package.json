@@ -13,5 +13,8 @@
   },
   "dependencies": {
     "@loopwatch/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@loopwatch/fixtures": "workspace:*"
   }
 }

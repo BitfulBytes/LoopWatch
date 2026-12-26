@@ -128,6 +128,17 @@ without a result.
 What is worth showing needs a mapper. Add the rest to `packages/claude-code-adapter/src/mapping/shapes.ts`.
 Never commit the transcripts. Write an invented line for the test instead.
 
+## Change the example session
+
+`packages/fixtures/src/example-transcript` writes an invented session as real transcript files, for people
+who have none at hand. The story is in its `index.ts`. To see what a change gives, write the files to a
+folder and check them:
+
+```bash
+bun run write-example /tmp/example
+bun run check-transcripts /tmp/example
+```
+
 ## Layout
 
 | Path                           | Contents                                      |

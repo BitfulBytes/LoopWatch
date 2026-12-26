@@ -60,6 +60,9 @@
       "dependencies": {
         "@loopwatch/shared": "workspace:*",
       },
+      "devDependencies": {
+        "@loopwatch/fixtures": "workspace:*",
+      },
     },
     "packages/fixtures": {
       "name": "@loopwatch/fixtures",
