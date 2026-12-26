@@ -4,8 +4,9 @@ import { useMemo } from "react";
 import { Link } from "wouter";
 import type { SessionEvent } from "@/components/timeline/rows.ts";
 import { Timeline } from "@/components/timeline/Timeline.tsx";
+import { buttonVariants } from "@/components/ui/button.tsx";
 import { useOpenedSessions } from "../opened-sessions.ts";
-import { SESSION_LIST_ROUTE } from "../routes.ts";
+import { EXAMPLE_ROUTE, SESSION_LIST_ROUTE } from "../routes.ts";
 import { ChooseFilesButton } from "./ChooseFilesButton.tsx";
 import { MissingFilesNotice } from "./MissingFilesNotice.tsx";
 import { Page, PageMessage } from "./Page.tsx";
@@ -38,7 +39,14 @@ function OpenedSession({ sessionId, events, missing }: OpenedSessionProps) {
 /** After a refresh, or for an address that someone else sent. */
 function SessionNotOpen() {
   return (
-    <Page title="Session not open">
+    <Page
+      title="Session not open"
+      actions={
+        <Link href={EXAMPLE_ROUTE} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          View the example
+        </Link>
+      }
+    >
       <PageMessage
         title="This session is no longer open"
         action={<ChooseFilesButton>Choose files</ChooseFilesButton>}

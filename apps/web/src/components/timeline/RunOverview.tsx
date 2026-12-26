@@ -140,7 +140,12 @@ const Lanes = memo(function Lanes({ segments, shown, scale }: LanesProps) {
         className="relative col-start-2 mt-0.5 h-4 text-[11px]/4 text-muted-foreground tabular-nums"
       >
         {timeTicks(scale).map(({ label, place }) => (
-          <span key={place} className="absolute" style={{ left: `${place * 100}%` }}>
+          // Not all of them fit in a narrow window.
+          <span
+            key={place}
+            className="absolute max-md:even:hidden"
+            style={{ left: `${place * 100}%` }}
+          >
             {label}
           </span>
         ))}

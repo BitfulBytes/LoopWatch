@@ -1,4 +1,6 @@
 export const SESSION_LIST_ROUTE = "/";
+/** Not a session's address, because the example is never among the sessions that are open. */
+export const EXAMPLE_ROUTE = "/example";
 export const SESSION_ROUTE = "/sessions/:sessionId";
 
 /** A percent sign is encoded once more, because the router decodes it before `sessionIdFromRoute` does. */

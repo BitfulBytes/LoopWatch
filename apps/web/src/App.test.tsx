@@ -26,9 +26,10 @@ function open(path: string) {
   render(<App />);
 }
 
+const LANDING_TITLE = /^See what Claude.Code did, step by step$/;
 const FILTER_BY_LANGUAGE = "Let customers filter the book list by language.";
 const FILTER_BY_PRICE = "Now let customers filter by price as well.";
-const heading = (name: string) => screen.getByRole("heading", { level: 1, name });
+const heading = (name: string | RegExp) => screen.getByRole("heading", { level: 1, name });
 const links = () => within(screen.getByRole("main")).getAllByRole("link");
 const names = () => links().map((link) => link.textContent);
 /** The timeline's row IDs, which are the IDs of the events they start with. */
@@ -53,13 +54,13 @@ describe("session list", () => {
     ]);
   });
 
-  it("says so when none are open, also after clearing them", () => {
+  it("gives way to the landing page when none are open, also after clearing them", () => {
     open("/");
-    expect(screen.getByRole("heading", { name: "No sessions open" })).toBeDefined();
+    expect(heading(LANDING_TITLE)).toBeDefined();
     openFixtures("clean-run");
     expect(names()).toEqual([FILTER_BY_LANGUAGE]);
     act(clearSessions);
-    expect(screen.getByRole("heading", { name: "No sessions open" })).toBeDefined();
+    expect(heading(LANDING_TITLE)).toBeDefined();
   });
 
   it("puts added sessions in their place, and keeps the focus", () => {
@@ -120,7 +121,43 @@ describe("session view", () => {
     open("/sessions/clean-run");
     expect(screen.getByText("This session is no longer open")).toBeDefined();
     fireEvent.click(screen.getByRole("link", { name: "Go to the start page" }));
-    expect(heading("Sessions")).toBeDefined();
+    expect(heading(LANDING_TITLE)).toBeDefined();
+  });
+});
+
+describe("the example", () => {
+  const EXAMPLE_TITLE =
+    "Late evening orders show up under the wrong day in the daily sales report.";
+
+  it("opens from the landing page, and goes back to it", () => {
+    open("/");
+    fireEvent.click(screen.getByRole("link", { name: `View the example: ${EXAMPLE_TITLE}` }));
+    expect(window.location.pathname).toBe("/example");
+    expect(heading(EXAMPLE_TITLE)).toBeDefined();
+    expect(rowIds().length).toBeGreaterThan(40);
+    expect(screen.queryByText(/subagent work is missing/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("link", { name: "LoopWatch" }));
+    expect(heading(LANDING_TITLE)).toBeDefined();
+  });
+
+  it("opens at its own address, and says that it is an example", () => {
+    open("/example");
+    expect(heading(EXAMPLE_TITLE)).toBeDefined();
+    expect(screen.getByText("Example")).toBeDefined();
+  });
+
+  it("is offered when a session is not open", () => {
+    open("/sessions/clean-run");
+    fireEvent.click(screen.getByRole("link", { name: "View the example" }));
+    expect(heading(EXAMPLE_TITLE)).toBeDefined();
+  });
+
+  it("is not in the list of open sessions", () => {
+    openFixtures("clean-run");
+    open("/example");
+    fireEvent.click(screen.getByRole("link", { name: "LoopWatch" }));
+    expect(names()).toEqual([FILTER_BY_LANGUAGE]);
   });
 });
 

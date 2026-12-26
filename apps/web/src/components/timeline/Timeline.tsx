@@ -1,4 +1,3 @@
-import { ownWork } from "@loopwatch/shared/timeline";
 import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { PageMessage } from "@/components/Page.tsx";
@@ -11,9 +10,10 @@ import { EventInspector } from "./inspector/EventInspector.tsx";
 import type { Period } from "./period.ts";
 import { RowRenderer } from "./RowRenderer.tsx";
 import { rowType } from "./row-type.ts";
-import { buildRows, eventsOf, type SessionEvent } from "./rows.ts";
+import { eventsOf, type SessionEvent } from "./rows.ts";
 import { SummaryBar } from "./SummaryBar.tsx";
 import { rowsWithin, summarize, summarizePeriod } from "./summary.ts";
+import { toTimelineRows } from "./timeline-rows.ts";
 import { visibleRows } from "./visible-rows.ts";
 
 /**
@@ -21,24 +21,14 @@ import { visibleRows } from "./visible-rows.ts";
  * left its parent.
  */
 export function Timeline({ events }: { events: readonly SessionEvent[] }) {
-  const { allRows, rows, versions, session, gaps, longestMs } = useMemo(() => {
-    const allRows = buildRows(events);
-    // Not from the events, so that a call the parent started is left out with its result.
-    const rows = ownWork(allRows);
-    const durations = rows.map((row) =>
-      row.kind === "step" ? (row.call.durationMs ?? 0) + (row.call.approvalWaitMs ?? 0) : 0,
-    );
-    // Not `Math.max(...durations)`, which fails on very long lists.
-    const longestMs = durations.reduce((longest, ms) => Math.max(longest, ms), 0);
+  const { allRows, rows, latest, versions, session, gaps, longestMs } = useMemo(() => {
+    const timelineRows = toTimelineRows(events);
+    const { rows } = timelineRows;
     // A row changes when it gets another event, such as the result of a tool call.
     const versions = new Map(rows.map((row) => [row.id, eventsOf(row).length]));
-    return { allRows, rows, versions, session: summarize(rows), gaps: findGaps(rows), longestMs };
+    return { ...timelineRows, versions, session: summarize(rows), gaps: findGaps(rows) };
   }, [events]);
   useHighlightChanges(versions);
-  // A name is recorded without the version and branch that the summary shows.
-  const lastRow = rows.findLast((row) => row.kind === "step" || row.event.type !== "session.named");
-  // By time, because an older event can arrive last.
-  const latest = lastRow && eventsOf(lastRow).at(-1);
   const [filter, setFilter] = useState(NO_FILTER);
   /** Null is the whole session. It stays where it is when events arrive. */
   const [selection, setSelection] = useState<Period | null>(null);
