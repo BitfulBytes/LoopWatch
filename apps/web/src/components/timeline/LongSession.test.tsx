@@ -64,7 +64,10 @@ describe("a long session", () => {
       fireEvent.keyDown(start(), { key: "PageUp" });
       fireEvent.keyUp(start(), { key: "PageUp" });
     }
+    // All of this late period at once, in the list and in the overview.
     const { length } = rows();
+    expect(length).toBeGreaterThan(0);
+    expect(segments()).toHaveLength(length);
     expect(length).toBeLessThan(LENGTH - 500);
     const scrolled = spyOn(HTMLElement.prototype, "scrollIntoView");
     fireEvent.click(screen.getByRole("button", { name: "Show whole session" }));

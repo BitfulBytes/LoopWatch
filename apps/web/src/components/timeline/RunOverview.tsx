@@ -106,39 +106,46 @@ const Lanes = memo(function Lanes({ segments, shown, scale }: LanesProps) {
   const lanes = useMemo(() => toLanes(segments), [segments]);
   const shownRows = useMemo(() => new Set(shown), [shown]);
   const fades = segments.length <= MOST_FADING;
-  const drawn = useDrawnCount(shown, Math.max(...lanes.map(({ segments }) => segments.length)));
+  // Before counting what is drawn, so that a late period does not wait for all that comes before it.
+  const visible = useMemo(
+    () =>
+      lanes.map(({ activity, segments }) => ({
+        activity,
+        segments: segments.filter(
+          (segment) => (fades || shownRows.has(segment.row)) && overlaps(segment, scale),
+        ),
+      })),
+    [lanes, shownRows, fades, scale],
+  );
+  const longest = Math.max(...visible.map(({ segments }) => segments.length));
+  const drawn = useDrawnCount(visible, longest);
 
   return (
     <SegmentTooltip>
-      {lanes.map(({ activity, segments }) => (
+      {visible.map(({ activity, segments }) => (
         <div key={activity.name} className="col-span-full grid grid-cols-subgrid">
           <span aria-hidden="true" className="text-[11px]/3.5 text-muted-foreground">
             {activity.name}
           </span>
           <ul aria-label={activity.name} className="relative isolate h-3.5">
             <li aria-hidden="true" className="absolute inset-x-0 top-1.5 h-px bg-track" />
-            {segments
-              .slice(0, drawn)
-              .filter(
-                (segment) => (fades || shownRows.has(segment.row)) && overlaps(segment, scale),
-              )
-              .map((segment) => {
-                const isHidden = !shownRows.has(segment.row);
-                return (
-                  <li
-                    key={`${segment.row.id} ${segment.kind === "waited"}`}
-                    inert={isHidden}
-                    aria-hidden={isHidden}
-                  >
-                    <SegmentLink
-                      segment={segment}
-                      activity={activity}
-                      scale={scale}
-                      isHidden={isHidden}
-                    />
-                  </li>
-                );
-              })}
+            {segments.slice(0, drawn).map((segment) => {
+              const isHidden = !shownRows.has(segment.row);
+              return (
+                <li
+                  key={`${segment.row.id} ${segment.kind === "waited"}`}
+                  inert={isHidden}
+                  aria-hidden={isHidden}
+                >
+                  <SegmentLink
+                    segment={segment}
+                    activity={activity}
+                    scale={scale}
+                    isHidden={isHidden}
+                  />
+                </li>
+              );
+            })}
           </ul>
         </div>
       ))}
