@@ -61,6 +61,10 @@ time to first token and retries, which we do not need now.
   complete lines only. On start, scan for anything missed, then watch.
 - **Identity.** Use the session ID plus the record `uuid`. Some record types have no `uuid`, so use
   the byte offset for those.
+- **Renamed or moved files.** Live capture takes the session and subagent from the path. A file that somebody
+  opens can have any name, so `identifyRecords` finds them in the lines. Session details have the file's own
+  session ID, also in a fork that has done nothing yet. A subagent's messages have `isSidechain` and
+  `agentId` (checked with scripted 2.1.358 sessions, LW-74).
 - **Forks.** A forked session repeats its parent's records with the same `uuid`s. Count those once when
   comparing sessions, or a fork looks like a recurring problem. A fork made in the desktop app keeps the
   parent's `sessionId` on them. Other forks replace it: `/branch` marks them with `forkedFrom`.

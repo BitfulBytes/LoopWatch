@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { type AgentEvent, agentEventSchema } from "@loopwatch/shared";
 import { sessionTitle } from "@loopwatch/shared/session-title";
+import { identifyTranscript } from "../identify-transcript.ts";
 import { createTranscriptMapper, type TranscriptContext } from "./map-transcript.ts";
 import type { JsonObject } from "./record.ts";
 import {
@@ -27,7 +28,7 @@ function map(
   file = FILE,
   more: Partial<TranscriptContext> = {},
 ): AgentEvent[] {
-  const mapLine = createTranscriptMapper(file, {
+  const mapLine = createTranscriptMapper(identifyTranscript(file), {
     repositoryPath: "/work/demo",
     launchedByCallId: file === FILE ? null : "call-1",
     ...more,
@@ -711,7 +712,7 @@ describe("subagents", () => {
 describe("a workflow's subagent", () => {
   it("belongs to the session that ran the workflow, and is not a copy", () => {
     const file = `/transcripts/-work-demo/${SESSION}/subagents/workflows/wf_1/agent-a1.jsonl`;
-    const mapLine = createTranscriptMapper(file, {
+    const mapLine = createTranscriptMapper(identifyTranscript(file), {
       repositoryPath: "/work/demo",
       launchedByCallId: null,
     });

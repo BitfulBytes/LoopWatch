@@ -118,7 +118,7 @@ function mapVersions(
   const mapped = newestFirst.map(({ file: name, lines, launchedByCallId }) => {
     const start = lines[0]?.offset ?? Number.POSITIVE_INFINITY;
     content = [...content.filter(({ offset }) => offset < start), ...lines];
-    const map = createTranscriptMapper(file, { ...context, launchedByCallId });
+    const map = createTranscriptMapper(identifyTranscript(file), { ...context, launchedByCallId });
     return content.flatMap(map).filter(({ raw }) => raw?.file === name);
   });
   // Oldest first, as they arrived, so that newer lines win when both lead to the same event.

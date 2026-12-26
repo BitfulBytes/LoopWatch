@@ -1,5 +1,5 @@
 import { createForkTracker } from "./fork.ts";
-import { asObject, asString, identifyTranscript, type JsonObject } from "./record.ts";
+import { asObject, asString, type JsonObject } from "./record.ts";
 
 /** What tells which of two sessions repeats the other. */
 export interface SessionRecords {
@@ -17,8 +17,8 @@ export function createSessionRecords(sessionId: string): SessionRecords {
 }
 
 /** Adds the lines of one of the session's transcripts, in order and from the first one. */
-export function addRecords(records: SessionRecords, file: string, lines: { text: string }[]): void {
-  const trackFork = createForkTracker(identifyTranscript(file).sessionId);
+export function addRecords(records: SessionRecords, lines: { text: string }[]): void {
+  const trackFork = createForkTracker(records.sessionId);
   for (const { text } of lines) {
     const data = parse(text);
     if (data === null) continue;

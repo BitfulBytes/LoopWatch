@@ -40,7 +40,7 @@ export function createRepeatedRecordFinder(events: EventStore) {
     if (records === undefined) {
       records = createSessionRecords(sessionId);
       for (const file of files.get(sessionId) ?? []) {
-        addRecords(records, originalFile(file), events.linesOf(file));
+        addRecords(records, events.linesOf(file));
       }
       read.set(sessionId, records);
     }
