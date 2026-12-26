@@ -1,4 +1,4 @@
-// What a browser can use. `tsconfig.browser.json` checks that nothing here needs Bun or Node.
+// What a browser can use, like `opening`. `tsconfig.browser.json` checks that nothing here needs Bun or Node.
 export { identifyRecords, type TranscriptIdentity } from "./identify-records.ts";
 export {
   ADAPTER_SOURCE,
@@ -8,6 +8,7 @@ export {
 export { type StoredLine, workingFolder } from "./record.ts";
 export {
   addRecords,
+  createRepeatFinder,
   createSessionRecords,
   findCopy,
   namesContinuation,

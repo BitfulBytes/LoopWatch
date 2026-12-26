@@ -81,6 +81,73 @@ export function startOfOwnWork(session: SessionRecords, other: SessionRecords): 
   return start;
 }
 
+/** What a session repeats from others. */
+export interface Repeated {
+  /** The session that each repeated record came from, by record `uuid`. */
+  origins: Map<string, string>;
+  /** Sessions with some of the same records, whichever of them is the copy. */
+  related: string[];
+  /** It has no work of its own next to one of those. Its first can change which one is the copy. */
+  undecided: boolean;
+}
+
+/** The sessions to compare, wherever they are kept. */
+export interface ComparedSessions {
+  recordsOf(sessionId: string): SessionRecords;
+  /** Sessions with some of the same records. They can be repeated, and include the session itself. */
+  sharingWith(sessionId: string): Iterable<string>;
+  /** Negative when the first is older. Only asked when their records do not tell. */
+  compareAge?(a: string, b: string): number;
+}
+
+/**
+ * Finds what each session repeats from the others, by the `uuid`s of their records. A session that
+ * continues in a new one is only recognisable that way. It remembers what it found, so use a new one
+ * when there are more records.
+ */
+export function createRepeatFinder({
+  recordsOf,
+  sharingWith,
+  compareAge = () => 0,
+}: ComparedSessions): (sessionId: string) => Repeated {
+  const found = new Map<string, Repeated>();
+
+  /** True when the first session repeats what it shares with the second. */
+  function isCopy(sessionId: string, otherId: string): boolean {
+    const copy = findCopy(recordsOf(sessionId), recordsOf(otherId));
+    if (copy !== null) return copy.sessionId === sessionId;
+    // Neither has done anything else yet, so the oldest is the original.
+    return (compareAge(sessionId, otherId) || sessionId.localeCompare(otherId)) > 0;
+  }
+
+  function compare(sessionId: string): Repeated {
+    const related = [...new Set(sharingWith(sessionId))].filter((id) => id !== sessionId);
+    if (related.length === 0) return { origins: new Map(), related, undecided: false };
+
+    const records = recordsOf(sessionId);
+    const candidates = new Map<string, string[]>();
+    for (const id of related.filter((other) => isCopy(sessionId, other))) {
+      for (const uuid of sharedRecords(records, recordsOf(id))) {
+        candidates.set(uuid, [...(candidates.get(uuid) ?? []), id]);
+      }
+    }
+    const origins = new Map<string, string>();
+    for (const [uuid, ids] of candidates) {
+      // When one of them repeats it as well, it came from the other.
+      const origin = ids.find((id) => ids.every((other) => other === id || !isCopy(id, other)));
+      origins.set(uuid, origin ?? (ids[0] as string));
+    }
+    const undecided = related.some((id) => startOfOwnWork(records, recordsOf(id)) === null);
+    return { origins, related, undecided };
+  }
+
+  return (sessionId) => {
+    const known = found.get(sessionId) ?? compare(sessionId);
+    found.set(sessionId, known);
+    return known;
+  };
+}
+
 function parse(text: string): JsonObject | null {
   try {
     return asObject(JSON.parse(text));
