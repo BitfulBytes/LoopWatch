@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { fixtures } from "@loopwatch/fixtures";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ROW_TYPES } from "./row-type.ts";
 import type { EventOf, EventType, SessionEvent } from "./rows.ts";
 import { Timeline } from "./Timeline.tsx";
@@ -525,10 +525,11 @@ describe("overview", () => {
   it("shows a tooltip on hover", async () => {
     show(fixtures["clean-run"]);
     const [prompt] = lane("Prompts").getAllByRole("link");
-    if (prompt) fireEvent.mouseEnter(prompt);
-    if (prompt) fireEvent.mouseMove(prompt);
+    if (prompt) fireEvent.mouseOver(prompt);
     const text = prompt?.getAttribute("aria-label") ?? "";
     expect(await screen.findByText(text)).toBeDefined();
+    fireEvent.mouseOver(lane("Prompts").getAllByRole("listitem", { hidden: true })[0] as Element);
+    await waitFor(() => expect(screen.queryByText(text)).toBeNull());
   });
 
   it("keeps its lanes when a filter empties them", () => {

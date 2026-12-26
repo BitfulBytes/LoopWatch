@@ -1,6 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import type { JsonObject } from "./record.ts";
-import { addRecords, createSessionRecords, findCopy } from "./repeated-records.ts";
+import {
+  addRecords,
+  createRepeatFinder,
+  createSessionRecords,
+  findCopy,
+} from "./repeated-records.ts";
 import { prompt, storedLines } from "./sample-lines.ts";
 
 function at(uuid: string, second: number, more: JsonObject = {}): JsonObject {
@@ -63,4 +68,26 @@ describe("the copy of two sessions that share records", () => {
   it("is not known when neither has anything of its own", () => {
     expect(copyOf(shared, shared)).toBeUndefined();
   });
+});
+
+it("compares two sessions once, however many records they share", () => {
+  const shared = Array.from({ length: 50 }, (_, index) => at(`s${index}`, index));
+  const sessions = new Map(
+    ["a", "b", "c", "d"].map((id, index) => [
+      id,
+      session(id, [...shared, at(`${id}-own`, 100 + index)]),
+    ]),
+  );
+  let reads = 0;
+  const find = createRepeatFinder({
+    recordsOf(id) {
+      reads += 1;
+      return sessions.get(id) ?? createSessionRecords(id);
+    },
+    sharingWith: () => sessions.keys(),
+  });
+  const origins = find("d");
+  expect([...new Set(origins.values())]).toEqual(["a"]);
+  expect(origins.size).toBe(50);
+  expect(reads).toBeLessThan(50);
 });

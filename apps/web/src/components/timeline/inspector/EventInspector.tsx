@@ -1,6 +1,6 @@
 import { Collapsible } from "@base-ui/react/collapsible";
 import { X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button.tsx";
 import { clearSelectedEvent, useSelectedEventId } from "@/use-selected-event.ts";
 import { eventsOf, type Row } from "../rows.ts";
@@ -8,14 +8,23 @@ import { EventContent } from "./EventContent.tsx";
 import { EventFacts } from "./EventFacts.tsx";
 import { RawEvent } from "./RawEvent.tsx";
 
+interface EventInspectorProps {
+  rows: readonly Row[];
+  /** The rows that the timeline has drawn so far. In a long session the others follow. */
+  drawn: readonly Row[];
+}
+
 /** Everything known about the event that the address names, beside the timeline. */
-export function EventInspector({ rows }: { rows: Row[] }) {
+export function EventInspector({ rows, drawn }: EventInspectorProps) {
   const openId = useSelectedEventId();
   /** Stays after closing, so that the panel keeps its content while it slides out. */
   const [selectedId, setSelectedId] = useState(openId);
   if (openId !== null && openId !== selectedId) setSelectedId(openId);
   const heading = useRef<HTMLHeadingElement>(null);
-  const row = rows.find((candidate) => eventsOf(candidate).some(({ id }) => id === selectedId));
+  const row = useMemo(
+    () => rows.find((candidate) => eventsOf(candidate).some(({ id }) => id === selectedId)),
+    [rows, selectedId],
+  );
   const rowId = row?.id;
 
   // Only when the selection changes, so that live events never move the focus or the timeline.
@@ -23,8 +32,17 @@ export function EventInspector({ rows }: { rows: Row[] }) {
   useEffect(() => {
     if (openId === null || rowId === undefined) return;
     heading.current?.focus({ preventScroll: true });
-    document.getElementById(rowId)?.scrollIntoView({ block: "nearest" });
   }, [openId, rowId === undefined]);
+
+  const isDrawn = useMemo(() => row !== undefined && drawn.includes(row), [drawn, row]);
+  /** The last event that the timeline went to. */
+  const shownId = useRef<string | null>(null);
+  useEffect(() => {
+    if (openId === null) shownId.current = null;
+    if (!isDrawn || rowId === undefined || openId === null || shownId.current === openId) return;
+    shownId.current = openId;
+    document.getElementById(rowId)?.scrollIntoView({ block: "nearest" });
+  }, [openId, rowId, isDrawn]);
 
   function close() {
     clearSelectedEvent();

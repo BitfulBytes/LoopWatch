@@ -1,6 +1,13 @@
+// Made once, because making one takes far longer than using it, and a session can have thousands of times.
+const TIME = new Intl.DateTimeFormat("en-GB", {
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
 /** The user's local time, such as `14:08:03`. */
 export function formatTime(at: number): string {
-  return format(at, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  return TIME.format(at);
 }
 
 /** With the day, for a session that spans several. */

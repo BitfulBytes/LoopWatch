@@ -1,12 +1,11 @@
 import { cn } from "cn";
 import type { LucideIcon } from "lucide-react";
 import { type ReactNode, useId } from "react";
-import { Link } from "wouter";
 import { formatDuration } from "@/lib/format-duration.ts";
 import { formatTime } from "@/lib/format-time.ts";
-import { eventLink } from "@/routes.ts";
 import { useIsSelected } from "@/use-selected-event.ts";
 import { type Activity, activityOf } from "./activity.ts";
+import { EventLink } from "./EventLink.tsx";
 import { LongText } from "./LongText.tsx";
 import { OutputExcerpt } from "./OutputExcerpt.tsx";
 import { rowType } from "./row-type.ts";
@@ -85,14 +84,14 @@ export function TimelineRow({
           className={cn("mt-px size-3.75 flex-none", failed ? "text-destructive" : activity.icon)}
         />
         {/* Covers the whole row, so that a click anywhere selects it. */}
-        <Link
-          href={eventLink(row.id)}
+        <EventLink
+          eventId={row.id}
           aria-describedby={contentId}
           aria-current={selected || undefined}
           className="after:absolute after:inset-0 @max-[58rem]:sr-only focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-ring focus-visible:after:-outline-offset-2"
         >
           {type}
-        </Link>
+        </EventLink>
       </span>
       <div
         id={contentId}
