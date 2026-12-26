@@ -1,12 +1,20 @@
-import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";
 import { cn } from "cn";
 import { X } from "lucide-react";
-import { memo, type Ref, type RefObject, useMemo, useRef, useState } from "react";
-import { Link } from "wouter";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx";
+import {
+  memo,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  type SyntheticEvent,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { Tooltip, TooltipContent } from "@/components/ui/tooltip.tsx";
 import { formatTime, timeTicks } from "@/lib/format-time.ts";
-import { eventLink } from "@/routes.ts";
+import { useDrawnCount } from "@/lib/use-drawn-count.ts";
 import { ACTIVITIES, type Activity, activityOf } from "./activity.ts";
+import { EventLink } from "./EventLink.tsx";
 import type { FilteredRows } from "./filter.ts";
 import { ListPosition } from "./ListPosition.tsx";
 import { PeriodBand, placeIn } from "./PeriodBand.tsx";
@@ -95,14 +103,13 @@ interface LanesProps {
 
 /** Each segment links to its row. They are not drawn again while something is dragged. */
 const Lanes = memo(function Lanes({ segments, shown, scale }: LanesProps) {
-  // One tooltip for all segments, because a session can have thousands.
-  const [tooltip] = useState(() => TooltipPrimitive.createHandle<unknown>());
   const lanes = useMemo(() => toLanes(segments), [segments]);
   const shownRows = useMemo(() => new Set(shown), [shown]);
   const fades = segments.length <= MOST_FADING;
+  const drawn = useDrawnCount(shown, Math.max(...lanes.map(({ segments }) => segments.length)));
 
   return (
-    <>
+    <SegmentTooltip>
       {lanes.map(({ activity, segments }) => (
         <div key={activity.name} className="col-span-full grid grid-cols-subgrid">
           <span aria-hidden="true" className="text-[11px]/3.5 text-muted-foreground">
@@ -111,6 +118,7 @@ const Lanes = memo(function Lanes({ segments, shown, scale }: LanesProps) {
           <ul aria-label={activity.name} className="relative isolate h-3.5">
             <li aria-hidden="true" className="absolute inset-x-0 top-1.5 h-px bg-track" />
             {segments
+              .slice(0, drawn)
               .filter(
                 (segment) => (fades || shownRows.has(segment.row)) && overlaps(segment, scale),
               )
@@ -126,7 +134,6 @@ const Lanes = memo(function Lanes({ segments, shown, scale }: LanesProps) {
                       segment={segment}
                       activity={activity}
                       scale={scale}
-                      tooltip={tooltip}
                       isHidden={isHidden}
                     />
                   </li>
@@ -150,41 +157,68 @@ const Lanes = memo(function Lanes({ segments, shown, scale }: LanesProps) {
           </span>
         ))}
       </div>
-      <Tooltip handle={tooltip}>
-        {({ payload }) =>
-          typeof payload === "string" && (
-            <TooltipContent className="wrap-anywhere">{payload}</TooltipContent>
-          )
-        }
-      </Tooltip>
-    </>
+    </SegmentTooltip>
   );
 });
+
+/**
+ * One tooltip for all segments, with the label of the one that the pointer or focus is on. A trigger per
+ * segment listens to the window, which is slow with thousands.
+ */
+function SegmentTooltip({ children }: { children: ReactNode }) {
+  const [isOpen, setIsOpen] = useState(false);
+  /** Stays after closing, so that the tooltip keeps its text while it fades. */
+  const [segment, setSegment] = useState<Element | null>(null);
+  const show = ({ target }: SyntheticEvent) => {
+    const link = target instanceof Element ? target.closest("a") : null;
+    setIsOpen(link !== null);
+    if (link) setSegment(link);
+  };
+  const hide = () => setIsOpen(false);
+  const handlers = {
+    onMouseOver: show,
+    onMouseLeave: hide,
+    onFocus: show,
+    onBlur: hide,
+    onPointerDown: hide,
+  };
+
+  return (
+    <div className="contents" {...handlers}>
+      {children}
+      <Tooltip open={isOpen} onOpenChange={setIsOpen}>
+        <TooltipContent anchor={segment} className="pointer-events-none wrap-anywhere">
+          {segment?.getAttribute("aria-label")}
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}
 
 interface SegmentLinkProps {
   segment: Segment;
   activity: Activity;
   scale: Period;
-  tooltip: TooltipPrimitive.Handle<unknown>;
   isHidden: boolean;
 }
 
 /** Failures and waits are taller than the rest, and a cross and stripes tell them apart. */
-function SegmentLink({ segment, activity, scale, tooltip, isHidden }: SegmentLinkProps) {
+const SegmentLink = memo(function SegmentLink({
+  segment,
+  activity,
+  scale,
+  isHidden,
+}: SegmentLinkProps) {
   const { row, kind } = segment;
   const { isHighlighted, handlers } = useHighlight(row.id);
   const visible = clip(segment, scale);
   const { left, width } = placeIn(visible, scale);
   const description = describeSegment(segment);
-  const label = `${formatTime(segment.from)} ${description}`;
 
   return (
-    <TooltipTrigger
-      handle={tooltip}
-      payload={label}
-      delay={0}
-      render={<Link href={eventLink(row.id)} />}
-      aria-label={label}
+    <EventLink
+      eventId={row.id}
+      aria-label={`${formatTime(segment.from)} ${description}`}
       {...handlers}
       className={cn(
         "absolute flex items-center overflow-hidden rounded-[2px] font-medium text-[11px]/3.5 text-on-signal ring-1 ring-background transition-[opacity,box-shadow]",
@@ -205,9 +239,9 @@ function SegmentLink({ segment, activity, scale, tooltip, isHidden }: SegmentLin
       {kind !== "activity" && lengthOf(visible) / lengthOf(scale) > MIN_LABELLED_SHARE && (
         <span className="truncate px-1">{description}</span>
       )}
-    </TooltipTrigger>
+    </EventLink>
   );
-}
+});
 
 /**
  * Only the activities that occur in the session. In time order, and a longer segment before a shorter one,

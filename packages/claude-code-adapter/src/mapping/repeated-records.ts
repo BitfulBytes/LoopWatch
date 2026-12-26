@@ -94,9 +94,18 @@ export function createRepeatFinder({
   sharingWith,
 }: ComparedSessions): (sessionId: string) => Map<string, string> {
   const found = new Map<string, Map<string, string>>();
+  /** By both session IDs. It is asked for every record they share, and each answer reads all of them. */
+  const copies = new Map<string, boolean>();
 
   /** True when the first session repeats what it shares with the second. */
   function isCopy(sessionId: string, otherId: string): boolean {
+    const key = JSON.stringify([sessionId, otherId]);
+    const known = copies.get(key) ?? compareCopies(sessionId, otherId);
+    copies.set(key, known);
+    return known;
+  }
+
+  function compareCopies(sessionId: string, otherId: string): boolean {
     const copy = findCopy(recordsOf(sessionId), recordsOf(otherId));
     if (copy !== null) return copy.sessionId === sessionId;
     // Neither has done anything else yet. Any choice will do, as long as it is always the same.

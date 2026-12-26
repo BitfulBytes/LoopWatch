@@ -95,10 +95,12 @@ async function addFiles(chosen: readonly File[]): Promise<string[] | null> {
       return null;
     }
 
-    const ids = [...opened.events.keys()];
+    const { used, repositories, events, missing } = opened;
+    const ids = [...events.keys()];
     const hasNew = ids.some((id) => !isSessionOpen(id));
-    files = opened.used;
-    openSessions(opened);
+    files = used;
+    // Without the files, because React keeps what it showed last for a while, also after clearing.
+    openSessions({ repositories, events, missing });
     store.set({ ...store.get(), problems, hasFiles: true });
     return hasNew ? ids : null;
   } finally {
