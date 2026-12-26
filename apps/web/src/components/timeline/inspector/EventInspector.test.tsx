@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { fixtures } from "@loopwatch/fixtures";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { Router } from "wouter";
 import { eventHash, sessionPath } from "@/routes.ts";
 import type { EventOf, EventType, SessionEvent } from "../rows.ts";
 import { Timeline } from "../Timeline.tsx";
@@ -93,6 +94,15 @@ describe("selecting", () => {
     expect(screen.queryByRole("complementary")).toBeNull();
     expect(window.location.hash).toBe("");
     expect(document.activeElement).toBe(within(row("Let customers filter")).getByRole("link"));
+  });
+
+  it("stays on the page when the app is in a subfolder", () => {
+    window.history.replaceState(null, "", `/LoopWatch${sessionPath("s")}`);
+    render(<Router base="/LoopWatch">{timeline(fixtures["clean-run"])}</Router>);
+
+    select("Let customers filter");
+    expect(window.location.pathname).toBe(`/LoopWatch${sessionPath("s")}`);
+    expect(title()).toBe("prompt.submitted");
   });
 
   it("keeps the selection and the focus when events arrive", () => {
