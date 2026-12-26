@@ -1,4 +1,4 @@
-import type { SessionSummary } from "../use-session-list.ts";
+import type { SessionSummary } from "@loopwatch/shared/session-summary";
 
 type RunSegment = SessionSummary["segments"][number];
 

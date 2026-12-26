@@ -1,8 +1,8 @@
-import { type Call, runningCalls } from "@loopwatch/shared/calls";
-import { describeChanges, fileChanges, totalChanges } from "@loopwatch/shared/file-changes";
-import { plural } from "@loopwatch/shared/plural";
-import { firstRequest, type TimelineEntry } from "@loopwatch/shared/timeline";
-import { describeInput } from "@loopwatch/shared/tool-input";
+import { type Call, runningCalls } from "./calls.ts";
+import { describeChanges, fileChanges, totalChanges } from "./file-changes.ts";
+import { plural } from "./plural.ts";
+import { firstRequest, type TimelineEntry } from "./timeline.ts";
+import { describeInput } from "./tool-input.ts";
 
 export interface SessionOutcome {
   /**

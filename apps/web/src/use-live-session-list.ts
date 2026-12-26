@@ -1,12 +1,12 @@
 import { groupByRepository } from "@loopwatch/shared/group-by-repository";
+import type { RepositorySessions } from "@loopwatch/shared/session-summary";
 import { useEffect, useState } from "react";
 import { type Connection, followSessionList, type SessionListMessage } from "./session-stream.ts";
-import type { Repository } from "./use-session-list.ts";
 
 export type LiveSessionList =
   | { status: "loading" }
   | { status: "failed" }
-  | { status: "ready"; repositories: Repository[]; connection: Connection };
+  | { status: "ready"; repositories: RepositorySessions[]; connection: Connection };
 
 /** The session list, kept up to date. After a failure it loads as soon as the server answers. */
 export function useLiveSessionList(): LiveSessionList {
@@ -35,7 +35,7 @@ export function useLiveSessionList(): LiveSessionList {
 }
 
 /** Sessions that did not change stay the same objects, so that their rows are not rendered again. */
-function update(known: Repository[], message: SessionListMessage): Repository[] {
+function update(known: RepositorySessions[], message: SessionListMessage): RepositorySessions[] {
   if (message.type === "all") return message.repositories;
   const sessions = new Map(
     known.flatMap(({ path, sessions }) =>

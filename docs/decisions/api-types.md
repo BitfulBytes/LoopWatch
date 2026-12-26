@@ -37,10 +37,14 @@ app then fails the build:
 "exports": { "./api": { "types": "./src/api.ts" } }
 ```
 
-### 2. `packages/shared` holds the event schema, not API types
+### 2. `packages/shared` holds the event schema and what is worked out from events, not API types
 
 The adapter creates events and the server validates them, so both need the schema. The web app gets
 event types through the API.
+
+The session summary and its types are there too, because the transcript viewer works them out in the
+browser (LW-73). The web app takes those types from `packages/shared`. A type test in `apps/web` still
+checks what the list route returns.
 
 ### 3. Stream messages get their type from one server helper
 

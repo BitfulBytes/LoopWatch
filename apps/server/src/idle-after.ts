@@ -7,3 +7,6 @@ export function readIdleAfterMs(minutes: string = DEFAULT_MINUTES): number {
   if (!(value > 0)) throw new Error("LOOPWATCH_IDLE_MINUTES must be a number above 0");
   return value * 60_000;
 }
+
+/** Read once, so that an invalid setting stops the server when it starts. */
+export const IDLE_AFTER_MS = readIdleAfterMs(process.env.LOOPWATCH_IDLE_MINUTES);

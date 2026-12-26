@@ -1,12 +1,11 @@
-import type { InferResponseType } from "hono/client";
+import type { RepositorySessions } from "@loopwatch/shared/session-summary";
 import { useEffect, useState } from "react";
 import { api } from "./api.ts";
 
-export type Repository = InferResponseType<typeof api.sessions.$get>["repositories"][number];
-export type SessionSummary = Repository["sessions"][number];
-
 export type SessionList =
-  { status: "loading" } | { status: "failed" } | { status: "ready"; repositories: Repository[] };
+  | { status: "loading" }
+  | { status: "failed" }
+  | { status: "ready"; repositories: RepositorySessions[] };
 
 /** Reads the list once. The page with the list follows it live, with `useLiveSessionList`. */
 export function useSessionList(): SessionList {

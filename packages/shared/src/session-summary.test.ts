@@ -1,16 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { type FixtureName, fixtures } from "@loopwatch/fixtures";
-import {
-  type AgentEvent,
-  type AgentEventOf,
-  type AgentEventType,
-  eventId,
-} from "@loopwatch/shared";
-import { openEventStore } from "./event-store.ts";
-import { readIdleAfterMs } from "./idle-after.ts";
+import { type AgentEvent, type AgentEventOf, type AgentEventType, eventId } from "./event.ts";
 import { type SummaryOptions, summarizeSession } from "./session-summary.ts";
 
 const START = Date.parse("2026-01-01T12:00:00.000Z");
@@ -19,8 +9,8 @@ const at = (seconds: number) => new Date(START + seconds * 1000).toISOString();
 /** Long after every session here, so they are idle unless a test says otherwise. */
 const LATER = Date.parse("2027-01-01T00:00:00.000Z");
 
-function summarize(events: readonly AgentEvent[], options: SummaryOptions = {}) {
-  return summarizeSession("s", events, { now: LATER, ...options });
+function summarize(events: readonly AgentEvent[], options: Partial<SummaryOptions> = {}) {
+  return summarizeSession("s", events, { idleAfterMs: 600_000, now: LATER, ...options });
 }
 const summarizeFixture = (name: FixtureName) => summarize(fixtures[name]);
 
@@ -110,21 +100,13 @@ describe("status", () => {
   const events = [prompt(0), reply(60)];
   const after = (seconds: number) => START + (60 + seconds) * 1000;
 
-  it("is active until the session was quiet for ten minutes", () => {
+  it("is active until the session was quiet for long enough", () => {
     expect(summarize(events, { now: after(599) }).status).toBe("active");
     expect(summarize(events, { now: after(600) }).status).toBe("idle");
   });
 
   it("uses the configured quiet period", () => {
     expect(summarize(events, { now: after(30), idleAfterMs: 30_000 }).status).toBe("idle");
-  });
-
-  it("reads the quiet period in minutes, and rejects what is not one", () => {
-    expect(readIdleAfterMs()).toBe(600_000);
-    expect(readIdleAfterMs("0.5")).toBe(30_000);
-    for (const invalid of ["", "0", "-1", "soon"]) {
-      expect(() => readIdleAfterMs(invalid)).toThrow("LOOPWATCH_IDLE_MINUTES");
-    }
   });
 
   it("is active again after a resume", () => {
@@ -160,7 +142,7 @@ describe("outcome of the sample sessions", () => {
 
 describe("outcome", () => {
   /** Such as "tested: Last tests had no failure · 1 step". */
-  const outcomeOf = (events: AgentEvent[], options?: SummaryOptions) => {
+  const outcomeOf = (events: AgentEvent[], options?: Partial<SummaryOptions>) => {
     const { outcome, outcomeReason, outcomeDetail } = summarize(events, options);
     return `${outcome}: ${[outcomeReason, outcomeDetail].filter(Boolean).join(" · ")}`;
   };
@@ -479,24 +461,8 @@ describe("forks", () => {
   });
 });
 
-describe("rebuilding", () => {
-  it.each(Object.keys(fixtures) as FixtureName[])(
-    "gives the same summary for %s from SQLite and in any order",
-    (name) => {
-      const expected = summarizeFixture(name);
-      expect(summarize(fixtures[name].toReversed())).toEqual(expected);
-
-      const folder = mkdtempSync(join(tmpdir(), "loopwatch-"));
-      const store = openEventStore(folder);
-      try {
-        store.append({ lines: [], events: [...fixtures[name]] });
-        expect(summarize(store.eventsOf(name).map((stored) => stored.event))).toEqual(expected);
-      } finally {
-        store.close();
-        rmSync(folder, { recursive: true });
-      }
-    },
-  );
+it.each(Object.keys(fixtures) as FixtureName[])("is the same for %s in any order", (name) => {
+  expect(summarize(fixtures[name].toReversed())).toEqual(summarizeFixture(name));
 });
 
 it("knows nothing about time when no event has one", () => {

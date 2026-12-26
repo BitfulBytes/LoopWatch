@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
 import { fixtures } from "@loopwatch/fixtures";
+import type { SessionSummary } from "@loopwatch/shared/session-summary";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { App } from "./App.tsx";
 import type { SessionListMessage, StoredEvent } from "./session-stream.ts";
-import type { SessionSummary } from "./use-session-list.ts";
 
 /** Stands in for the browser's own, which the test DOM lacks. */
 class FakeEventSource {

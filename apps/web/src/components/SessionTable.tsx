@@ -1,3 +1,4 @@
+import type { RepositorySessions, SessionSummary } from "@loopwatch/shared/session-summary";
 import { cn } from "cn";
 import { memo, type ReactNode, useMemo } from "react";
 import { Link } from "wouter";
@@ -14,14 +15,13 @@ import { formatDateAndTime, formatStart } from "../lib/format-start.ts";
 import { useHighlightChanges } from "../lib/use-highlight-changes.ts";
 import { repositoryName } from "../repository-name.ts";
 import { sessionPath } from "../routes.ts";
-import type { Repository, SessionSummary } from "../use-session-list.ts";
 import { RunStrip } from "./RunStrip.tsx";
 import { SessionStatusIcon } from "./SessionStatusIcon.tsx";
 
 const NUMBER = "px-3 py-0 text-right tabular-nums";
 
 /** Every session, in one table so that the columns line up, with a sticky row per repository. */
-export function SessionTable({ repositories }: { repositories: Repository[] }) {
+export function SessionTable({ repositories }: { repositories: RepositorySessions[] }) {
   const names = repositories.map(({ path }) => repositoryName(path));
   // Nobody is asked in auto mode, so often there is nothing to show.
   const showWaited = repositories.some(({ sessions }) => sessions.some(hasWaited));
@@ -84,7 +84,7 @@ export function SessionTable({ repositories }: { repositories: Repository[] }) {
 }
 
 /** Without the numbers, which change all the time while a session works. */
-function versionsOf(repositories: Repository[]): Map<string, string> {
+function versionsOf(repositories: RepositorySessions[]): Map<string, string> {
   return new Map(
     repositories.flatMap(({ sessions }) =>
       sessions.map(({ id, title, outcome, outcomeReason }) => [

@@ -1,6 +1,6 @@
+import type { ListedSession } from "@loopwatch/shared/listed-session";
+import type { RepositorySessions } from "@loopwatch/shared/session-summary";
 import type { QuarantinedEvent, StoredEvent } from "./event-store.ts";
-import type { ListedSession } from "./listed-session.ts";
-import type { RepositorySessions } from "./session-summary.ts";
 
 export interface AppendSummary {
   stored: number;
