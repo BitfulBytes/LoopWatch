@@ -53,7 +53,7 @@ function writeSession(): TranscriptFile[] {
   wait(27);
   main.say(
     "Found it. `dayOf` takes the day from `toISOString()`, which is always in UTC. The shop is in New York, " +
-      "so an order from 9:40 pm is already on the next day there. The tests only use orders from the middle of the day, " +
+      "and by UTC an order from 9:40 pm is already on the next day. The tests only use orders from the middle of the day, " +
       "so they never noticed.\n\nI'll write a test with your order first, to see it fail.",
   );
   wait(20);
