@@ -1,7 +1,7 @@
 # API types come from the server's routes
 
-**Status:** accepted (LW-9), December 2026. Since LW-79 the web app no longer uses the API. It shows
-sessions from its own memory, with types from `packages/shared`. This still describes the server until it is removed.
+**Status:** replaced by the [transcript viewer](transcript-viewer.md) (LW-81), December 2026. There is no
+server or API any more. This describes the version tagged `local-capture`. Accepted in LW-9.
 **Tested with:** Hono 5.0.5, TypeScript 7.1.2 and the [event schema](event-schema.md), in a throwaway prototype.
 
 ## Decision

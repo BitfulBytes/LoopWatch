@@ -82,7 +82,7 @@ export function openTranscripts(files: readonly ChosenFile[]): OpenedTranscripts
   const events = new Map<string, AgentEvent[]>();
   const missing = new Map<string, MissingTranscripts>();
   const listed = [...sessions].flatMap(([sessionId, transcripts]) => {
-    const opened = openSession(transcripts, findRepeated(sessionId).origins, problems);
+    const opened = openSession(transcripts, findRepeated(sessionId), problems);
     const session = toListed(sessionId, opened.events);
     if (session === null) return [];
     events.set(sessionId, opened.events);

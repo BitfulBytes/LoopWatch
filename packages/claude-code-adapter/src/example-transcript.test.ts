@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { mkdtemp, open, rm } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { exampleTranscript } from "@loopwatch/fixtures/example-transcript";
@@ -7,12 +7,12 @@ import type { AgentEvent, AgentEventOf, AgentEventType } from "@loopwatch/shared
 import { collectCalls } from "@loopwatch/shared/calls";
 import { toTimeline } from "@loopwatch/shared/timeline";
 import { createTranscriptChecker, type Transcript } from "./check-transcripts.ts";
-import { findTranscripts } from "./find-transcripts.ts";
+import { isTranscript } from "./find-transcripts.ts";
 import { identifyTranscript } from "./identify-transcript.ts";
 import { identifyRecords } from "./mapping/identify-records.ts";
 import { createTranscriptMapper } from "./mapping/map-transcript.ts";
+import { splitLines } from "./mapping/split-lines.ts";
 import { readLaunchingCall } from "./read-launching-call.ts";
-import { readLines } from "./read-lines.ts";
 
 let folder: string;
 let transcripts: Transcript[];
@@ -22,9 +22,9 @@ let events: AgentEvent[];
 beforeAll(async () => {
   folder = await mkdtemp(join(tmpdir(), "loopwatch-"));
   for (const { path, text } of exampleTranscript) await Bun.write(join(folder, path), text);
-  const files = await findTranscripts(folder, (error) => {
-    throw error;
-  });
+  const files = exampleTranscript
+    .map(({ path }) => join(folder, path))
+    .filter((file) => isTranscript(folder, file));
   transcripts = await Promise.all(files.map(readTranscript));
   events = transcripts.flatMap(({ file, lines, launchedByCallId }) =>
     lines.flatMap(
@@ -39,8 +39,8 @@ beforeAll(async () => {
 afterAll(() => rm(folder, { recursive: true }));
 
 async function readTranscript(file: string): Promise<Transcript> {
-  await using handle = await open(file);
-  const lines = await readLines(handle, file, 0);
+  const receivedAt = new Date().toISOString();
+  const lines = splitLines(await Bun.file(file).bytes(), { file, receivedAt });
   return { file, lines, launchedByCallId: await readLaunchingCall(file) };
 }
 

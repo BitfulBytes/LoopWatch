@@ -17,8 +17,8 @@ See `README.md` for commands and layout.
 - Import local files with their `.ts` / `.tsx` extension.
 - In `apps/web`, generic helpers go in `src/lib`, not beside the component that first needed them.
 - Workspaces share code through package names (`@loopwatch/shared`), not relative paths.
-- The server must only listen on loopback.
-- This repo is public. Never commit captured session content, secrets or personal paths.
+- There is no server. Transcripts stay in the browser: never upload or save what is in them.
+- This repo is public. Never commit content of real sessions, secrets or personal paths.
 - Fill in `.github/pull_request_template.md` for every pull request, also when creating one through the
   API. Remove its comments.
 - When a pull request changes how something looks, put screenshots of the result under Evidence, and of
