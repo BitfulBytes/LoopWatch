@@ -8,6 +8,8 @@ import { collectCalls } from "@loopwatch/shared/calls";
 import { toTimeline } from "@loopwatch/shared/timeline";
 import { createTranscriptChecker, type Transcript } from "./check-transcripts.ts";
 import { findTranscripts } from "./find-transcripts.ts";
+import { identifyTranscript } from "./identify-transcript.ts";
+import { identifyRecords } from "./mapping/identify-records.ts";
 import { createTranscriptMapper } from "./mapping/map-transcript.ts";
 import { readLaunchingCall } from "./read-launching-call.ts";
 import { readLines } from "./read-lines.ts";
@@ -26,7 +28,10 @@ beforeAll(async () => {
   transcripts = await Promise.all(files.map(readTranscript));
   events = transcripts.flatMap(({ file, lines, launchedByCallId }) =>
     lines.flatMap(
-      createTranscriptMapper(file, { repositoryPath: "/work/bookshop-api", launchedByCallId }),
+      createTranscriptMapper(identifyTranscript(file), {
+        repositoryPath: "/work/bookshop-api",
+        launchedByCallId,
+      }),
     ),
   );
 });
@@ -51,6 +56,12 @@ describe("the example transcript", () => {
     const report = checker.report();
     expect(report).toMatchObject({ sessions: 1, transcripts: 2, problems: [] });
     expect(report.shapes.filter(({ known }) => !known)).toEqual([]);
+  });
+
+  it("says in its lines which session and subagent each file belongs to", () => {
+    for (const { file, lines } of transcripts) {
+      expect(identifyRecords(lines)).toEqual(identifyTranscript(file));
+    }
   });
 
   it("has 40 to 80 steps in about 20 minutes", () => {
