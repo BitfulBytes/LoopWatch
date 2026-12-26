@@ -24,8 +24,8 @@ import { createSessionMapper } from "./session.ts";
 import { createToolCallMapper } from "./tool-call.ts";
 import { createUnmappedMapper } from "./unmapped.ts";
 
-/** Identifies events captured by this adapter. */
-export const ADAPTER_SOURCE = "claude-code";
+/** Identifies events from this adapter. */
+const ADAPTER_SOURCE = "claude-code";
 
 /** One mapper per kind of event. The order is that of events from the same line. */
 const MAPPERS: CreateEventMapper[] = [
@@ -50,7 +50,7 @@ const CALL_MAPPERS = new Set([createToolCallMapper, createCommandMapper, createF
 
 /** What LoopWatch knows about a transcript besides its lines. */
 export interface TranscriptContext {
-  /** Root of the repository the user chose to follow. */
+  /** Where the session ran. */
   repositoryPath: string;
   /** From `readLaunchingCall`. Null for the main agent, or when it is not known. */
   launchedByCallId: string | null;
@@ -63,16 +63,13 @@ export interface TranscriptContext {
 
 /**
  * Starts mapping one transcript. Call the result with every line, in order and from the first one,
- * because some events depend on earlier lines. To continue after a restart or a failure, start again
- * and pass the stored lines first: the same lines always give the same events.
+ * because some events depend on earlier lines. The same lines always give the same events.
  *
  * A tool result can be written before its request. It is mapped at once with what is known, and again
  * when the request arrives. Those events have the same IDs and a higher sequence, and replace the first.
  *
  * The identity comes from `identifyRecords`, or from `identifyTranscript` when the file is still where
  * Claude Code wrote it.
- *
- * It only uses its arguments. Claude Code's own files may be gone when events are rebuilt.
  */
 export function createTranscriptMapper(
   { sessionId, subagentId }: TranscriptIdentity,

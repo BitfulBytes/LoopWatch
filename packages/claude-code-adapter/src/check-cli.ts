@@ -10,7 +10,7 @@ import { readLaunchingCall } from "./read-launching-call.ts";
 const folder = process.argv[2];
 const root = folder ? resolve(folder) : transcriptRoot();
 
-// Everything named .jsonl, so that transcripts in a place LoopWatch does not look are found too.
+// Everything named .jsonl, so that transcripts in a place LoopWatch does not know are found too.
 const found = await Array.fromAsync(
   new Bun.Glob("**/*.jsonl").scan({ cwd: root, absolute: true, dot: true }),
 );
@@ -36,7 +36,7 @@ if (!folder) {
   const names = new Set(
     skipped.map((file) => relative(root, file).split("/").slice(2, -1).join("/")),
   );
-  console.log(`\nFiles that LoopWatch does not follow: ${skipped.length}`);
+  console.log(`\nFiles in places that LoopWatch does not know: ${skipped.length}`);
   for (const name of names) console.log(`  in ${hideIds(name) || basename(root)}`);
 }
 

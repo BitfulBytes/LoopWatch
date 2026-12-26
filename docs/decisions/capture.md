@@ -1,6 +1,9 @@
 # Capture Claude Code sessions from their transcripts
 
-**Status:** accepted (LW-3), December 2026.
+**Status:** replaced by the [transcript viewer](transcript-viewer.md) (LW-81), December 2026. LoopWatch no
+longer follows, stores or shows live sessions. The version tagged `local-capture` does. Accepted in LW-3.
+**Still true:** what this says about the transcript format, mostly under
+[What the reader must handle](#what-the-reader-must-handle). The parser relies on it.
 **Tested on:** Linux, mostly Claude Code 2.1.355 and 2.1.357, in about 200 short sessions.
 
 ## Decision
@@ -55,14 +58,12 @@ time to first token and retries, which we do not need now.
 - **Files.** `~/.claude/projects/<folder>/<session>.jsonl`, plus `<session>/subagents/*.jsonl`,
   `<session>/subagents/workflows/<workflow>/agent-*.jsonl` and `<session>/tool-results/`.
   `CLAUDE_CONFIG_DIR` moves the root.
-- **Scope.** Only ingest repositories the user has chosen. Match on the `cwd` field, because the
-  folder name is a lossy form of the path.
-- **Following.** Files only ever grew (890 of 890 snapshots), so keep a byte offset per file and read
-  complete lines only. On start, scan for anything missed, then watch.
+- **Folder.** Take it from the `cwd` field, because the folder name is a lossy form of the path.
+- **Growing.** Files only ever grew (890 of 890 snapshots). The last line can be half-written.
 - **Identity.** Use the session ID plus the record `uuid`. Some record types have no `uuid`, so use
   the byte offset for those.
-- **Renamed or moved files.** Live capture takes the session and subagent from the path. A file that somebody
-  opens can have any name, so `identifyRecords` finds them in the lines. Session details have the file's own
+- **Renamed or moved files.** `check-transcripts` takes the session and subagent from the path. A file that
+  somebody opens can have any name, so `identifyRecords` finds them in the lines. Session details have the file's own
   session ID, also in a fork that has done nothing yet. A subagent's messages have `isSidechain` and
   `agentId` (checked with scripted 2.1.358 sessions, LW-74).
 - **Opened files.** `openTranscripts` turns files that somebody chose into sessions, without the files
@@ -98,8 +99,7 @@ time to first token and retries, which we do not need now.
   scripted 2.1.84 session had the same call IDs in the subagent's own file, which LoopWatch reads. One in
   2.1.85 no longer had the copies. If the subagent's file is lost, as in some public samples, its work is
   not shown (LW-62).
-- **Unknown records.** Store the raw line for every record, so history can be mapped again after a
-  parser fix. Most lines are Claude Code's own bookkeeping: list those types and skip them. Only what we
+- **Unknown records.** Most lines are Claude Code's own bookkeeping: list those types and skip them. Only what we
   do not recognise becomes `unmapped`. That is a record type, or something inside a known record, such as
   a kind of attachment or a way for a call to end. `mapping/shapes.ts` lists what is known, and
   `bun run check-transcripts` compares it with real transcripts.

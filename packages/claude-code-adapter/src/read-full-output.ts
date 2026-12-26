@@ -5,7 +5,7 @@ import { asObject, type StoredLine } from "./mapping/record.ts";
 
 /**
  * Reads the full text of an output that is cut in this line. Null when nothing is cut, or when the
- * file is gone. Claude Code deletes these files, so read it once and store it with the line.
+ * file is gone. Nothing uses it yet. It is for opening session folders (LW-84).
  */
 export async function readFullOutput({
   file,
