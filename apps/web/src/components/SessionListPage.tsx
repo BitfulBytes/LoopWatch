@@ -1,3 +1,5 @@
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button.tsx";
 import {
   Empty,
   EmptyContent,
@@ -6,7 +8,9 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty.tsx";
+import { clearFiles } from "../opened-files.ts";
 import { useOpenedSessions } from "../opened-sessions.ts";
+import { ChooseFilesButton } from "./ChooseFilesButton.tsx";
 import { KeepScrollPosition } from "./KeepScrollPosition.tsx";
 import { Page } from "./Page.tsx";
 import { DashedCircle } from "./SessionStatusIcon.tsx";
@@ -14,12 +18,27 @@ import { SessionTable } from "./SessionTable.tsx";
 
 export function SessionListPage() {
   const { repositories } = useOpenedSessions();
+  const isEmpty = repositories.length === 0;
   return (
-    <Page title="Sessions">
+    <Page title="Sessions" actions={!isEmpty && <ListActions />}>
       <KeepScrollPosition>
-        {repositories.length === 0 ? <NoSessions /> : <SessionTable repositories={repositories} />}
+        {isEmpty ? <NoSessions /> : <SessionTable repositories={repositories} />}
       </KeepScrollPosition>
     </Page>
+  );
+}
+
+function ListActions() {
+  return (
+    <>
+      <ChooseFilesButton variant="outline" size="sm">
+        <Plus aria-hidden="true" data-icon="inline-start" />
+        Add files
+      </ChooseFilesButton>
+      <Button variant="ghost" size="sm" onClick={clearFiles}>
+        Clear all
+      </Button>
+    </>
   );
 }
 
@@ -36,13 +55,15 @@ function NoSessions() {
           <h2>No sessions open</h2>
         </EmptyTitle>
         <EmptyDescription>
-          LoopWatch no longer follows live sessions. Opening your own Claude Code transcripts is not
-          possible yet.
+          Drop your Claude Code transcripts anywhere on this page, or choose them. They are{" "}
+          <code>.jsonl</code> files, and you can open several at once.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent className="items-start">
-        <p className="text-muted-foreground">To look around with invented sessions, run:</p>
-        <code className="w-full rounded-md border bg-muted px-3 py-2">bun run dev:fixtures</code>
+        <ChooseFilesButton>Choose files</ChooseFilesButton>
+        <p className="text-muted-foreground">
+          Your files stay in this browser. Nothing is uploaded, and a refresh clears them.
+        </p>
       </EmptyContent>
     </Empty>
   );
