@@ -16,6 +16,11 @@ export function eventHash(eventId: string): string {
   return `#${encodeURIComponent(eventId)}`;
 }
 
+/** For a link to an event on the current page. Without the "~", the router would put its base path first. */
+export function eventLink(eventId: string): string {
+  return `~${eventHash(eventId)}`;
+}
+
 /** Null when the address does not name an event. */
 export function eventIdFromHash(hash: string): string | null {
   return decode(hash.slice(1)) || null;
