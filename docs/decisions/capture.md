@@ -65,6 +65,12 @@ time to first token and retries, which we do not need now.
   opens can have any name, so `identifyRecords` finds them in the lines. Session details have the file's own
   session ID, also in a fork that has done nothing yet. A subagent's messages have `isSidechain` and
   `agentId` (checked with scripted 2.1.358 sessions, LW-74).
+- **Opened files.** `openTranscripts` turns files that somebody chose into sessions, without the files
+  beside them. The `.meta.json` of a subagent is then missing, so its launching call is the one whose result
+  has a line `agentId: <id>`, or else the one with the same prompt. That gave the same calls as the
+  `.meta.json` files of a scripted 2.1.358 session (LW-78). Nothing links the subagents of a workflow to its
+  call. Reading runs on the page itself, not in a web worker: in Chromium, 60 MB with 14,400 lines took 0.5
+  seconds, and 50 MB with 45,000 short lines 1.6 seconds.
 - **Forks.** A forked session repeats its parent's records with the same `uuid`s. Count those once when
   comparing sessions, or a fork looks like a recurring problem. A fork made in the desktop app keeps the
   parent's `sessionId` on them. Other forks replace it: `/branch` marks them with `forkedFrom`.
