@@ -5,7 +5,6 @@ import { SessionTable } from "./SessionTable.tsx";
 
 const failed: SessionSummary = {
   id: "failed",
-  status: "idle",
   startedAt: new Date(2020, 11, 18, 9, 14).toISOString(),
   durationMs: 100_000,
   outcome: "failed",
@@ -23,7 +22,6 @@ const failed: SessionSummary = {
 
 const answered: SessionSummary = {
   id: "answered",
-  status: "idle",
   startedAt: null,
   durationMs: null,
   outcome: "answered",
@@ -72,8 +70,6 @@ describe("a row", () => {
   it.each([
     ["interrupted", "Interrupted"],
     ["failed", "Failed"],
-    ["working", "Working now"],
-    ["ready", "Active, nothing running"],
     ["incomplete", "Incomplete"],
     ["tested", "Tests ran last without a failure"],
     ["changed", "Changed files"],
@@ -90,8 +86,6 @@ describe("a row", () => {
     const outcomes = [
       "interrupted",
       "failed",
-      "working",
-      "ready",
       "incomplete",
       "tested",
       "changed",

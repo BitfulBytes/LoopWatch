@@ -56,16 +56,6 @@ describe("several files", () => {
     expect([...opened.events.keys()].sort()).toEqual(["a", "b", "c"]);
   });
 
-  it("are all over, also when the last thing in them just happened", () => {
-    const now = { timestamp: new Date().toISOString() };
-    const [question] = talk("a");
-    const call = toolCall("a2", "a1", "call-1", "Bash", { command: "sleep 9" });
-    const opened = openTranscripts([file("a.jsonl", [question as JsonObject, call], now)]);
-    const [session] = opened.repositories[0]?.sessions ?? [];
-    expect(session?.status).toBe("idle");
-    expect(["working", "ready"]).not.toContain(session?.outcome);
-  });
-
   it("have a folder also when no line names one", () => {
     const opened = openTranscripts([file("a.jsonl", talk("a"), { cwd: undefined })]);
     expect(opened.repositories.map(({ path }) => path)).toEqual(["Unknown folder"]);

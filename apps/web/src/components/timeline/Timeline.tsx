@@ -3,7 +3,6 @@ import { useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { PageMessage } from "@/components/Page.tsx";
 import { useHighlightChanges } from "@/lib/use-highlight-changes.ts";
-import type { StoredEvent } from "@/session-stream.ts";
 import { FilterBar } from "./FilterBar.tsx";
 import { filterRows, NO_FILTER } from "./filter.ts";
 import { GapNotice } from "./GapNotice.tsx";
@@ -12,7 +11,7 @@ import { EventInspector } from "./inspector/EventInspector.tsx";
 import type { Period } from "./period.ts";
 import { RowRenderer } from "./RowRenderer.tsx";
 import { rowType } from "./row-type.ts";
-import { buildRows, eventsOf } from "./rows.ts";
+import { buildRows, eventsOf, type SessionEvent } from "./rows.ts";
 import { SummaryBar } from "./SummaryBar.tsx";
 import { rowsWithin, summarize, summarizePeriod } from "./summary.ts";
 import { visibleRows } from "./visible-rows.ts";
@@ -21,7 +20,7 @@ import { visibleRows } from "./visible-rows.ts";
  * Everything that happened in a session, in time order, below a summary of it. A fork starts where it
  * left its parent.
  */
-export function Timeline({ events }: { events: StoredEvent[] }) {
+export function Timeline({ events }: { events: readonly SessionEvent[] }) {
   const { allRows, rows, versions, session, gaps, longestMs } = useMemo(() => {
     const allRows = buildRows(events);
     // Not from the events, so that a call the parent started is left out with its result.

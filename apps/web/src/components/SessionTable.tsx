@@ -104,7 +104,7 @@ interface SessionRowProps {
   showWaited: boolean;
 }
 
-/** Only rendered again when its session changed, because the list can change every second. */
+/** Only rendered again when its session changed, not when others are added. */
 const SessionRow = memo(function SessionRow({ session, showWaited }: SessionRowProps) {
   const { id, outcome, outcomeReason, outcomeDetail, title } = session;
   const { failedSteps, waitingMs, durationMs, startedAt, segments } = session;
@@ -131,12 +131,7 @@ const SessionRow = memo(function SessionRow({ session, showWaited }: SessionRowP
         </div>
       </TableHead>
       <TableCell className="truncate px-3 py-0">
-        <span
-          className={cn(
-            outcome === "working" && "font-medium text-primary",
-            outcome === "failed" && "font-medium text-failed-text",
-          )}
-        >
+        <span className={cn(outcome === "failed" && "font-medium text-failed-text")}>
           {outcomeReason}
         </span>
         {outcomeDetail !== null && (

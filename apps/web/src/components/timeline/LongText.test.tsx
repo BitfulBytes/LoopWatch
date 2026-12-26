@@ -32,9 +32,7 @@ afterEach(() => {
   window.location.hash = "";
 });
 
-const timeline = (events: readonly SessionEvent[]) => (
-  <Timeline events={events.map((event, index) => ({ position: index + 1, event }))} />
-);
+const timeline = (events: readonly SessionEvent[]) => <Timeline events={events} />;
 const longText = fixtures["long-text"];
 
 const row = (text: RegExp) => {

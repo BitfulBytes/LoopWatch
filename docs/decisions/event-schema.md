@@ -68,7 +68,7 @@ erDiagram
 
 Transcripts record neither, so there is no `session.ended` type and no outcome column.
 
-- **Status** (active or idle) comes from the latest `occurred_at`.
+- **Status** is not shown. A transcript is a snapshot, so nothing is "active" or "idle" (LW-79).
 - **Outcome** belongs to the session summary and report. It names what the events
   show, such as a failed command or changed files, and never claims success.
 - Interruptions (`session.interrupted`) and failed model requests (`error` in the `assistant.message`

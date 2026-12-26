@@ -5,8 +5,7 @@ import type { Api } from "./app.ts";
 import { endingNow } from "./ending-now.ts";
 import type { AppendSummary } from "./session-store.ts";
 
-const USAGE = `Send an invented session to a running LoopWatch server. It is moved in time, so that it ends now and is
-active until it has been quiet for long enough.
+const USAGE = `Send an invented session to a running LoopWatch server. It is moved in time, so that it ends now.
 
   bun run replay <session>                     Send all events at once
   bun run replay <session> --delay <seconds>   Wait after each new event

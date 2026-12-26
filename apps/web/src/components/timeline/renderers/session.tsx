@@ -1,7 +1,7 @@
 import { Circle } from "lucide-react";
 import { Link } from "wouter";
+import { useOpenedSessions } from "@/opened-sessions.ts";
 import { sessionPath } from "@/routes.ts";
-import { useSessionList } from "@/use-session-list.ts";
 import type { EventOf, EventRow } from "../rows.ts";
 import { TimelineRow } from "../TimelineRow.tsx";
 
@@ -30,23 +30,16 @@ export function SessionRow({ row }: { row: EventRow<SessionEvent> }) {
 }
 
 function ForkedFrom({ parentId }: { parentId: string | null }) {
-  const list = useSessionList();
+  const { repositories } = useOpenedSessions();
   if (parentId === null) {
     return <span className="text-muted-foreground">Forked from another session</span>;
   }
 
   const shortName = `session ${parentId.slice(0, 8)}`;
-  const parent =
-    list.status === "ready"
-      ? list.repositories.flatMap(({ sessions }) => sessions).find(({ id }) => id === parentId)
-      : undefined;
+  const parent = repositories.flatMap(({ sessions }) => sessions).find(({ id }) => id === parentId);
   if (!parent) {
-    const isMissing = list.status === "ready";
     return (
-      <span className="text-muted-foreground">
-        Forked from {shortName}
-        {isMissing && ", which LoopWatch has not stored"}
-      </span>
+      <span className="text-muted-foreground">Forked from {shortName}, which is not open</span>
     );
   }
   return (

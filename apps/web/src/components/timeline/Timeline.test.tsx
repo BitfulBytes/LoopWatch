@@ -1,21 +1,14 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { afterEach, describe, expect, it } from "bun:test";
 import { fixtures } from "@loopwatch/fixtures";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { ROW_TYPES } from "./row-type.ts";
 import type { EventOf, EventType, SessionEvent } from "./rows.ts";
 import { Timeline } from "./Timeline.tsx";
 
-// A fork's row asks for the name of its parent.
-beforeEach(() => {
-  vi.stubGlobal("fetch", () => new Promise(() => {}));
-});
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+afterEach(cleanup);
 
 function show(events: readonly SessionEvent[]) {
-  render(<Timeline events={events.map((event, index) => ({ position: index + 1, event }))} />);
+  render(<Timeline events={events} />);
 }
 
 const rows = () => within(screen.getByRole("list", { name: "Timeline" })).getAllByRole("listitem");
@@ -405,7 +398,10 @@ describe("summary", () => {
       event(1005, "prompt.submitted", { text: "New" }),
     ]);
     expect(screen.getByText("Took 5s")).toBeDefined();
-    expect(texts()).toEqual(["Session | Forked from session 3be702aa", "Prompt | New"]);
+    expect(texts()).toEqual([
+      "Session | Forked from session 3be702aa, which is not open",
+      "Prompt | New",
+    ]);
     expect(screen.queryByRole("status")).toBeNull();
   });
 
@@ -627,16 +623,14 @@ describe("filter", () => {
   });
 
   it("keeps the filter when events arrive", () => {
-    const stored = (events: SessionEvent[]) =>
-      events.map((event, index) => ({ position: index + 1, event }));
     const first = event(0, "prompt.submitted", { text: "First" });
-    const { rerender } = render(<Timeline events={stored([first])} />);
+    const { rerender } = render(<Timeline events={[first]} />);
     press("Prompt");
     const more = [
       event(1, "session.resumed", {}),
       event(2, "prompt.submitted", { text: "Second" }),
     ];
-    rerender(<Timeline events={stored([first, ...more])} />);
+    rerender(<Timeline events={[first, ...more]} />);
     expect(texts()).toEqual(["Prompt | First", "Prompt | Second"]);
   });
 });
@@ -690,12 +684,10 @@ describe("gap notice", () => {
   });
 
   it("appears when a gap arrives in a live session", () => {
-    const stored = (events: SessionEvent[]) =>
-      events.map((event, index) => ({ position: index + 1, event }));
     const prompt = event(0, "prompt.submitted", { text: "Go" });
-    const { rerender } = render(<Timeline events={stored([prompt])} />);
+    const { rerender } = render(<Timeline events={[prompt]} />);
     expect(notice()).toBeNull();
-    rerender(<Timeline events={stored([prompt, event(1, "unmapped", { recordType: "new" })])} />);
+    rerender(<Timeline events={[prompt, event(1, "unmapped", { recordType: "new" })]} />);
     expect(notice()?.textContent).toContain(title);
   });
 });

@@ -2,8 +2,8 @@ import { recordSession } from "../record-session.ts";
 import { bookshop } from "../repositories.ts";
 
 /**
- * Stops in the middle of a test run. The fixture server moves it to the present, so that it shows as a
- * session that is running now. Later its tests are ones that never finished.
+ * Stops in the middle of a test run, like a transcript that was saved while the agent worked. Its tests
+ * never finished.
  */
 const session = recordSession({
   id: "running-session",

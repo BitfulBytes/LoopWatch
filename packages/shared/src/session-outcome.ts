@@ -1,4 +1,4 @@
-import { type Call, runningCalls } from "./calls.ts";
+import type { Call } from "./calls.ts";
 import { describeChanges, fileChanges, totalChanges } from "./file-changes.ts";
 import { plural } from "./plural.ts";
 import { firstRequest, type TimelineEntry } from "./timeline.ts";
@@ -6,14 +6,12 @@ import { describeInput } from "./tool-input.ts";
 
 export interface SessionOutcome {
   /**
-   * What the session is doing or, once that is over, what is worth knowing about it. The first that
-   * applies counts. None means success, because no event says that the task was done.
+   * What is worth knowing about the session. The first that applies counts. None means success, because
+   * no event says that the task was done.
    *
    * - `interrupted`: the main agent did nothing after the user stopped it.
-   * - `failed`: the last thing the main agent got was a failed model request. Or the session is idle, the
-   *   last test run or the last command failed, and no file changed since.
-   * - `working`: the session is active, and a call is running or a reply is due.
-   * - `ready`: the session is active, but the agent replied and nothing is running.
+   * - `failed`: the last thing the main agent got was a failed model request. Or the last test run or
+   *   the last command failed, and no file changed since.
    * - `incomplete`: a part of the session, or any reply, was not recorded.
    * - `tested`: the last tests reported no failure, and no file changed since they started.
    * - `changed`: files changed, and no later test run covers all of it.
@@ -23,27 +21,20 @@ export interface SessionOutcome {
   outcome:
     | "interrupted"
     | "failed"
-    | "working"
-    | "ready"
     | "incomplete"
     | "tested"
     | "changed"
     | "ran-commands"
     | "answered";
-  /** The fact behind the outcome, such as the command that failed or is running. */
+  /** The fact behind the outcome, such as the command that failed. */
   outcomeReason: string;
   /** What else the session did, such as the files it changed. Null when there is nothing to add. */
   outcomeDetail: string | null;
 }
 
-/**
- * While the session is active, a failed command does not make it failed yet, because the agent may be
- * about to fix it.
- */
 export function findOutcome(
   timeline: readonly TimelineEntry[],
   calls: readonly Call[],
-  active: boolean,
 ): SessionOutcome {
   const activity = timeline.map(({ event }) => event).filter(({ type }) => isActivity(type));
   const main = activity.filter(({ subagent }) => subagent === null);
@@ -62,10 +53,6 @@ export function findOutcome(
   if (last?.type === "assistant.message" && last.payload.error !== null) {
     const outcomeReason = "The last model request failed";
     return { outcome: "failed", outcomeReason, outcomeDetail: work };
-  }
-
-  if (active) {
-    return { ...currentActivity(timeline, calls, activity.at(-1)?.type), outcomeDetail: work };
   }
 
   const lastChange = timeline.findLastIndex(({ event }) => event.type === "file.changed");
@@ -118,19 +105,6 @@ export function findOutcome(
     return { outcome: "incomplete", outcomeReason, outcomeDetail: steps };
   }
   return { outcome: "answered", outcomeReason: "Answered", outcomeDetail: steps };
-}
-
-function currentActivity(
-  timeline: readonly TimelineEntry[],
-  calls: readonly Call[],
-  latest: TimelineEntry["event"]["type"] | undefined,
-): Pick<SessionOutcome, "outcome" | "outcomeReason"> {
-  const running = runningCalls(timeline, calls).at(-1);
-  if (running) return { outcome: "working", outcomeReason: `Running ${nameOf(running, timeline)}` };
-  if (latest === undefined) return { outcome: "ready", outcomeReason: "Nothing recorded yet" };
-  // More can follow a message, but until it does nothing tells it from the last one.
-  if (latest === "assistant.message") return { outcome: "ready", outcomeReason: "Replied" };
-  return { outcome: "working", outcomeReason: "Working on a reply" };
 }
 
 function isActivity(type: TimelineEntry["event"]["type"]): boolean {

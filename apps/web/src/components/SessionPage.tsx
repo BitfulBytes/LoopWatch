@@ -1,43 +1,41 @@
 import { sessionTitle } from "@loopwatch/shared/session-title";
 import { useMemo } from "react";
+import { Link } from "wouter";
+import type { SessionEvent } from "@/components/timeline/rows.ts";
 import { Timeline } from "@/components/timeline/Timeline.tsx";
-import { type SessionEvents, useSessionEvents } from "../use-session-events.ts";
-import { ConnectionStatus } from "./ConnectionStatus.tsx";
-import { LiveUpdatesStopped } from "./LiveUpdatesStopped.tsx";
+import { useOpenedSessions } from "../opened-sessions.ts";
+import { SESSION_LIST_ROUTE } from "../routes.ts";
 import { Page, PageMessage } from "./Page.tsx";
 
 export function SessionPage({ sessionId }: { sessionId: string }) {
-  const session = useSessionEvents(sessionId);
-  const events = session.status === "ready" ? session.events : undefined;
-  const title = useMemo(() => sessionTitle((events ?? []).map(({ event }) => event)), [events]);
+  const events = useOpenedSessions().events.get(sessionId);
+  return events ? <OpenedSession sessionId={sessionId} events={events} /> : <SessionNotOpen />;
+}
 
+interface OpenedSessionProps {
+  sessionId: string;
+  events: readonly SessionEvent[];
+}
+
+function OpenedSession({ sessionId, events }: OpenedSessionProps) {
+  const title = useMemo(() => sessionTitle(events), [events]);
   return (
-    <Page
-      title={title ?? sessionId}
-      repository={events?.[0]?.event.repository.path}
-      status={session.status === "ready" && <ConnectionStatus connection={session.connection} />}
-    >
-      <SessionContent session={session} />
+    <Page title={title ?? sessionId} repository={events[0]?.repository.path}>
+      <div className="flex h-full flex-col">
+        <Timeline events={events} />
+      </div>
     </Page>
   );
 }
 
-function SessionContent({ session }: { session: SessionEvents }) {
-  if (session.status === "loading") return <PageMessage title="Loading session…" />;
-  if (session.status === "unknown") {
-    return <PageMessage title="LoopWatch has no session with this ID" />;
-  }
-  if (session.status === "failed") {
-    return (
-      <PageMessage title="Could not load this session">
-        Is the LoopWatch server running?
-      </PageMessage>
-    );
-  }
+/** After a refresh, or for an address that someone else sent. */
+function SessionNotOpen() {
   return (
-    <div className="flex h-full flex-col">
-      {session.connection === "disconnected" && <LiveUpdatesStopped />}
-      <Timeline events={session.events} />
-    </div>
+    <Page title="Session not open">
+      <PageMessage title="This session is no longer open">
+        LoopWatch forgets your files when you refresh or close the page, and this address only works
+        while the file is open. <Link href={SESSION_LIST_ROUTE}>Go to the start page</Link>
+      </PageMessage>
+    </Page>
   );
 }

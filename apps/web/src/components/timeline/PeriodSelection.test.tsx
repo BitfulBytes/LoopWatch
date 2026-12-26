@@ -61,9 +61,7 @@ const session = () => [
   ...command(70, 0, 75, "quick"),
   prompt(100, "Last"),
 ];
-const timeline = (events: SessionEvent[]) => (
-  <Timeline events={events.map((event, index) => ({ position: index + 1, event }))} />
-);
+const timeline = (events: SessionEvent[]) => <Timeline events={events} />;
 
 const rows = () => screen.queryByRole("list", { name: "Timeline" })?.querySelectorAll("li") ?? [];
 const texts = () => [...rows()].map((row) => row.children[2]?.textContent);

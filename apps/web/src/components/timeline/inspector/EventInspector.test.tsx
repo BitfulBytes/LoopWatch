@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { fixtures } from "@loopwatch/fixtures";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { Router } from "wouter";
@@ -9,16 +9,10 @@ import { Timeline } from "../Timeline.tsx";
 // A fork's row asks for the name of its parent.
 beforeEach(() => {
   window.history.replaceState(null, "", sessionPath("s"));
-  vi.stubGlobal("fetch", () => new Promise(() => {}));
 });
-afterEach(() => {
-  cleanup();
-  vi.unstubAllGlobals();
-});
+afterEach(cleanup);
 
-const timeline = (events: readonly SessionEvent[]) => (
-  <Timeline events={events.map((event, index) => ({ position: index + 1, event }))} />
-);
+const timeline = (events: readonly SessionEvent[]) => <Timeline events={events} />;
 
 function openAt(events: readonly SessionEvent[], selected: SessionEvent | undefined) {
   window.history.replaceState(null, "", eventHash(selected?.id ?? ""));

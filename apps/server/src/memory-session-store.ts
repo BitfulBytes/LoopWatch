@@ -3,7 +3,6 @@ import { groupByRepository } from "@loopwatch/shared/group-by-repository";
 import { toListed } from "@loopwatch/shared/listed-session";
 import { z } from "zod";
 import type { QuarantinedEvent, StoredEvent } from "./event-store.ts";
-import { IDLE_AFTER_MS } from "./idle-after.ts";
 import { SessionListeners } from "./session-listeners.ts";
 import type { SessionStore } from "./session-store.ts";
 
@@ -41,7 +40,7 @@ export class MemorySessionStore implements SessionStore {
 
   listedSession(sessionId: string) {
     const events = (this.#sessions.get(sessionId) ?? []).map(({ event }) => event);
-    return toListed(sessionId, events, { idleAfterMs: IDLE_AFTER_MS });
+    return toListed(sessionId, events);
   }
 
   hasSession(sessionId: string) {

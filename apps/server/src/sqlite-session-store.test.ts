@@ -89,17 +89,11 @@ it("lists every invented session like the in-memory store", () => {
   expect(store.listSessions()).toEqual(memory.listSessions());
 });
 
-it("only reads the events of idle sessions again when they changed", () => {
+it("only reads the events of sessions again when they changed", () => {
   const listed = () =>
     store.listSessions().flatMap(({ sessions }) => sessions.map(({ id, title }) => [id, title]));
-  const now = new Date().toISOString();
-  store.append([
-    samplePrompt("changed", 2),
-    samplePrompt("same", 1),
-    samplePrompt("active", 3, { occurredAt: now, receivedAt: now }),
-  ]);
+  store.append([samplePrompt("changed", 2), samplePrompt("same", 1)]);
   const first = [
-    ["active", "Prompt 3"],
     ["changed", "Prompt 2"],
     ["same", "Prompt 1"],
   ];
@@ -107,12 +101,11 @@ it("only reads the events of idle sessions again when they changed", () => {
 
   const read = spyOn(store, "readEvents");
   expect(listed()).toEqual(first);
-  expect(read.mock.calls.map(([id]) => id)).toEqual(["active"]);
+  expect(read).not.toHaveBeenCalled();
 
-  read.mockClear();
   store.append([samplePrompt("changed", 0)]);
   expect(listed()).toContainEqual(["changed", "Prompt 0"]);
-  expect(read.mock.calls.map(([id]) => id)).toEqual(["active", "changed"]);
+  expect(read.mock.calls.map(([id]) => id)).toEqual(["changed"]);
 });
 
 it("lists a session as it is after its events were mapped again by another process", () => {

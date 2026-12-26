@@ -6,36 +6,31 @@ A local-first playground for understanding coding-agent sessions and improving t
 
 [Bun](https://bun.sh) 1.5 or later (the version CI uses is in `.bun-version`). Node.js is not needed.
 
-## Install and run
+## Status
+
+LoopWatch is becoming a transcript viewer: a web page that opens Claude Code transcripts in the browser,
+without a server. The pages no longer show live sessions, and cannot open your own files yet. To follow
+live sessions, use the last version that did, and its README:
 
 ```bash
-bun install
-bun run start
+git checkout local-capture
 ```
 
-Then open <http://127.0.0.1:4600>. The list is empty until you [choose a repository](#choose-repositories).
-Stop it with Ctrl+C. Your sessions are still there the next time, and it catches up with what it missed.
-
-After `git pull`, run both commands again. `start` builds the web app each time, which takes about a second.
+The server is still here until it is removed. It stores sessions, but no page shows them.
 
 ## Develop
 
 ```bash
-bun run dev
-```
-
-Then open <http://127.0.0.1:5173>. The server and the web app reload when you change the code. It shows
-the same sessions as `bun run start`, so stop that first: both use port 4600.
-
-To work with invented sessions from `packages/fixtures` instead, run:
-
-```bash
+bun install
 bun run dev:fixtures
 ```
 
-The server holds them in memory, and the page says "Mock data".
+Then open <http://127.0.0.1:5173>. It opens the invented sessions from `packages/fixtures` in the web app
+itself, and the page says "Mock data". The app reloads when you change the code.
 
-To watch a session arrive event by event, start with an empty list and replay one:
+`bun run dev` starts the web app without any sessions, and the server.
+
+To send the server a session event by event, start it without any and replay one:
 
 ```bash
 bun run dev:replay
@@ -43,8 +38,7 @@ bun run replay clean-run --delay 1   # in another terminal
 ```
 
 `--delay` is in seconds. Without it, all events are sent at once. The session is moved in time so that it
-ends now, and becomes [idle](#active-and-idle-sessions) like any other. `bun run replay` lists the sessions. Replaying one again adds nothing, so restart the server to watch it again. A replay is
-refused when the server stores your own sessions.
+ends now. `bun run replay` lists the sessions. Replaying one again adds nothing. A replay is refused when the server stores your own sessions.
 
 ```bash
 bun run check
@@ -76,17 +70,9 @@ LOOPWATCH_PORT=4601 bun run start
 LOOPWATCH_PORT=4601 LOOPWATCH_WEB_PORT=5174 bun run dev
 ```
 
-## Active and idle sessions
-
-A session is idle after 10 minutes without activity. To change that:
-
-```bash
-LOOPWATCH_IDLE_MINUTES=30 bun run start
-```
-
 ## Choose repositories
 
-LoopWatch only stores sessions from repositories you have chosen:
+The server only stores sessions from repositories you have chosen:
 
 ```bash
 bun run repos add ~/code/my-project
@@ -113,8 +99,6 @@ the server and rebuild them:
 ```bash
 bun run remap
 ```
-
-Reload open pages afterwards.
 
 ## Try the transcript reader
 

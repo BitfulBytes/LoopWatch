@@ -57,9 +57,6 @@ export interface OpenedTranscripts extends OpenedSessions {
 /** When no line says where a session ran. */
 const UNKNOWN_FOLDER = "Unknown folder";
 
-/** A file is a snapshot, so no session is still active. */
-const IS_OVER = { idleAfterMs: 0, now: Number.POSITIVE_INFINITY };
-
 interface Transcript {
   file: string;
   identity: TranscriptIdentity;
@@ -86,7 +83,7 @@ export function openTranscripts(files: readonly ChosenFile[]): OpenedTranscripts
   const missing = new Map<string, MissingTranscripts>();
   const listed = [...sessions].flatMap(([sessionId, transcripts]) => {
     const opened = openSession(transcripts, findRepeated(sessionId).origins, problems);
-    const session = toListed(sessionId, opened.events, IS_OVER);
+    const session = toListed(sessionId, opened.events);
     if (session === null) return [];
     events.set(sessionId, opened.events);
     if (opened.missing.main || opened.missing.subagentCallIds.length > 0) {

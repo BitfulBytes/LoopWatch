@@ -14,8 +14,6 @@ type Outcome = SessionSummary["outcome"];
 const LABELS: Record<Outcome, string> = {
   interrupted: "Interrupted",
   failed: "Failed",
-  working: "Working now",
-  ready: "Active, nothing running",
   incomplete: "Incomplete",
   tested: "Tests ran last without a failure",
   changed: "Changed files",
@@ -27,28 +25,6 @@ const LABELS: Record<Outcome, string> = {
 export function SessionStatusIcon({ outcome }: Pick<SessionSummary, "outcome">) {
   const label = LABELS[outcome];
   switch (outcome) {
-    case "working":
-      return (
-        <Icon
-          label={label}
-          className="animate-spin [animation-duration:2.4s] motion-reduce:animate-none"
-        >
-          <circle cx="7" cy="7" r="5.5" className="stroke-primary/25" strokeWidth="2" />
-          <path
-            d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5"
-            className="stroke-primary"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-        </Icon>
-      );
-    case "ready":
-      return (
-        <Icon label={label}>
-          <circle cx="7" cy="7" r="5.7" className="stroke-primary" strokeWidth="1.6" />
-          <circle cx="7" cy="7" r="2.4" className="fill-primary" />
-        </Icon>
-      );
     case "failed":
       return (
         <Icon label={label}>
