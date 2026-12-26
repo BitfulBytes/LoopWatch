@@ -30,13 +30,54 @@ interface PageProps {
   children: ReactNode;
 }
 
-/** The frame every page shares: the header with where you are, and a scrolling area below it. */
+/** A page with a title in its header, after the way back to the start page. */
 export function Page({ title, repository, actions, children }: PageProps) {
+  return (
+    <PageFrame
+      documentTitle={`${title} · LoopWatch`}
+      actions={actions}
+      breadcrumbs={
+        <>
+          <BreadcrumbSeparator />
+          {repository !== undefined && (
+            <>
+              <BreadcrumbItem className="flex-none max-md:hidden">
+                <BreadcrumbLink render={<Link href={SESSION_LIST_ROUTE} />} title={repository}>
+                  {repositoryName(repository)}
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator className="max-md:hidden" />
+            </>
+          )}
+          <BreadcrumbItem className="min-w-0">
+            <h1 aria-current="page" className="truncate font-medium text-foreground">
+              {title}
+            </h1>
+          </BreadcrumbItem>
+        </>
+      }
+    >
+      {children}
+    </PageFrame>
+  );
+}
+
+interface PageFrameProps {
+  /** For the browser tab. */
+  documentTitle: string;
+  /** Where the page is, after the link to the start page. */
+  breadcrumbs?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+}
+
+/** The frame every page shares: the header, and a scrolling area below it. */
+export function PageFrame({ documentTitle, breadcrumbs, actions, children }: PageFrameProps) {
   const mockData = useContext(MockDataContext);
 
   return (
     <div className="flex h-screen flex-col">
-      <title>{`${title} · LoopWatch`}</title>
+      <title>{documentTitle}</title>
       <header className="flex h-11 flex-none items-center justify-between gap-3 border-b px-5">
         <Breadcrumb className="min-w-0">
           <BreadcrumbList className="flex-nowrap">
@@ -46,25 +87,11 @@ export function Page({ title, repository, actions, children }: PageProps) {
                 className="flex items-center gap-2 py-3 font-semibold text-foreground transition-colors hover:text-primary"
               >
                 <Logo />
-                LoopWatch
+                {/* In a narrow window the title needs the room. */}
+                <span className={breadcrumbs ? "max-md:sr-only" : undefined}>LoopWatch</span>
               </Link>
             </BreadcrumbItem>
-            <BreadcrumbSeparator />
-            {repository !== undefined && (
-              <>
-                <BreadcrumbItem className="flex-none">
-                  <BreadcrumbLink render={<Link href={SESSION_LIST_ROUTE} />} title={repository}>
-                    {repositoryName(repository)}
-                  </BreadcrumbLink>
-                </BreadcrumbItem>
-                <BreadcrumbSeparator />
-              </>
-            )}
-            <BreadcrumbItem className="min-w-0">
-              <h1 aria-current="page" className="truncate font-medium text-foreground">
-                {title}
-              </h1>
-            </BreadcrumbItem>
+            {breadcrumbs}
           </BreadcrumbList>
         </Breadcrumb>
         <div className="flex flex-none items-center gap-2">

@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:pages": "vite build --base /LoopWatch/ && cp dist/index.html dist/404.html",
+    "build:pages": "vite build --base /LoopWatch/ && cp dist/index.html dist/404.html && cp dist/index.html dist/example.html",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },
@@ -13,6 +13,7 @@
     "@base-ui/react": "^1.10.0",
     "@fontsource-variable/archivo": "^5.3.1",
     "@loopwatch/claude-code-adapter": "workspace:*",
+    "@loopwatch/fixtures": "workspace:*",
     "@loopwatch/shared": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
@@ -22,7 +23,6 @@
     "wouter": "^3.13.0"
   },
   "devDependencies": {
-    "@loopwatch/fixtures": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",

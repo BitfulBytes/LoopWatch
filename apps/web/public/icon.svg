@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 22 22" fill="none">
+  <title>LoopWatch</title>
+  <style>
+    path { stroke: #2036c4 }
+    circle { fill: #f04a0a }
+    @media (prefers-color-scheme: dark) {
+      path { stroke: #97a3ff }
+      circle { fill: #f1562a }
+    }
+  </style>
+  <path d="M12.4 3.1A8 8 0 1 0 19 11" stroke-width="3.4" stroke-linecap="round" />
+  <circle cx="17.3" cy="6.1" r="2.6" />
+</svg>

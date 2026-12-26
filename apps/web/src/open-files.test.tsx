@@ -37,6 +37,7 @@ const [exampleSession, ...exampleSubagents] = exampleTranscript
   .filter(({ path }) => path.endsWith(".jsonl"))
   .toSorted((a, b) => a.path.length - b.path.length)
   .map(({ path, text }) => new File([text], path.split("/").at(-1) ?? "")) as [File, ...File[]];
+const LANDING_TITLE = /^See what Claude/;
 const EXAMPLE_TITLE = /Late evening orders/;
 
 function open(path = "/") {
@@ -110,7 +111,7 @@ describe("several sessions", () => {
     await choose("Add files", transcript("c", "Ask C"));
     expect(titles()).toEqual(["Ask A", "Ask B", "Ask C"]);
     fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
-    expect(screen.getByRole("heading", { name: "No sessions open" })).toBeDefined();
+    expect(heading(LANDING_TITLE)).toBeDefined();
     // Nothing of them is left to come back.
     await drop(transcript("d", "Ask D"));
     expect(heading("Ask D")).toBeDefined();
@@ -128,7 +129,23 @@ describe("several sessions", () => {
     startDrop(transcript("a", "Ask A"));
     act(clearFiles);
     await settle();
-    expect(screen.getByRole("heading", { name: "No sessions open" })).toBeDefined();
+    expect(heading(LANDING_TITLE)).toBeDefined();
+  });
+});
+
+describe("after the example", () => {
+  it("one session opens in its place", async () => {
+    open("/example");
+    expect(heading(EXAMPLE_TITLE)).toBeDefined();
+    await choose("Open your files", transcript("a", "Ask A"));
+    expect(heading("Ask A")).toBeDefined();
+    expect(screen.queryByText("Example")).toBeNull();
+  });
+
+  it("several open the list, without the example", async () => {
+    open("/example");
+    await drop(transcript("a", "Ask A"), transcript("b", "Ask B"));
+    expect(titles()).toEqual(["Ask A", "Ask B"]);
   });
 });
 

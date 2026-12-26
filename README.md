@@ -11,6 +11,7 @@ transcripts in your browser, without a server.
 
 Drop your transcripts on the page, or choose them with the button. They are `.jsonl` files in
 `~/.claude/projects`, which is a hidden folder. They stay in the browser's memory, so a refresh clears them.
+Without transcripts at hand, look at the example at `/example`.
 
 LoopWatch used to follow live sessions, with a server and a database. That version is still there, with its
 own README:
@@ -53,7 +54,8 @@ bun run --cwd apps/web build:pages
 ```
 
 Pages answers an unknown address with `404.html`. That is a copy of the app, so a session's address can be
-opened and reloaded.
+opened and reloaded. `example.html` is another copy, because sites that preview a shared link to the
+example do not read the page that comes with a "not found".
 
 ## Check that transcripts are understood
 
@@ -73,8 +75,8 @@ Never commit the transcripts. Write an invented line for the test instead.
 ## Change the example session
 
 `packages/fixtures/src/example-transcript` writes an invented session as real transcript files, for people
-who have none at hand. The story is in its `index.ts`. To see what a change gives, write the files to a
-folder and check them:
+who have none at hand. The landing page shows it. The story is in its `index.ts`. To see what a change
+gives, write the files to a folder and check them:
 
 ```bash
 bun run write-example /tmp/example
