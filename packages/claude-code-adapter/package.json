@@ -3,12 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./mapping": "./src/mapping/index.ts",
     "./opening": "./src/opening/open-transcripts.ts"
   },
   "scripts": {
-    "follow": "bun src/follow-cli.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.browser.json",
     "test": "bun test"
   },

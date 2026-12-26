@@ -14,7 +14,7 @@ const envelope = {
   schemaVersion: z.literal(EVENT_SCHEMA_VERSION),
   sessionId: id,
   repository: z.strictObject({
-    /** Root of the repository the user chose to follow. */
+    /** Where the session ran. */
     path: id,
     branch: z.string().min(1).nullable(),
   }),
@@ -45,7 +45,7 @@ const envelope = {
   inferred: z.boolean(),
   /** Repeated from the parent session by a fork. Skip these when comparing sessions. */
   copiedByFork: z.boolean(),
-  /** The stored transcript line. Null when there is none, as in fixtures. */
+  /** The transcript line. Null when there is none, as in fixtures. */
   raw: z.strictObject({ file: id, offset: count }).nullable(),
 };
 

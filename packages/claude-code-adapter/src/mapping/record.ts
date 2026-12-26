@@ -8,7 +8,7 @@ export interface StoredLine {
   text: string;
   /** When LoopWatch read the line, as an ISO 8601 timestamp. */
   receivedAt: string;
-  /** From `readFullOutput`, stored when the line was first read. */
+  /** From `readFullOutput`. */
   fullOutput?: string | null;
 }
 

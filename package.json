@@ -11,13 +11,8 @@
     "packages/*"
   ],
   "scripts": {
-    "start": "bun run --cwd apps/web build && LOOPWATCH_WEB_FOLDER=apps/web/dist bun apps/server/src/main.ts",
-    "dev": "bun run --parallel --filter '*' dev",
+    "dev": "bun run --cwd apps/web dev",
     "dev:fixtures": "bun run --cwd apps/web dev --mode fixtures",
-    "dev:replay": "LOOPWATCH_FIXTURES=empty bun run dev",
-    "replay": "bun apps/server/src/replay-cli.ts",
-    "repos": "bun apps/server/src/repositories-cli.ts",
-    "remap": "bun apps/server/src/remap-cli.ts",
     "check-transcripts": "bun packages/claude-code-adapter/src/check-cli.ts",
     "write-example": "bun packages/fixtures/src/write-example-cli.ts",
     "check": "bun run lint && bun run typecheck && bun run test",

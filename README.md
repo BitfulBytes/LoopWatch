@@ -1,6 +1,7 @@
 # LoopWatch
 
-A local-first playground for understanding coding-agent sessions and improving the next run.
+A web page for understanding coding-agent sessions and improving the next run. It opens Claude Code
+transcripts in your browser, without a server.
 
 ## Requirements
 
@@ -8,17 +9,18 @@ A local-first playground for understanding coding-agent sessions and improving t
 
 ## Status
 
-LoopWatch is becoming a transcript viewer: a web page that opens Claude Code transcripts in the browser,
-without a server. Drop your transcripts on the page, or choose them with the button. They are `.jsonl`
-files in `~/.claude/projects`, which is a hidden folder. They stay in the browser's memory, so a refresh
-clears them. Without transcripts at hand, look at the example at `/example`. The pages no longer show live
-sessions. To follow live sessions, use the last version that did, and its README:
+Drop your transcripts on the page, or choose them with the button. They are `.jsonl` files in
+`~/.claude/projects`, which is a hidden folder. They stay in the browser's memory, so a refresh clears them.
+Without transcripts at hand, look at the example at `/example`.
+
+LoopWatch used to follow live sessions, with a server and a database. That version is still there, with its
+own README:
 
 ```bash
 git checkout local-capture
 ```
 
-The server is still here until it is removed. It stores sessions, but no page shows them.
+Without that version, nothing uses its data in `~/.loopwatch`, so you can delete that folder.
 
 ## Develop
 
@@ -30,18 +32,9 @@ bun run dev:fixtures
 Then open <http://127.0.0.1:5173>. It opens the invented sessions from `packages/fixtures` in the web app
 itself, and the page says "Mock data". The app reloads when you change the code.
 
-`bun run dev` starts the web app without any sessions, and the server. For files to open there, write the
-example session with `bun run write-example <folder>`.
-
-To send the server a session event by event, start it without any and replay one:
-
-```bash
-bun run dev:replay
-bun run replay clean-run --delay 1   # in another terminal
-```
-
-`--delay` is in seconds. Without it, all events are sent at once. The session is moved in time so that it
-ends now. `bun run replay` lists the sessions. Replaying one again adds nothing. A replay is refused when the server stores your own sessions.
+`bun run dev` starts it without any sessions. For files to open there, write the example session with
+`bun run write-example <folder>`. Both listen on loopback only. To run a second copy, for example from
+another worktree, give it another port: `bun run dev --port 5174`.
 
 ```bash
 bun run check
@@ -63,55 +56,6 @@ bun run --cwd apps/web build:pages
 Pages answers an unknown address with `404.html`. That is a copy of the app, so a session's address can be
 opened and reloaded. `example.html` is another copy, because sites that preview a shared link to the
 example do not read the page that comes with a "not found".
-
-## Ports
-
-`bun run start` uses only 4600. `bun run dev` uses 4600 for the server and 5173 for the web app. All
-listen on loopback only. To use others (for example for a second copy from another worktree):
-
-```bash
-LOOPWATCH_PORT=4601 bun run start
-LOOPWATCH_PORT=4601 LOOPWATCH_WEB_PORT=5174 bun run dev
-```
-
-## Choose repositories
-
-The server only stores sessions from repositories you have chosen:
-
-```bash
-bun run repos add ~/code/my-project
-bun run repos list
-bun run repos remove ~/code/my-project
-```
-
-Subfolders and Git worktrees are included. A submodule or another clone inside the folder is a
-repository of its own, so add it separately. Removing a repository keeps what is already stored.
-
-A session belongs to the first Git repository it is in. If it starts in a folder above a chosen
-repository, all of it is stored once it moves inside. If it starts in another repository, it is never
-stored.
-
-The server stores sessions while it runs, and notices changes to the list within seconds. When it
-starts, it catches up with what it missed, including sessions from before you added the repository.
-Everything is in `~/.loopwatch`. Nothing is written to your repositories.
-
-## Map stored sessions again
-
-Events are made from stored transcript lines. After a fix in `packages/claude-code-adapter`, restart
-the server and rebuild them:
-
-```bash
-bun run remap
-```
-
-## Try the transcript reader
-
-```bash
-bun run --cwd packages/claude-code-adapter follow
-```
-
-This follows your own Claude Code sessions and prints one line per record: its type, size, position
-and how long it took to arrive. It never prints what was said, and it only reads. Stop it with Ctrl+C.
 
 ## Check that transcripts are understood
 
@@ -143,9 +87,8 @@ bun run check-transcripts /tmp/example
 
 | Path                           | Contents                                      |
 | ------------------------------ | --------------------------------------------- |
-| `apps/server`                  | Local service (Bun, Hono), owns the API types |
 | `apps/web`                     | Web UI (React, Vite, Tailwind, shadcn/ui)     |
 | `packages/shared`              | Event schema, timeline order, session summary |
-| `packages/claude-code-adapter` | Claude Code capture and event mapping         |
+| `packages/claude-code-adapter` | Reads transcripts and maps them to events     |
 | `packages/fixtures`            | Invented sessions for tests and UI work       |
 | `docs/decisions`               | Technical decisions                           |

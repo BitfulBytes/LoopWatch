@@ -24,8 +24,8 @@ because most others are refused. Nothing from the pull request can be run. Look 
 - **Bugs:** wrong results, missed cases, state that goes stale or gets lost, races, and callers or copies of a
   pattern that the change forgot. Think of real use, not only of the sample sessions and tests.
 - **Security and privacy:** untrusted input that reaches a file path, a query, a shell or HTML; anything
-  that lets the server listen beyond loopback or answer other origins; session content, secrets or
-  personal paths in code, tests, logs or screenshots.
+  that sends or saves what is in a transcript, because it must stay in the browser's memory; session
+  content, secrets or personal paths in code, tests, logs or screenshots.
 - **Good practice:** code that duplicates something the repository already has, is more complex than the
   problem needs, hides errors, breaks a rule in `CLAUDE.md`, or changes behaviour without a test.
 - **Scope:** compare with the description and `docs/decisions/`. Look for something missing that is not
@@ -40,10 +40,9 @@ against the code.
 The author rated the change under "Merge danger". Judge it yourself. It is `one-way` if reverting it would
 not put everything back, or if the owner should see it first:
 
-- It adds or changes a migration, or changes stored data in a way that `bun run remap` cannot rebuild.
-  A new event type or field that it can rebuild does not count.
+- It changes something kept in people's browsers in a way that older or newer versions cannot read.
 - It deletes data, or changes or deletes Claude Code's own files.
-- It affects privacy, secrets or who can reach the server.
+- It affects privacy, secrets or what leaves the browser.
 - It adds a new outside dependency. Updates, and our own workspaces using each other, do not count.
 - It asks the owner for a decision, or settles something it should have asked about.
 - It changes how pull requests are reviewed or merged.
