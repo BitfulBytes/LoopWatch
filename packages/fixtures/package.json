@@ -2,7 +2,10 @@
   "name": "@loopwatch/fixtures",
   "private": true,
   "type": "module",
-  "exports": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./example-transcript": "./src/example-transcript/index.ts"
+  },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test"
