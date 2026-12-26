@@ -237,6 +237,7 @@ describe("two files of the same session", () => {
         ?.flatMap((event) => (event.type === "assistant.message" ? [event.payload.text] : []));
       expect(texts).toEqual(["Answer a", "That is all"]);
       expect(opened.problems).toEqual([]);
+      expect(opened.used).toEqual([long]);
     }
   });
 
@@ -274,6 +275,7 @@ describe("files with a problem", () => {
     expect(opened.problems).toMatchObject([{ file: "bad.jsonl", kind }]);
     expect(idsOf(opened)).toEqual([SESSION]);
     expect(opened.events.size).toBe(1);
+    expect(opened.used).toEqual([good]);
   });
 
   it("show what can be read of a damaged one", () => {

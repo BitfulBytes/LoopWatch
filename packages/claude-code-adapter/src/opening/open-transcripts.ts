@@ -49,6 +49,8 @@ export interface MissingTranscripts {
 }
 
 export interface OpenedTranscripts extends OpenedSessions {
+  /** The given files that are shown. The others add nothing, so leave them out when opening more. */
+  used: ChosenFile[];
   problems: FileProblem[];
   /** By session ID, only for sessions that miss something. */
   missing: ReadonlyMap<string, MissingTranscripts>;
@@ -58,6 +60,7 @@ export interface OpenedTranscripts extends OpenedSessions {
 const UNKNOWN_FOLDER = "Unknown folder";
 
 interface Transcript {
+  source: ChosenFile;
   file: string;
   identity: TranscriptIdentity;
   lines: StoredLine[];
@@ -68,8 +71,7 @@ interface Transcript {
  * Turns files into sessions. A session and its subagents each have a file, and belong together by what
  * is in them, whatever they are called. A file with a problem does not stop the others.
  *
- * Sessions are compared with each other, so to open more files later, pass all of them again. The result
- * holds nothing of the files but the events.
+ * Sessions are compared with each other, so to open more files later, pass the used ones again.
  */
 export function openTranscripts(files: readonly ChosenFile[]): OpenedTranscripts {
   const problems: FileProblem[] = [];
@@ -81,25 +83,28 @@ export function openTranscripts(files: readonly ChosenFile[]): OpenedTranscripts
 
   const events = new Map<string, AgentEvent[]>();
   const missing = new Map<string, MissingTranscripts>();
+  const used: ChosenFile[] = [];
   const listed = [...sessions].flatMap(([sessionId, transcripts]) => {
     const opened = openSession(transcripts, findRepeated(sessionId), problems);
     const session = toListed(sessionId, opened.events);
     if (session === null) return [];
     events.set(sessionId, opened.events);
+    used.push(...opened.used);
     if (opened.missing.main || opened.missing.subagentCallIds.length > 0) {
       missing.set(sessionId, opened.missing);
     }
     return [session];
   });
-  return { repositories: groupByRepository(listed), events, problems, missing };
+  return { repositories: groupByRepository(listed), events, problems, missing, used };
 }
 
 /** Nothing, and a problem, when the file is not a transcript. */
 function readTranscript(
-  { path, bytes }: ChosenFile,
+  source: ChosenFile,
   receivedAt: string,
   problems: FileProblem[],
 ): Transcript[] {
+  const { path, bytes } = source;
   // An editor can leave empty lines at the end. Nothing is missing there.
   const lines = splitLines(bytes, { file: path, receivedAt }).filter(({ text }) => text.trim());
   if (lines.length === 0) {
@@ -114,7 +119,7 @@ function readTranscript(
     problems.push(notATranscript(path));
     return [];
   }
-  return [{ file: path, identity, lines, records }];
+  return [{ source, file: path, identity, lines, records }];
 }
 
 function notATranscript(file: string): FileProblem {
@@ -173,7 +178,7 @@ function openSession(
   transcripts: Transcript[],
   repeatedFrom: ReadonlyMap<string, string>,
   problems: FileProblem[],
-): { events: AgentEvent[]; missing: MissingTranscripts } {
+): { events: AgentEvent[]; missing: MissingTranscripts; used: ChosenFile[] } {
   // The main agent first, because it says where the session ran.
   const ordered = [
     ...transcripts.filter(({ identity }) => identity.subagentId === null),
@@ -181,10 +186,12 @@ function openSession(
   ];
   const repositoryPath = findFolder(ordered) ?? UNKNOWN_FOLDER;
   const byId = new Map<string, AgentEvent>();
-  for (const { file, identity, lines } of ordered) {
+  const used: ChosenFile[] = [];
+  for (const { source, file, identity, lines } of ordered) {
     const context = { repositoryPath, launchedByCallId: null, repeatedFrom };
     const mapped = lines.flatMap(createTranscriptMapper(identity, context)).map(checked);
     if (mapped.length === 0) problems.push(notATranscript(file));
+    else used.push(source);
     const unreadable = mapped.filter(
       ({ type, payload }) => type === "collector.warning" && payload.code === "unreadable-line",
     ).length;
@@ -213,6 +220,7 @@ function openSession(
       main: subagents.length === ordered.length,
       subagentCallIds: withoutTranscript,
     },
+    used,
   };
 }
 
