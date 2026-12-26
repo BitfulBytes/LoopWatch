@@ -1,5 +1,6 @@
 # A fresh Claude reviews each ready pull request to main and comments its findings on the lines, for the
-# author to fix. With no findings, a two-way door merges and a one-way door mentions the owner and waits.
+# author to fix. With no findings, it says what it checked. Then a two-way door merges, and a one-way door
+# mentions the owner and waits.
 # The review instructions are in .claude/skills/review-pr. To stop all this, disable the workflow on GitHub.
 name: PR gate
 
@@ -63,11 +64,13 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           prompt: "/review-pr ${{ github.event.pull_request.base.sha }}...${{ github.event.pull_request.head.sha }}"
+          # Not with skills or subagents: the verdict's schema applies to them too, so what they find is lost.
           claude_args: |
             --max-turns 80
+            --model claude-opus-5-6
             --add-dir pr-head
-            --allowedTools "Skill,Agent,Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git merge-base:*),Bash(git rev-parse:*)"
-            --disallowedTools "Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**)"
+            --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*),Bash(git merge-base:*),Bash(git rev-parse:*)"
+            --disallowedTools "Skill,Agent,Edit,Write,NotebookEdit,WebFetch,WebSearch,Read(//proc/**)"
             --json-schema '${{ steps.prepare.outputs.schema }}'
 
   # Skipped when the review failed, so nothing merges without one.
@@ -87,6 +90,7 @@ jobs:
           # Reviewer text is untrusted: one line each, and unable to mention people or hide HTML.
           clean='gsub("\\s+"; " ") | gsub("<"; "&lt;") | gsub("@"; "@\u200b")'
           reason=$(jq -er ".reason | $clean" <<< "$VERDICT")
+          checked=$(jq -er ".checked | $clean" <<< "$VERDICT")
           findings=$(jq ".findings | length" <<< "$VERDICT")
 
           # The reviewer, the author and changes to this workflow can each make it one-way.
@@ -112,6 +116,9 @@ jobs:
             exit
           fi
 
+          printf '**Review of %s:** no problems found. %s\n\n**%s door:** %s\n' \
+            "${HEAD_SHA::7}" "$checked" "${door^}" "$reason" | gh pr review "$PR_NUMBER" --comment --body-file -
+
           # CI starts with the push, so by now it exists. It does not when the branch conflicts with main.
           ci=$(gh run list --workflow ci.yml --commit "$HEAD_SHA" --json databaseId --jq '.[0].databaseId')
           if ! gh run watch "$ci" --exit-status > /dev/null; then
@@ -120,8 +127,7 @@ jobs:
           fi
 
           if [ "$door" = one-way ]; then
-            printf '@franmsilva this one-way door is ready for you to merge. The review of %s found no problems.\n\n%s\n' \
-              "${HEAD_SHA::7}" "$reason" | gh pr comment "$PR_NUMBER" --body-file -
+            gh pr comment "$PR_NUMBER" --body "@franmsilva this one-way door is ready for you to merge. $reason"
             exit
           fi
 
