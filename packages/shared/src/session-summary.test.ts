@@ -165,6 +165,18 @@ describe("outcome", () => {
     expect(outcomeOf(events)).toBe("changed: 1 file changed · tests did not finish");
   });
 
+  it("is not tested when nothing says how the tests ended", () => {
+    const piped = command("npm test | tail", "completed", [2, 3], test).filter(
+      ({ type }) => type !== "test.completed",
+    );
+    expect(outcomeOf([prompt(0), change(1), ...piped])).toBe(
+      "changed: 1 file changed · test result unknown",
+    );
+    expect(outcomeOf([prompt(0), ...piped, change(4)])).toBe(
+      "changed: 1 file changed · not tested since",
+    );
+  });
+
   it("is changed when a file changed after the failure", () => {
     expect(outcomeOf([prompt(0), ...failed(1), change(3), reply(4)])).toBe(
       "changed: 1 file changed · last tests failed",

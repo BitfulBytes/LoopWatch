@@ -10,6 +10,8 @@ export interface Call {
   /** Null when it is not a command, or its text was not captured. */
   command: string | null;
   isTest: boolean;
+  /** False while tests run, and when nothing says how they ended, as in `bun test | tail`. */
+  hasTestResult: boolean;
   /** Place of its first event in the timeline. */
   index: number;
   /** When it was requested, which is before any wait for approval. */
@@ -33,6 +35,7 @@ export function collectCalls(timeline: readonly TimelineEntry[]): Call[] {
 
     if (event.type.startsWith("command.")) call.isCommand = true;
     if (event.type.startsWith("test.")) call.isTest = true;
+    if (event.type === "test.completed" || event.type === "test.failed") call.hasTestResult = true;
 
     switch (event.type) {
       case "tool.call.started":
@@ -92,6 +95,7 @@ function newCall(id: string, index: number): Call {
     isCommand: false,
     command: null,
     isTest: false,
+    hasTestResult: false,
     index,
     requestedAt: null,
     result: null,

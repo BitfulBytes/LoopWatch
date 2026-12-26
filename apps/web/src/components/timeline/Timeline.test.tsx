@@ -97,6 +97,11 @@ describe("fixtures", () => {
     );
   });
 
+  it("does not say that tests had no failure when nothing says how they ended", () => {
+    show(fixtures["clean-run"].filter(({ type }) => type !== "test.completed"));
+    expect(texts()).toContain("Test | bun test | Test result unknown | 3s");
+  });
+
   it("marks only failures as failed", () => {
     show(fixtures["repeated-failing-command"]);
     const failedRows = rows().filter((row) => row.className.includes("bg-failed-muted"));
